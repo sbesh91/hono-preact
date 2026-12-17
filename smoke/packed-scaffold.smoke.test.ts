@@ -110,6 +110,14 @@ describe('packed-package smoke: scaffolded Node app', () => {
     pkg.dependencies['hono-preact'] = `file:${join(workDir, tgz)}`;
     writeFileSync(pkgPath, JSON.stringify(pkg, null, 2));
 
+    // npm fails the install on a peer conflict where pnpm only warns, so
+    // resolve the tree with npm too.
+    execFileSync('npm', ['install', '--package-lock-only', '--no-audit'], {
+      cwd: app,
+      stdio: 'pipe',
+      env: userEnv({}),
+    });
+
     execFileSync('pnpm', ['install', '--no-frozen-lockfile'], {
       cwd: app,
       stdio: 'pipe',

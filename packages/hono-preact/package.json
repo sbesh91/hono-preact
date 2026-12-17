@@ -1,6 +1,6 @@
 {
   "name": "hono-preact",
-  "version": "0.14.0",
+  "version": "0.14.1",
   "description": "Hono on the edge, Preact in the browser, manifest driven routes, typed RPC, streaming everywhere.",
   "keywords": [
     "hono",
@@ -95,11 +95,11 @@
   },
   "peerDependencies": {
     "@cloudflare/vite-plugin": "^1.37.1",
-    "@hono/node-server": "^1.19.14",
+    "@hono/node-server": "^1.19.14 || ^2.1.6",
     "@hono/node-ws": "^1.3.1",
     "hono": ">=4.0.0",
     "hoofd": ">=1.3.0",
-    "preact": ">=10.28.0",
+    "preact": ">=10.28.0 <11",
     "preact-iso": ">=2.11.0",
     "preact-render-to-string": ">=6.0.0",
     "vite": ">=6.0.0",

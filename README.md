@@ -92,7 +92,7 @@ pnpm add -D vite
 
 ## Status
 
-`v0.14.0`. Pre-1.0; expect changes between minor versions.
+`v0.14.1`. Pre-1.0; expect changes between minor versions.
 
 ## Contributing
 
