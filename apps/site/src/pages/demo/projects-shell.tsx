@@ -105,7 +105,7 @@ function Sidebar({
         <nav
           ref={navRef}
           aria-label="Projects"
-          class="relative isolate order-last flex w-full gap-0.5 overflow-x-auto overflow-y-hidden [scrollbar-width:none] lg:order-none lg:flex-col lg:overflow-visible"
+          class="relative isolate order-last flex w-full gap-0.5 overflow-x-auto overflow-y-hidden p-1 [scrollbar-width:none] lg:order-none lg:p-0 lg:flex-col lg:overflow-visible"
         >
           {/* The sliding highlight: a single persistent element the view
               transition morphs between rows (positioned by the effect above).
