@@ -718,13 +718,18 @@ html:active-view-transition-type(nav-up)::view-transition-new(root) {
   position: relative;
   /* Pin scrub length. CSS-driven (set per stage via --stage-pages) so the height
      is identical on server and client; the narrow override lives in the 48rem
-     media query below. Reduced motion forces height:auto (see that block). */
-  height: calc(var(--stage-pages, 1) * 100svh);
+     media query below. A minimum, so a pin taller than the spacer stretches it
+     instead of spilling into the next chapter. Reduced motion drops it. */
+  min-height: calc(var(--stage-pages, 1) * 100svh);
 }
 .hx-stage__pin {
   position: sticky;
-  top: 0;
-  height: 100svh;
+  /* A scene taller than the viewport (a foldable's cover screen, a phone in
+     landscape) scrolls through first, then pins by its bottom edge, so nothing
+     is clipped out of reach. --pin-h is measured by ScrollStage. */
+  top: min(0px, 100svh - var(--pin-h, 0px));
+  min-height: 100svh;
+  padding-block: 0.75rem;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -790,7 +795,7 @@ html:active-view-transition-type(nav-up)::view-transition-new(root) {
      (--stage-pages-narrow). CSS-driven so it matches the SSR height with no
      hydration shift. */
   .hx-stage {
-    height: calc(var(--stage-pages-narrow, var(--stage-pages, 1)) * 100svh);
+    min-height: calc(var(--stage-pages-narrow, var(--stage-pages, 1)) * 100svh);
   }
   /* Move notes + code out of the one-viewport pin so the pinned scene fits:
      hide the in-pin copy and reveal the after-pin coda. */
@@ -2848,11 +2853,11 @@ html:active-view-transition-type(nav-up)::view-transition-new(root) {
 
 @media (prefers-reduced-motion: reduce) {
   .hx-stage {
-    height: auto !important;
+    min-height: 0;
   }
   .hx-stage__pin {
     position: static;
-    height: auto;
+    min-height: 0;
     padding: 2.5rem 0;
   }
   .hx-playhead-track,
