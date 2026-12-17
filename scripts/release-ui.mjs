@@ -117,6 +117,7 @@ const publish = (name, pkgDir) => {
   });
   if (result.status === 0 && !dryRun) {
     // The exit code is not evidence; ask the registry. See verifyPublished.
+    console.log('  waiting for npm to show it (up to 5 minutes)...');
     const verdict = verifyPublished({
       probe: () => probeRegistry(name, version),
       sleep: sleepSync,

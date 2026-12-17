@@ -136,6 +136,9 @@ export function classifyViewResult({ status, stdout, stderr, version }) {
  * which is what keeps a tag (and the docs deploy it triggers) from being
  * created for a release that did not happen.
  *
+ * The default wait is five minutes: npm can accept an upload well before
+ * `npm view` shows it.
+ *
  * IO is injected so the retry policy is testable without publishing anything or
  * waiting in real time.
  *
@@ -149,8 +152,8 @@ export function classifyViewResult({ status, stdout, stderr, version }) {
 export function verifyPublished({
   probe,
   sleep,
-  attempts = 5,
-  delayMs = 3000,
+  attempts = 31,
+  delayMs = 10_000,
 }) {
   let last = 'unknown';
   for (let attempt = 1; attempt <= attempts; attempt++) {
@@ -163,8 +166,9 @@ export function verifyPublished({
 }
 
 /**
- * What to print when the registry positively reports the version as absent:
- * the publish claimed success and uploaded nothing.
+ * What to print when the registry still reports the version as absent after the
+ * full wait. That is either slow propagation or a publish that uploaded
+ * nothing, so the advice is to look again before publishing again.
  *
  * @param {string} name
  * @param {string} version
@@ -175,15 +179,18 @@ export function verifyPublished({
  */
 export function missingAfterPublishMessage(name, version, pkgDir) {
   return [
-    `${name}@${version} reported a successful publish but is not on the registry.`,
+    `${name}@${version} was published but is not visible on the registry yet.`,
     '',
-    '`pnpm publish` can exit 0 without uploading anything, so its exit code is',
-    'not proof. Nothing has been tagged: fix the publish first, with npm rather',
-    'than pnpm, then re-run this script (already-published packages are skipped):',
+    'npm can take a while to show a new version. Nothing has been tagged. Wait a',
+    'few minutes, then check:',
+    '',
+    `  npm view ${name}@${version} version`,
+    '',
+    'Once it prints the version, re-run this script (already-published packages',
+    'are skipped). If it still does not, the upload did not happen: publish with',
+    'npm rather than pnpm, then re-run:',
     '',
     `  cd ${pkgDir} && npm publish --access public --otp=<code>`,
-    '',
-    `Confirm with: npm view ${name} version`,
   ].join('\n');
 }
 

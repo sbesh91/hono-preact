@@ -84,7 +84,7 @@ describe('otpFailureHint', () => {
     expect(hint).toMatch(/pnpm release -- --otp=123456/);
   });
 
-  it('names the caller\'s own command, not the framework one', () => {
+  it("names the caller's own command, not the framework one", () => {
     // release-ui.mjs prints this too. Sending a stuck ui-release operator at
     // `pnpm release` would point them at the wrong package.
     const hint = otpFailureHint('pnpm release:ui');
@@ -110,7 +110,8 @@ describe('classifyViewResult', () => {
       classifyViewResult({
         status: 1,
         stdout: '',
-        stderr: "npm error code E404\nnpm error 404 Not Found - GET https://registry.npmjs.org/hono-preact",
+        stderr:
+          'npm error code E404\nnpm error 404 Not Found - GET https://registry.npmjs.org/hono-preact',
         version: '0.14.0',
       })
     ).toBe('absent');
@@ -153,7 +154,10 @@ describe('verifyPublished', () => {
   it('accepts a version that is already visible, without waiting', () => {
     const sleeps = [];
     expect(
-      verifyPublished({ probe: () => 'published', sleep: (ms) => sleeps.push(ms) })
+      verifyPublished({
+        probe: () => 'published',
+        sleep: (ms) => sleeps.push(ms),
+      })
     ).toBe('published');
     expect(sleeps).toEqual([]);
   });
@@ -223,22 +227,25 @@ describe('verifyPublished', () => {
       },
       sleep: (ms) => sleeps.push(ms),
     });
-    expect(probes).toBe(5);
-    expect(sleeps).toEqual([3000, 3000, 3000, 3000]);
+    expect(probes).toBe(31);
+    expect(sleeps).toEqual(Array(30).fill(10_000));
   });
 });
 
 describe('missingAfterPublishMessage', () => {
-  it('names the package, says nothing was tagged, and points at npm', () => {
+  it('says to check again before publishing again', () => {
     const msg = missingAfterPublishMessage(
       'hono-preact',
       '0.14.0',
       'packages/hono-preact'
     );
     expect(msg).toMatch(/hono-preact@0\.14\.0/);
-    expect(msg).toMatch(/not on the registry/);
+    expect(msg).toMatch(/not visible on the registry yet/);
     expect(msg).toMatch(/Nothing has been tagged/);
-    expect(msg).toMatch(/npm publish/);
+    expect(msg.indexOf('npm view hono-preact@0.14.0 version')).toBeGreaterThan(
+      -1
+    );
+    expect(msg.indexOf('npm view')).toBeLessThan(msg.indexOf('npm publish'));
   });
 
   it('prints a command that can be run as-is', () => {
