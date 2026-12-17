@@ -3,7 +3,7 @@ import { definePage, useParams, useRoute, NavLink } from 'hono-preact';
 import type { FunctionComponent } from 'preact';
 import { useRef } from 'preact/hooks';
 import { serverLoaders } from './project-board.server.js';
-import Board from '../../components/demo/Board.js';
+import Board, { BOARD_GRID } from '../../components/demo/Board.js';
 import NewTaskDialog from '../../components/demo/NewTaskDialog.js';
 import { BoardInfoPopover } from '../../components/demo/BoardInfoPopover.js';
 import { InsightsPanel } from '../../components/demo/InsightsPanel.js';
@@ -45,8 +45,8 @@ const ProjectBoardPage: FunctionComponent = () => {
   // click. The count line still reads `shown` (it describes the visible tasks).
   const activePriority = searchParams.priority ?? 'all';
   return (
-    <div class="flex h-screen flex-col" aria-busy={pending || undefined}>
-      <div class="flex items-center gap-3 border-b border-border px-4 py-3.5">
+    <div class="flex flex-col lg:h-screen" aria-busy={pending || undefined}>
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 py-2.5 md:py-3.5">
         <h1 class="text-[17px] font-bold">{project.name}</h1>
         <span class="text-[12px] text-muted">
           {priority === 'all'
@@ -54,7 +54,7 @@ const ProjectBoardPage: FunctionComponent = () => {
             : `${tasks.length} of ${totalCount} tasks`}
         </span>
         <nav
-          class="flex items-center gap-1 text-[12px]"
+          class="order-last flex w-full items-center gap-1 text-[12px] md:order-none md:w-auto"
           aria-label="Filter by priority"
         >
           {(['all', ...PRIORITIES] as const).map((p) => (
@@ -71,7 +71,7 @@ const ProjectBoardPage: FunctionComponent = () => {
               // since undefined would not).
               aria-current={activePriority === p ? 'page' : 'false'}
               class={[
-                'rounded-full px-2 py-0.5 font-medium',
+                'rounded-full px-2 py-0.5 font-medium pointer-coarse:px-2.5 pointer-coarse:py-1.5',
                 activePriority === p
                   ? 'bg-accent text-accent-foreground'
                   : 'text-muted hover:text-foreground',
@@ -121,7 +121,7 @@ const ProjectBoardView = boardLoader.View(
 
 function BoardSkeleton() {
   return (
-    <div class="grid grid-cols-4 gap-3 p-4">
+    <div class={BOARD_GRID}>
       {[0, 1, 2, 3].map((i) => (
         <div key={i} class="h-40 animate-pulse rounded-xl bg-surface-subtle" />
       ))}

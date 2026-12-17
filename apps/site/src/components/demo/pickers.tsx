@@ -31,7 +31,7 @@ const PRIORITY_OPTIONS = PRIORITIES.map((value) => ({
 }));
 
 const triggerCls =
-  'flex w-full items-center rounded-lg border border-border bg-background px-2.5 py-1.5 text-[12.5px] text-foreground placeholder:text-muted';
+  'flex w-full items-center rounded-lg border border-border bg-background px-2.5 py-1.5 text-[12.5px] pointer-coarse:text-base text-foreground placeholder:text-muted';
 const popupCls =
   'demo-popup z-50 min-w-[10rem] rounded-lg border border-border bg-background p-1 text-foreground shadow-lg';
 const optionCls =

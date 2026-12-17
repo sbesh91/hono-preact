@@ -12,12 +12,12 @@ const ProjectsIndex: FunctionComponent = () => {
   });
 
   return (
-    <div class="grid h-screen place-items-center p-6 text-center">
+    <div class="grid place-items-center px-4 py-8 text-center lg:h-screen lg:p-6">
       <div class="w-full max-w-md space-y-4">
         <div>
           <h1 class="text-xl font-semibold">Select a project</h1>
           <p class="mt-1 text-sm text-muted">
-            Pick a project from the sidebar to open its board.
+            Pick a project to open its board.
           </p>
         </div>
         <div class="rounded-xl border border-border bg-background p-4 text-left">

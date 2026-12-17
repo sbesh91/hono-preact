@@ -270,7 +270,7 @@ const CommentsSection: FunctionComponent<{
               preview.send({ draft: e.currentTarget.value });
             }
           }}
-          class="block w-full resize-y rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
+          class="block w-full resize-y rounded-lg border border-border bg-background px-3 py-2 text-sm pointer-coarse:text-base text-foreground placeholder:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
         />
         <div class="flex items-center justify-between gap-3">
           <p class="flex items-center gap-1.5 text-xs text-muted">
@@ -390,8 +390,8 @@ const TaskView = taskLoader.View(
     if (status === 'loading' || !data) return <p class="p-6">Loading task…</p>;
     const task = data;
     return (
-      <div class="mx-auto w-full max-w-5xl px-6 py-6">
-        <div class="grid gap-6 lg:grid-cols-[1fr_280px]">
+      <div class="mx-auto w-full max-w-5xl px-4 py-4 sm:px-6 sm:py-6">
+        <div class="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_280px]">
           <main class="space-y-6">
             <TaskHeaderAndActions task={task} reloadTask={reloadTask} />
             <CommentsView taskId={task.id} />

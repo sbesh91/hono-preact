@@ -36,10 +36,12 @@ const TaskCard: FunctionComponent<Props> = ({
   return (
     <TaskContextMenu task={task} onPatch={onPatch} onRemove={onRemove}>
       {/* Drag is pointer-only by design; the same status/priority moves are
-          keyboard-operable via the ••• Menu and the right-click ContextMenu. */}
+          keyboard-operable via the ••• Menu and the right-click ContextMenu.
+          On phone-sized screens a swipe has to scroll, so touch-action stays on
+          there, useBoardDrag skips touch, and the ••• Menu does the moving. */}
       <div
         data-task-id={task.id}
-        class={`relative touch-none select-none rounded-lg ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
+        class={`relative select-none [@media(min-width:48rem)_and_(min-height:37.5rem)]:touch-none rounded-lg ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
         onPointerDown={(e) => onPointerDownCard(task.id, e as PointerEvent)}
       >
         <ViewTransitionName
@@ -65,7 +67,7 @@ const TaskCard: FunctionComponent<Props> = ({
               rides inside the card container morph (the `task-card-${id}` name on
               the <a> above). Naming it separately would lift it out of the card
               snapshot and dissolve a big heading into a small title in place. */}
-          <p class="mb-2 pr-6 text-[12.5px] font-medium">
+          <p class="mb-2 pr-6 pointer-coarse:pr-8 text-[12.5px] font-medium">
             <span class={done ? 'line-through decoration-border' : ''}>
               {task.title}
             </span>
@@ -110,7 +112,7 @@ const TaskCard: FunctionComponent<Props> = ({
           </div>
         </ViewTransitionName>
         <div
-          class="absolute right-1.5 top-1.5"
+          class="absolute right-1.5 top-1.5 pointer-coarse:right-0 pointer-coarse:top-0"
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();
