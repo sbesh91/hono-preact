@@ -128,8 +128,10 @@ export default defineConfig({
 ```
 
 `@hono/node-server` is a peer dependency, so install it alongside the
-framework: `npm install @hono/node-server`. `@hono/node-ws` is an optional peer
-if you need WebSocket upgrades.
+framework: `npm install @hono/node-server@1`. `@hono/node-ws` is an optional peer
+if you need WebSocket upgrades: `npm install --save-exact @hono/node-ws@1.3.1`.
+Keep that exact version, because 1.3.2 requires `@hono/node-server` 2 and the framework
+supports version 1.
 
 ### Development
 
