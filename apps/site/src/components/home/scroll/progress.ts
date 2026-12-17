@@ -13,7 +13,8 @@ export function clamp01(n: number): number {
 // mobile grows toward `lvh` as the URL bar collapses, so measuring the window
 // instead of the pin shortens the range by the toolbar's height: the playhead
 // then saturates at 1 while the scene is still pinned, and the last stretch of
-// the scrub sits frozen on an already-finished scene.
+// the scrub sits frozen on an already-finished scene. A pin taller than 100svh
+// sticks by its bottom edge, so for it `pinHeight` is the 100svh that shows.
 export function computeProgress(
   rectTop: number,
   stageHeight: number,

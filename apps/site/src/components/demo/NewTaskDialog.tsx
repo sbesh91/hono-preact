@@ -32,7 +32,7 @@ const TitleField: FunctionComponent = () => {
         placeholder="Short summary"
         required
         {...aria}
-        class="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-[12.5px] text-foreground placeholder:text-muted"
+        class="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-[12.5px] pointer-coarse:text-base text-foreground placeholder:text-muted"
       />
       <FieldError name="title" class="mt-0.5 block text-[11px] text-red-500" />
     </label>
@@ -90,7 +90,7 @@ const NewTaskDialog: FunctionComponent<Props> = ({ projectId, users }) => {
               name="body"
               rows={3}
               placeholder="What's happening, and why it matters..."
-              class="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-[12.5px] text-foreground placeholder:text-muted"
+              class="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-[12.5px] pointer-coarse:text-base text-foreground placeholder:text-muted"
             />
           </label>
           <div class="grid grid-cols-2 gap-2.5">

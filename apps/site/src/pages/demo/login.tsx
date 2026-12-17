@@ -37,7 +37,7 @@ const LoginPage: FunctionComponent = () => {
               name="email"
               type="email"
               required
-              class="block w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
+              class="block w-full rounded-lg border border-border bg-background px-3 py-2 text-sm pointer-coarse:text-base text-foreground placeholder:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
               placeholder="you@example.com"
             />
           </label>
@@ -49,7 +49,7 @@ const LoginPage: FunctionComponent = () => {
             <input
               name="name"
               type="text"
-              class="block w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
+              class="block w-full rounded-lg border border-border bg-background px-3 py-2 text-sm pointer-coarse:text-base text-foreground placeholder:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
               placeholder="Alice"
             />
           </label>

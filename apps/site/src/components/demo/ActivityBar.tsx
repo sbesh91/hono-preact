@@ -37,7 +37,7 @@ function describeEvent(e: ActivityEvent): string {
 }
 
 const SHELL =
-  'demo-activity-bar fixed bottom-6 right-6 z-40 w-[22rem] max-w-[90vw] overflow-hidden rounded-xl border border-border bg-surface-subtle/95 shadow-lg backdrop-blur';
+  'demo-activity-bar fixed inset-x-3 bottom-3 z-40 sm:bottom-6 sm:left-auto sm:right-6 sm:w-[22rem] overflow-hidden rounded-xl border border-border bg-surface-subtle/95 shadow-lg backdrop-blur';
 
 // Suspense fallback (connecting state). The same markup the server renders for
 // the live loader and the client shows until the first chunk, so hydration
