@@ -1,6 +1,6 @@
 {
   "name": "create-hono-preact",
-  "version": "0.14.0",
+  "version": "0.14.1",
   "description": "Scaffold a new hono-preact app.",
   "keywords": [
     "hono-preact",
