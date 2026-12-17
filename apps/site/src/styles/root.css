@@ -65,10 +65,6 @@
   --color-accent-hover: var(--accent-hover);
   --color-danger: var(--danger);
   --color-ring: var(--ring);
-  --color-priority-urgent: var(--priority-urgent);
-  --color-priority-high: var(--priority-high);
-  --color-priority-medium: var(--priority-medium);
-  --color-priority-low: var(--priority-low);
 }
 
 @utility shadow-card {

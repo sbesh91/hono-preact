@@ -130,7 +130,7 @@ const TaskHeaderAndActions: FunctionComponent<{
       >
         <span
           class="absolute inset-y-0 left-0 w-1 rounded-l-xl"
-          style={{ background: `var(--color-priority-${task.priority})` }}
+          style={{ background: `var(--priority-${task.priority})` }}
           aria-hidden
         />
         <h2 class="text-2xl font-semibold leading-tight text-foreground">

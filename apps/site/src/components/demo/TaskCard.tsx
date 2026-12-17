@@ -60,7 +60,7 @@ const TaskCard: FunctionComponent<Props> = ({
         >
           <span
             class="absolute inset-y-0 left-0 w-[3px] rounded-l-lg"
-            style={{ background: `var(--color-priority-${task.priority})` }}
+            style={{ background: `var(--priority-${task.priority})` }}
             aria-hidden
           />
           {/* The title is intentionally NOT a separate view-transition-name: it

@@ -83,7 +83,7 @@ export function PrioritySelect({
       <Select.Trigger class={triggerCls}>
         <span
           class="mr-1.5 h-2 w-2 rounded-full"
-          style={{ background: `var(--color-priority-${value})` }}
+          style={{ background: `var(--priority-${value})` }}
           aria-hidden
         />
         <Select.Value />
