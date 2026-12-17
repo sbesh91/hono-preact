@@ -117,6 +117,28 @@ describe('ScrollStage driver', () => {
     expect(playhead()).toBe('1.0000'); // saturates exactly as the pin releases
   });
 
+  it('scrubs a pin taller than the viewport against its visible height', () => {
+    // The fixture pin is 745px tall; on a 580px cover screen it sticks by its
+    // bottom edge and releases after STAGE_H - 580, not STAGE_H - 745.
+    stubDriver();
+    const real = window.getComputedStyle.bind(window);
+    vi.stubGlobal('getComputedStyle', (el: Element) =>
+      el.classList.contains('hx-stage__pin') ? { minHeight: '580px' } : real(el)
+    );
+    render(
+      <ScrollStage pages={3} fallbackProgress={0}>
+        <span />
+      </ScrollStage>
+    );
+
+    const pin = document.querySelector('.hx-stage__pin') as HTMLElement;
+    expect(pin.style.getPropertyValue('--pin-h')).toBe('745px');
+    scroll((STAGE_H - 580) / 2);
+    expect(playhead()).toBe('0.5000');
+    scroll(STAGE_H - 580);
+    expect(playhead()).toBe('1.0000');
+  });
+
   it('drives the playhead from 0 at the top to 1 at the release', () => {
     stubDriver();
     render(
