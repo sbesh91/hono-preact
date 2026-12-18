@@ -1,4 +1,6 @@
+import { useContext } from 'preact/hooks';
 import { useLocation, useRoute } from 'preact-iso';
+import { DevModeContext } from './internal/contexts.js';
 import { matchRouteParams } from './internal/match-route.js';
 import type { RegisteredPaths, RouteParams } from './internal/typed-routes.js';
 
@@ -31,16 +33,30 @@ export function __resetParamsWarningsForTesting(): void {
  * entry supplies.
  */
 export function useParams<P extends RegisteredPaths>(route: P): RouteParams<P> {
+  // TypeScript rejects a missing pattern, but nothing typechecks a JS app or a
+  // build that skips `tsc`. Fail here, naming the call the author wrote, before
+  // the route matcher fails on `undefined` deep in a server render.
+  if (typeof route !== 'string') {
+    throw new TypeError(
+      "hono-preact: useParams() requires the route pattern, e.g. useParams('/movies/:id'). " +
+        'The pattern is what types the result; for untyped params read useRoute().pathParams.'
+    );
+  }
   // useLocation, not useRouteMatch: the warning check below is dev-only, so
   // the match itself must stay dev-only too, or every render pays for
   // preact-iso's exec() in production for a check whose result is never
-  // used. useLocation is the only hook here, so hook order is unaffected by
-  // the dev gate.
+  // used. Both hooks run unconditionally, so hook order is unaffected by the
+  // dev gate.
   const { path } = useLocation();
+  // A Vite build knows whether it is a dev build. A Node server loads this
+  // package externalized, where `import.meta.env` is never injected, so there
+  // the server render's own flag decides (absent outside `renderPage`, which
+  // counts as dev).
+  const serverDev = useContext(DevModeContext);
   if (
-    typeof import.meta.env === 'undefined' ||
-    import.meta.env.SSR ||
-    import.meta.env.DEV
+    typeof import.meta.env === 'undefined'
+      ? serverDev !== false
+      : import.meta.env.DEV
   ) {
     // Non-exact: an ancestor route reading a descendant's active params (a
     // layout or nested leaf) is correct usage, not a mismatch. Only a path

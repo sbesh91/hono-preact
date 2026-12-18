@@ -103,6 +103,33 @@ describe('useParams', () => {
     warn.mockRestore();
   });
 
+  test('a missing route pattern throws an error that names the call', () => {
+    const Missing = () => {
+      // A JS caller, or a build that never ran tsc.
+      (useParams as unknown as () => unknown)();
+      return null;
+    };
+    expect(() => renderAtPath('/projects/abc', Missing)).toThrow(
+      /useParams\(\) requires the route pattern, e\.g\. useParams\('\/movies\/:id'\)/
+    );
+  });
+
+  test('a production server build skips the active-route check', () => {
+    vi.stubEnv('DEV', false);
+    vi.stubEnv('SSR', true);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      renderAtPath('/projects/abc', () => {
+        useParams('/users/:userId');
+        return null;
+      });
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+      vi.unstubAllEnvs();
+    }
+  });
+
   test('does not throw when rendered outside a LocationProvider', () => {
     // preact-iso defaults LocationProvider.ctx to `{}`, so `path` is
     // undefined here; useParams must skip the dev-warn match rather than let
