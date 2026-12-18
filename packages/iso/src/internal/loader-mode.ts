@@ -25,7 +25,7 @@ export type AccumulateOptions = {
  * non-null assertion).
  *
  *  - `single`: one value. Consumers read a `LoaderState` off `useData()`; the
- *    server render awaits the value and bakes it into `data-loader`.
+ *    server render awaits the value and bakes it into the envelope.
  *  - `fold`: streaming consumption that reduces every chunk into an accumulator
  *    the host itself renders. Selected by `.View(render, { initial, reduce })`,
  *    and by `.Boundary accumulate={...}` on a non-streaming loader (a supported
