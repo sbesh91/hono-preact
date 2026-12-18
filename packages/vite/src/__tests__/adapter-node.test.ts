@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { nodeAdapter } from '../adapter-node.js';
+import { nodeBootSource } from '../node-dev-server.js';
 
 const ctx = {
   root: '/p',
@@ -13,12 +14,11 @@ describe('nodeAdapter', () => {
     expect(nodeAdapter().name).toBe('node');
   });
 
-  it('wrapEntry composes an outer app: static assets, core app, serve()', () => {
+  it('wrapEntry composes an outer app: static assets and the core app', () => {
     const tail = nodeAdapter().wrapEntry(ctx);
-    expect(tail).toContain("from '@hono/node-server'");
+    expect(tail).toContain("from '@hono/node-server/serve-static'");
     expect(tail).toContain('serveStatic');
     expect(tail).toContain(ctx.coreAppModuleId);
-    expect(tail).toContain('serve(');
   });
 
   it('exposes a vitePlugins function', () => {
@@ -75,7 +75,6 @@ describe('nodeAdapter', () => {
   it('wrapEntry always exports app and injectWebSocket from the framework', () => {
     const tail = nodeAdapter().wrapEntry(ctx);
     expect(tail).toContain('export { app, injectWebSocket }');
-    expect(tail).toContain('injectWebSocket(server)');
   });
 
   it('wrapEntry is api-agnostic: does not import api module', () => {
@@ -93,9 +92,48 @@ describe('nodeAdapter', () => {
     expect(tail).not.toContain('__api');
   });
 
-  it('guards serve() so dev module-runner loads do not start a server', () => {
+  it('the app module never listens: importing it must not open a port', () => {
     const tail = nodeAdapter().wrapEntry(ctx);
-    expect(tail).toContain('import.meta.env.PROD');
+    expect(tail).not.toMatch(/\bserve\(/);
+    expect(tail).not.toContain('process.env.PORT');
+  });
+
+  it('the boot entry imports the built app as an external sibling and listens', () => {
+    const boot = nodeBootSource();
+    expect(boot).toContain('import { app, injectWebSocket } from "./app.js"');
+    expect(boot).toContain('serve({ fetch: app.fetch, port }');
+    expect(boot).toContain('injectWebSocket(server)');
+  });
+
+  it('keeps PORT=0 and logs the port the server actually bound', () => {
+    const tail = nodeBootSource();
+    expect(tail).toContain('Number(process.env.PORT || 3000)');
+    expect(tail).not.toContain('Number(process.env.PORT) ||');
+    expect(tail).toContain('localhost:${info.port}');
+  });
+
+  it('marks hashed files immutable and everything else revalidated', () => {
+    const tail = nodeAdapter().wrapEntry({ ...ctx, assetNames: ['llms.txt'] });
+    const source = /const __hpCacheControl = [^]*?\n};\n/.exec(tail)?.[0];
+    expect(source).toBeDefined();
+    const headers: Record<string, string> = {};
+    const cacheControl = new Function(`${source} return __hpCacheControl;`)();
+    const served = (path: string, file: string) => {
+      cacheControl(file, {
+        req: { path },
+        header: (k: string, v: string) => (headers[k] = v),
+      });
+      return headers['Cache-Control'];
+    };
+    // serveStatic reports the compressed copy's path; the request path decides.
+    expect(
+      served('/static/app-DcTIbxRE.js', '/srv/client/static/app-DcTIbxRE.js.br')
+    ).toBe('public, max-age=31536000, immutable');
+    expect(served('/static/client.js', '/srv/client/static/client.js')).toBe(
+      'no-cache'
+    );
+    expect(served('/llms.txt', '/srv/client/llms.txt.gz')).toBe('no-cache');
+    expect(tail.match(/onFound: __hpCacheControl/g)).toHaveLength(2);
   });
 });
 
@@ -118,7 +156,7 @@ describe('nodeAdapter wrapEntry client-dir resolution', () => {
 
   it('serves static assets and reads the manifest from that directory', () => {
     expect(src).toContain(
-      'serveStatic({ root: __hpClientDir, precompressed: true })'
+      'serveStatic({ root: __hpClientDir, precompressed: true, onFound: __hpCacheControl })'
     );
     expect(src).toContain('join(__hpClientDir,');
   });
@@ -131,7 +169,7 @@ describe('nodeAdapter wrapEntry client-dir resolution', () => {
   it('mounts the static middleware only in production', () => {
     expect(src).toContain('if (import.meta.env.PROD) {');
     const mountIdx = src.indexOf(
-      'serveStatic({ root: __hpClientDir, precompressed: true })'
+      'serveStatic({ root: __hpClientDir, precompressed: true, onFound: __hpCacheControl })'
     );
     const guardIdx = src.indexOf('if (import.meta.env.PROD) {');
     expect(guardIdx).toBeGreaterThan(-1);
@@ -152,7 +190,7 @@ describe('nodeAdapter wrapEntry declared client assets', () => {
     const src = withAssets(['llms.txt', 'robots.txt']);
     expect(src).toContain('const __hpAssetNames = ["llms.txt","robots.txt"]');
     expect(src).toContain(
-      "app.get('/' + name, serveStatic({ root: __hpClientDir, path: name, precompressed: true }))"
+      "app.get('/' + name, serveStatic({ root: __hpClientDir, path: name, precompressed: true, onFound: __hpCacheControl }))"
     );
   });
 
@@ -179,7 +217,7 @@ describe('nodeAdapter wrapEntry declared client assets', () => {
     const src = withAssets(['llms.txt']);
     const guardIdx = src.indexOf('if (import.meta.env.PROD) {');
     const staticIdx = src.indexOf(
-      'serveStatic({ root: __hpClientDir, precompressed: true })'
+      'serveStatic({ root: __hpClientDir, precompressed: true, onFound: __hpCacheControl })'
     );
     const mountIdx = src.indexOf('__hpAssetNames');
     const guardEnd = src.indexOf("app.route('/', coreApp)");

@@ -144,14 +144,21 @@ module runner, so HMR works for both client and server code.
 
 ### Production build and start
 
-`vite build` emits a server entry at `dist/server/server-entry.js` and the
-client bundle under `dist/client/`. Start production with:
+`vite build` emits the server under `dist/server/` and the client bundle under
+`dist/client/`. Start production with:
 
 ```bash
 node dist/server/server-entry.js
 ```
 
-The server listens on `PORT` (default 3000).
+The server listens on `PORT` (default 3000). `PORT=0` binds a free port, and
+the startup log prints the one it got.
+
+The server is two files. `dist/server/app.js` builds the Hono `app` and exports
+it (as the default export and as `app`) without opening a port.
+`dist/server/server-entry.js` imports that app and listens. Import `app.js` to
+call `app.fetch` in-process from a test or benchmark, or to mount the app in a
+server you start yourself.
 
 ### Deploying
 
@@ -162,6 +169,10 @@ The build writes Brotli (`.br`) and gzip (`.gz`) copies next to each client
 asset, and the server sends the one the browser accepts. HTML responses are
 sent uncompressed so streamed pages reach the browser as they render; put a
 reverse proxy or CDN in front to compress them.
+
+Files with a build hash in their name are served with
+`Cache-Control: public, max-age=31536000, immutable`. Everything else the
+server sends from `dist/client/` is `no-cache`, so browsers revalidate it.
 
 Static assets
 must be served from `dist/client/`; the Node adapter serves them in-process
