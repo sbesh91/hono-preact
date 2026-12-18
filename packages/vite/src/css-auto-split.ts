@@ -536,8 +536,8 @@ function assetSource(entry: SplitBundleEntryLike): string | undefined {
 
 /**
  * Split every CSS asset the client entry's static closure imports (the
- * framework-owned global stylesheet, plus anything else loaded up front) against the bundle's
- * usage evidence, wiring per-chunk sheets into `viteMetadata.importedCss` so
+ * framework-owned global stylesheet, plus anything else loaded up front)
+ * against the bundle's usage evidence, wiring per-chunk sheets into `viteMetadata.importedCss` so
  * the existing `resolveRouteCssMap` union delivers them per route. Returns the
  * residual sheet URLs for the artifact's `globalCss`.
  *
