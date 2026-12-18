@@ -365,15 +365,22 @@ export function useLoaderRunner<T>(
   const subscribeFold = useCallback(
     (signal: AbortSignal): Promise<T> => {
       if (mode.kind === 'fold') session.acc = mode.initial;
-      return runLoader<T>(loaderRef, locationRef.current, id, signal, {
-        onChunk: (value) => applyChunk(value),
-        onError: (err) => {
-          // Retain prior chunks (stale-while-error) by carrying the prior value.
-          setError(err);
-          setStatus('error');
+      return runLoader<T>(
+        loaderRef,
+        locationRef.current,
+        id,
+        signal,
+        {
+          onChunk: (value) => applyChunk(value),
+          onError: (err) => {
+            // Retain prior chunks (stale-while-error) by carrying the prior value.
+            setError(err);
+            setStatus('error');
+          },
+          onEnd: () => setStatus('closed'),
         },
-        onEnd: () => setStatus('closed'),
-      });
+        'close'
+      );
     },
     [mode, session, applyChunk, loaderRef, id]
   );
@@ -389,15 +396,22 @@ export function useLoaderRunner<T>(
     (signal: AbortSignal): Promise<T> => {
       const c = collectRef.current;
       if (c) beginCollectResubscribe(c);
-      return runLoader<T>(loaderRef, locationRef.current, id, signal, {
-        onChunk: (value) => applyCollectChunk(value),
-        onError: (err) => {
-          if (c) setCollectError(c, toError(err));
+      return runLoader<T>(
+        loaderRef,
+        locationRef.current,
+        id,
+        signal,
+        {
+          onChunk: (value) => applyCollectChunk(value),
+          onError: (err) => {
+            if (c) setCollectError(c, toError(err));
+          },
+          onEnd: () => {
+            if (c) closeCollectSignals(c);
+          },
         },
-        onEnd: () => {
-          if (c) closeCollectSignals(c);
-        },
-      });
+        'close'
+      );
     },
     [loaderRef, id, applyCollectChunk]
   );

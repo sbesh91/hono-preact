@@ -16,8 +16,10 @@ import {
   fanChunk,
   fanEnd,
   fanError,
+  fanAbort,
 } from './stream-observer-runner.js';
 import { isAsyncGenerator } from './async-generator.js';
+import type { ServerStreamRest } from './loader-runner.js';
 
 /**
  * The direct-fn loader path: invoke the loader function in-process (SSR or
@@ -32,14 +34,17 @@ import { isAsyncGenerator } from './async-generator.js';
  *
  * Result may be a Promise<T>, a Promise<ReadableStream<T>>, or an
  * AsyncGenerator<T>. For an async generator (server-side streaming loader),
- * take the first chunk for the Suspense render and register the rest with the
- * per-request streaming-ssr registry so renderPage can flush further chunks.
+ * take the first chunk for the Suspense render. With `rest: 'inline'` the
+ * remainder is registered with the per-request streaming-ssr registry so
+ * renderPage can flush further chunks; with `rest: 'close'` the generator ends
+ * there.
  */
 export async function runLoaderServer<T>(
   loaderRef: LoaderRef<T, boolean>,
   location: RouteHook,
   id: string,
-  signal: AbortSignal
+  signal: AbortSignal,
+  rest: ServerStreamRest = 'inline'
 ): Promise<T> {
   const loaderName = loaderRef.__loaderName ?? 'default';
 
@@ -172,6 +177,21 @@ export async function runLoaderServer<T>(
           });
         }
         return undefined;
+      }
+      if (rest === 'close') {
+        // The host reconnects from the browser, so the remaining values have
+        // no reader. Ending the generator here runs its cleanup and lets the
+        // document finish instead of staying open for the whole stream.
+        if (observers.length > 0) {
+          fanChunk(observers, serverCtx, step.value, 0);
+        }
+        await result.return(undefined);
+        // Cut short, not finished: observers see an abort, never an `onEnd`
+        // carrying a result the loader did not produce.
+        if (observers.length > 0) {
+          fanAbort(observers, serverCtx, { chunks: 1 });
+        }
+        return step.value;
       }
       if (observers.length > 0) {
         fanChunk(observers, serverCtx, step.value, 0);

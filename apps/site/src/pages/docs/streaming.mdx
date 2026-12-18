@@ -132,7 +132,7 @@ export default definePage(MovieDetail);
 
 A streaming loader does not bake chunk data into the SSR HTML; it reconnects on the client.
 
-1. The server renders the page with each streaming loader in its `connecting` state: the render function runs with the `initial` accumulator and `status === 'connecting'`, and the loader's element carries no baked value (`data-loader="null"`).
+1. The server starts each streaming loader, so its middleware runs and a deny or redirect still shapes the response, then ends the generator after its first value. It renders the page with the loader in its `connecting` state: the render function runs with the `initial` accumulator and `status === 'connecting'`, and the loader's element carries no baked value (`data-loader="null"`).
 2. On hydration the client adopts that server-rendered node and opens the loader's stream (an SSE request). It then folds each arriving chunk through `reduce`, moving `status` from `connecting` to `open` and re-rendering as the accumulator fills.
 3. When the stream ends cleanly `status` becomes `closed`; if it drops, `status` becomes `error` (carrying the last accumulator, if any).
 

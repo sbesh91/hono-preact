@@ -20,12 +20,22 @@ export type LoaderRunCallbacks<T> = {
  * browser loader route always takes the fetch path, so it never bundles or
  * fetches that server chunk (REVIEW.md §5, "server stays off the client").
  */
+/**
+ * What a server render does with a streaming loader's values after the first.
+ * `inline` writes them into the document for a single-value host, which adopts
+ * the first value and subscribes to the rest. `close` ends the generator: a
+ * streaming host bakes nothing and reconnects from the browser, so nothing
+ * would read them (#438).
+ */
+export type ServerStreamRest = 'inline' | 'close';
+
 export function runLoader<T>(
   loaderRef: LoaderRef<T, boolean>,
   location: RouteHook,
   id: string,
   signal: AbortSignal,
-  callbacks: LoaderRunCallbacks<T>
+  callbacks: LoaderRunCallbacks<T>,
+  serverRest: ServerStreamRest = 'inline'
 ): Promise<T> {
   const useFetchPath =
     isBrowser() &&
@@ -58,6 +68,6 @@ export function runLoader<T>(
   // result, so the extra microtask is transparent, and the request scope
   // (AsyncLocalStorage) persists across the dynamic import.
   return import('./loader-runner-server.js').then((m) =>
-    m.runLoaderServer<T>(loaderRef, location, id, signal)
+    m.runLoaderServer<T>(loaderRef, location, id, signal, serverRest)
   );
 }
