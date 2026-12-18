@@ -8,7 +8,7 @@ import {
   type CssChunkEvidence,
 } from '../css-auto-split.js';
 import type { RouteModuleChain } from '../route-preload.js';
-import { chunkCloser } from '../route-preload.js';
+import { chunkCloser, resolveRouteCssMap } from '../route-preload.js';
 
 const chunk = (
   fileName: string,
@@ -561,11 +561,46 @@ describe('applyCssAutoSplit', () => {
     expect(
       (bundle as Record<string, unknown>)['static/global-orig.css']
     ).toBeDefined();
-    expect(
-      bundle['static/client.js'].viteMetadata.importedCss.has(
-        'static/global-orig.css'
-      )
-    ).toBe(true);
+  });
+
+  it('treats CSS on a chunk the entry statically imports as global, and links it once', async () => {
+    const base = fixtureBundle();
+    const bundle = {
+      ...base,
+      'static/client.js': {
+        ...base['static/client.js'],
+        imports: ['static/app-1.js'],
+        viteMetadata: { importedCss: new Set<string>() },
+      },
+      'static/app-1.js': {
+        type: 'chunk' as const,
+        fileName: 'static/app-1.js',
+        isEntry: false,
+        code: 'boot("app-shell")',
+        moduleIds: ['/src/entry.ts'],
+        imports: [],
+        viteMetadata: { importedCss: new Set(['static/global-orig.css']) },
+      },
+      'static/home-abc.js': {
+        ...base['static/home-abc.js'],
+        imports: ['static/app-1.js'],
+      },
+    };
+    const { emitFile, getFileName } = fakeEmitter();
+    const globalCss = await applyCssAutoSplit(
+      bundle,
+      HOME_CHAIN,
+      chunkCloser(bundle),
+      {
+        autoSplit: false,
+        minSize: 0,
+        emitFile,
+        getFileName,
+        warn: () => {},
+      }
+    );
+    expect(globalCss).toEqual(['/static/global-orig.css']);
+    expect(resolveRouteCssMap(HOME_CHAIN, bundle)).toEqual({});
   });
 
   it('degrades to unsplit delivery (with a warning) when the splitter throws a generic error', async () => {
