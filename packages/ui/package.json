@@ -42,7 +42,8 @@
     "prepublishOnly": "tsc"
   },
   "peerDependencies": {
-    "preact": ">=10.28.0"
+    "preact": ">=10.28.0",
+    "@tanstack/preact-table": ">=9.3.1"
   },
   "devDependencies": {
     "preact-render-to-string": "^6.7.0",
