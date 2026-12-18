@@ -156,7 +156,14 @@ The server listens on `PORT` (default 3000).
 ### Deploying
 
 Deploy the same way you would any Node server: a container image (Docker),
-a system service (systemd), or a PaaS that runs Node processes. Static assets
+a system service (systemd), or a PaaS that runs Node processes.
+
+The build writes Brotli (`.br`) and gzip (`.gz`) copies next to each client
+asset, and the server sends the one the browser accepts. HTML responses are
+sent uncompressed so streamed pages reach the browser as they render; put a
+reverse proxy or CDN in front to compress them.
+
+Static assets
 must be served from `dist/client/`; the Node adapter serves them in-process
 when you run the bundled server, so a single `node` process handles both
 assets and SSR. The built server resolves its client build relative to its own
