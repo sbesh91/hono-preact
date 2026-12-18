@@ -151,7 +151,12 @@ client bundle under `dist/client/`. Start production with:
 node dist/server/server-entry.js
 ```
 
-The server listens on `PORT` (default 3000).
+The server listens on `PORT` (default 3000). `PORT=0` binds a free port, and
+the startup log prints the one it got.
+
+The entry listens only when it is the file Node was started with. Importing it
+gives you the Hono `app` (the default export) without opening a port, which is
+how a test or benchmark calls `app.fetch` in-process.
 
 ### Deploying
 
@@ -162,6 +167,10 @@ The build writes Brotli (`.br`) and gzip (`.gz`) copies next to each client
 asset, and the server sends the one the browser accepts. HTML responses are
 sent uncompressed so streamed pages reach the browser as they render; put a
 reverse proxy or CDN in front to compress them.
+
+Files with a build hash in their name are served with
+`Cache-Control: public, max-age=31536000, immutable`. Everything else the
+server sends from `dist/client/` is `no-cache`, so browsers revalidate it.
 
 Static assets
 must be served from `dist/client/`; the Node adapter serves them in-process

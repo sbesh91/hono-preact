@@ -60,7 +60,7 @@ export function nodeAdapter(
             // and every asset path renders the not-found page instead.
             `  const __hpAssetNames = ${JSON.stringify(assetNames)};\n` +
             `  for (const name of __hpAssetNames) {\n` +
-            `    app.get('/' + name, serveStatic({ root: __hpClientDir, path: name, precompressed: true }));\n` +
+            `    app.get('/' + name, serveStatic({ root: __hpClientDir, path: name, precompressed: true, onFound: __hpCacheControl }));\n` +
             `  }\n`;
 
       // The outer app serves built client assets under /static/* and mounts
@@ -70,7 +70,8 @@ export function nodeAdapter(
       // the Node dev plugin loads this wrapper through the SSR module runner
       // purely to obtain `app` (and `injectWebSocket`); PROD is false there so
       // no rogue HTTP server starts. In the production build it constant-folds
-      // to true and the bundle boots a real server.
+      // to true and the bundle boots a real server when it is the file Node
+      // was started with.
       //
       // The framework owns the single node-ws instance: it powers GET /__sockets
       // (via the installed upgrader) and any raw api.ts WS routes (via the public
@@ -124,6 +125,17 @@ export function nodeAdapter(
         `  }\n` +
         `});\n` +
         `\n` +
+        // A file whose name carries a build hash never changes, so browsers
+        // may keep it for good; anything else is revalidated on every use.
+        // shortcut: hashed-ness is read off the file name ([name]-[hash].ext,
+        // the framework's own chunk and asset patterns). Upgrade to a
+        // build-time list if apps start emitting unhashed names of that shape.
+        // Tested against the request path: the file path serveStatic reports
+        // ends in .br or .gz when it picked a compressed copy.
+        `const __hpCacheControl = (_file, c) => {\n` +
+        `  c.header('Cache-Control', /-[A-Za-z0-9_-]{8}\\.[a-z0-9]+$/.test(c.req.path) ? 'public, max-age=31536000, immutable' : 'no-cache');\n` +
+        `};\n` +
+        `\n` +
         `const app = new Hono();\n` +
         `// Only in production: in dev this wrapper is loaded from\n` +
         `// node_modules/.vite/hono-preact/, where ../client does not exist, and\n` +
@@ -131,7 +143,7 @@ export function nodeAdapter(
         `// root at setup and would console.error on every dev boot.\n` +
         `if (import.meta.env.PROD) {\n` +
         `  // The build writes .br and .gz copies next to each asset.\n` +
-        `  app.use('/static/*', serveStatic({ root: __hpClientDir, precompressed: true }));\n` +
+        `  app.use('/static/*', serveStatic({ root: __hpClientDir, precompressed: true, onFound: __hpCacheControl }));\n` +
         assetMount +
         `}\n` +
         `app.route('/', coreApp);\n` +
@@ -145,10 +157,16 @@ export function nodeAdapter(
         `export { app, injectWebSocket };\n` +
         `export default app;\n` +
         `\n` +
-        `if (import.meta.env.PROD) {\n` +
-        `  const port = Number(process.env.PORT) || 3000;\n` +
-        `  const server = serve({ fetch: app.fetch, port });\n` +
-        `  console.log(\`hono-preact: listening on http://localhost:\${port}\`);\n` +
+        // `import.meta.main`: only the process entry listens. A test or
+        // benchmark that imports this file for `app` gets no server and no
+        // open handle keeping its process alive.
+        `if (import.meta.env.PROD && import.meta.main) {\n` +
+        // PORT=0 asks the OS for a free port, so 0 must survive the parse.
+        `  const parsed = Number(process.env.PORT || 3000);\n` +
+        `  const port = Number.isNaN(parsed) ? 3000 : parsed;\n` +
+        `  const server = serve({ fetch: app.fetch, port }, (info) => {\n` +
+        `    console.log(\`hono-preact: listening on http://localhost:\${info.port}\`);\n` +
+        `  });\n` +
         `  injectWebSocket(server);\n` +
         `}\n`
       );

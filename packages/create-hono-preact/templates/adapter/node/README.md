@@ -20,7 +20,7 @@ pnpm build
 pnpm start
 ```
 
-The server listens on `PORT` (default 3000).
+The server listens on `PORT` (default 3000). `PORT=0` binds a free port.
 
 ## Learn more
 
