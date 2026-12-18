@@ -1,4 +1,4 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { brotliCompress, constants, gzip } from 'node:zlib';
@@ -26,7 +26,15 @@ export async function precompress(
       .map(async (name) => {
         const file = join(dir, name);
         const source = await readFile(file);
-        if (source.length < MIN_BYTES) return;
+        if (source.length < MIN_BYTES) {
+          // With `emptyOutDir: false` an earlier, larger build may have left
+          // copies behind, and the server would prefer them to this file.
+          await Promise.all([
+            rm(file + '.br', { force: true }),
+            rm(file + '.gz', { force: true }),
+          ]);
+          return;
+        }
         const [br, gzipped] = await Promise.all([
           brotli(source, {
             params: {

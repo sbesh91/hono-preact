@@ -33,6 +33,14 @@ describe('precompress', () => {
     expect(br.length).toBeLessThan(source.length / 10);
   });
 
+  it('removes stale copies when a file drops below the size threshold', async () => {
+    write('llms.txt', 'docs '.repeat(500));
+    await precompress(dir, ['llms.txt']);
+    write('llms.txt', 'short');
+    await precompress(dir, ['llms.txt']);
+    expect(files()).toEqual(['llms.txt']);
+  });
+
   it('skips small files and formats that are already compressed', async () => {
     write('static/tiny.js', 'x');
     write('static/photo.png', Buffer.alloc(5000, 1));
