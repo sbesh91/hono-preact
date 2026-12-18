@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import preact from '@preact/preset-vite';
-import { type Plugin } from 'vite';
+import { version as viteVersion, type Plugin } from 'vite';
 import { CLIENT_ENTRY_FILE } from '@hono-preact/iso/internal/contract';
 import { clientShimPlugin } from './client-shim.js';
 import {
@@ -24,6 +24,7 @@ import { createRootRef } from './root.js';
 import type { HonoPreactAdapter, HonoPreactAdapterContext } from './adapter.js';
 import { BASELINE_TARGETS } from './css-targets.js';
 import { emitClientAsset, type ClientAssets } from './client-assets.js';
+import { initialChunkOutput } from './initial-chunk.js';
 
 export interface HonoPreactCssOptions {
   /**
@@ -203,6 +204,7 @@ export function honoPreact(options: HonoPreactOptions): Plugin[] {
                   entryFileNames: CLIENT_ENTRY_FILE,
                   chunkFileNames: 'static/[name]-[hash].js',
                   assetFileNames: 'static/[name]-[hash].[ext]',
+                  ...initialChunkOutput(userConfig, viteVersion),
                 },
               },
             },
