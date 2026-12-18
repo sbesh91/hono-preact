@@ -474,11 +474,20 @@ function getOrCreateLazyView(
           // stored location reflects the actual URL the loader runs against.
           const Wrapped: ComponentType<ViewProps> = (location) => {
             const { path, searchParams } = useLocation();
-            const fullLocation: ViewProps = { ...location, path, searchParams };
-            return wrapWithRouteLocations(
-              serverMod,
-              fullLocation,
-              h(asViewComponent(View), location)
+            // Keyed on the route's own props, not on the window URL. While
+            // the next route loads, the Router keeps this one mounted with
+            // its props untouched, yet `useLocation()` already reports the
+            // next URL. Following it would re-run this page's loaders
+            // against a URL the page is leaving. Returning the same vnode
+            // also lets Preact skip re-diffing the outgoing page.
+            return useMemo(
+              () =>
+                wrapWithRouteLocations(
+                  serverMod,
+                  { ...location, path, searchParams },
+                  h(asViewComponent(View), location)
+                ),
+              [location]
             );
           };
           return { default: Wrapped };
