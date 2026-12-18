@@ -380,7 +380,7 @@ importers:
         specifier: ^1.7.6
         version: 1.7.6
       preact:
-        specifier: '>=10.28.0'
+        specifier: '>=10.28.0 <11'
         version: 10.29.1
     devDependencies:
       preact-render-to-string:
