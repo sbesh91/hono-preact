@@ -1,11 +1,21 @@
 import { isBrowser } from '../is-browser.js';
 import type { SyncValue } from '../loader-state.js';
 
+/** Marks the JSON `<script>` that carries a loader's SSR payload. */
+export const PAYLOAD_ATTR = 'data-loader-payload';
+
+// The payload script is the envelope's last child. Checking only that child
+// keeps a nested loader's script from being read as its parent's.
+function payloadScript(el: HTMLElement): Element | null {
+  const last = el.lastElementChild;
+  return last?.hasAttribute(PAYLOAD_ATTR) ? last : null;
+}
+
 /**
  * Pure read of the SSR'd preload payload for a loader. Safe to call during
  * render: no DOM mutation, no side effects. The caller is responsible for
  * scheduling `deletePreloadedData` in a useEffect after consuming the
- * value so the attribute is cleared before a future re-mount could read
+ * value so the payload is cleared before a future re-mount could read
  * a stale payload.
  *
  * Returns a present/absent discriminant rather than `T | null`: a baked value of
@@ -34,7 +44,10 @@ export function getPreloadedData<T>(id: string): SyncValue<T> {
     // Untrusted SSR payload: parsing JSON is the sanctioned cast boundary.
     return {
       present: true,
-      value: JSON.parse(el.dataset.loader ?? 'null') as T,
+      // An empty attribute means the payload is in the script child.
+      value: JSON.parse(
+        el.dataset.loader || (payloadScript(el)?.textContent ?? '')
+      ) as T,
     };
   } catch {
     return { present: false };
@@ -48,6 +61,7 @@ export function deletePreloadedData(id: string) {
   }
 
   delete el.dataset.loader;
+  payloadScript(el)?.remove();
 }
 
 /** Present/absent carrier for the SSR-baked loader deny marker. */

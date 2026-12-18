@@ -39,13 +39,13 @@ The `loading` status appears only on a client-side navigation with no cached val
 
 ## When each status appears
 
-| Navigation                      | `status` on entry                                         |
-| ------------------------------- | --------------------------------------------------------- |
-| SSR (first load)                | `success`. Data is preloaded into the HTML.               |
-| Hydration                       | `success`. Client reads from the `data-loader` attribute. |
-| Client-side nav (cache miss)    | `loading`, until the loader resolves (then `success`).    |
-| Client-side nav (cache hit)     | `success`. Cached data renders immediately.               |
-| Reload (stale-while-revalidate) | `revalidating`. `data` retains the previous value.        |
+| Navigation                      | `status` on entry                                                   |
+| ------------------------------- | ------------------------------------------------------------------- |
+| SSR (first load)                | `success`. Data is preloaded into the HTML.                         |
+| Hydration                       | `success`. Client reads the JSON the server rendered with the page. |
+| Client-side nav (cache miss)    | `loading`, until the loader resolves (then `success`).              |
+| Client-side nav (cache hit)     | `success`. Cached data renders immediately.                         |
+| Reload (stale-while-revalidate) | `revalidating`. `data` retains the previous value.                  |
 
 ## Using a skeleton
 

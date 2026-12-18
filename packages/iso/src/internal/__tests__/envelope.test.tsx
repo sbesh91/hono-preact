@@ -30,7 +30,8 @@ describe('<Envelope> data-loader serialization', () => {
       </LoaderIdContext.Provider>
     );
     const el = container.querySelector('[data-loader]')!;
-    expect(el.getAttribute('data-loader')).toBe('null');
+    expect(el.getAttribute('data-loader')).toBe('');
+    expect(el.lastElementChild?.textContent).toBe('null');
   });
 
   it('anchor kind="data" serializes regular data as JSON', () => {
@@ -42,7 +43,11 @@ describe('<Envelope> data-loader serialization', () => {
       </LoaderIdContext.Provider>
     );
     const el = container.querySelector('[data-loader]')!;
-    expect(el.getAttribute('data-loader')).toBe('{"msg":"hi"}');
+    expect(el.getAttribute('data-loader')).toBe('');
+    const script = el.lastElementChild!;
+    expect(script.tagName).toBe('SCRIPT');
+    expect(script.getAttribute('type')).toBe('application/json');
+    expect(script.textContent).toBe('{"msg":"hi"}');
   });
 });
 
