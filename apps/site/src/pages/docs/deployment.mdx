@@ -144,8 +144,8 @@ module runner, so HMR works for both client and server code.
 
 ### Production build and start
 
-`vite build` emits a server entry at `dist/server/server-entry.js` and the
-client bundle under `dist/client/`. Start production with:
+`vite build` emits the server under `dist/server/` and the client bundle under
+`dist/client/`. Start production with:
 
 ```bash
 node dist/server/server-entry.js
@@ -154,9 +154,11 @@ node dist/server/server-entry.js
 The server listens on `PORT` (default 3000). `PORT=0` binds a free port, and
 the startup log prints the one it got.
 
-The entry listens only when it is the file Node was started with. Importing it
-gives you the Hono `app` (the default export) without opening a port, which is
-how a test or benchmark calls `app.fetch` in-process.
+The server is two files. `dist/server/app.js` builds the Hono `app` and exports
+it (as the default export and as `app`) without opening a port.
+`dist/server/server-entry.js` imports that app and listens. Import `app.js` to
+call `app.fetch` in-process from a test or benchmark, or to mount the app in a
+server you start yourself.
 
 ### Deploying
 

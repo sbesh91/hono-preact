@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { nodeAdapter } from '../adapter-node.js';
+import { nodeBootSource } from '../node-dev-server.js';
 
 const ctx = {
   root: '/p',
@@ -13,12 +14,11 @@ describe('nodeAdapter', () => {
     expect(nodeAdapter().name).toBe('node');
   });
 
-  it('wrapEntry composes an outer app: static assets, core app, serve()', () => {
+  it('wrapEntry composes an outer app: static assets and the core app', () => {
     const tail = nodeAdapter().wrapEntry(ctx);
-    expect(tail).toContain("from '@hono/node-server'");
+    expect(tail).toContain("from '@hono/node-server/serve-static'");
     expect(tail).toContain('serveStatic');
     expect(tail).toContain(ctx.coreAppModuleId);
-    expect(tail).toContain('serve(');
   });
 
   it('exposes a vitePlugins function', () => {
@@ -75,7 +75,6 @@ describe('nodeAdapter', () => {
   it('wrapEntry always exports app and injectWebSocket from the framework', () => {
     const tail = nodeAdapter().wrapEntry(ctx);
     expect(tail).toContain('export { app, injectWebSocket }');
-    expect(tail).toContain('injectWebSocket(server)');
   });
 
   it('wrapEntry is api-agnostic: does not import api module', () => {
@@ -93,18 +92,21 @@ describe('nodeAdapter', () => {
     expect(tail).not.toContain('__api');
   });
 
-  it('guards serve() so dev module-runner loads do not start a server', () => {
+  it('the app module never listens: importing it must not open a port', () => {
     const tail = nodeAdapter().wrapEntry(ctx);
-    expect(tail).toContain('import.meta.env.PROD');
+    expect(tail).not.toMatch(/\bserve\(/);
+    expect(tail).not.toContain('process.env.PORT');
   });
 
-  it('listens only when the entry is the file Node was started with', () => {
-    const tail = nodeAdapter().wrapEntry(ctx);
-    expect(tail).toContain('if (import.meta.env.PROD && import.meta.main) {');
+  it('the boot entry imports the built app as an external sibling and listens', () => {
+    const boot = nodeBootSource();
+    expect(boot).toContain('import { app, injectWebSocket } from "./app.js"');
+    expect(boot).toContain('serve({ fetch: app.fetch, port }');
+    expect(boot).toContain('injectWebSocket(server)');
   });
 
   it('keeps PORT=0 and logs the port the server actually bound', () => {
-    const tail = nodeAdapter().wrapEntry(ctx);
+    const tail = nodeBootSource();
     expect(tail).toContain('Number(process.env.PORT || 3000)');
     expect(tail).not.toContain('Number(process.env.PORT) ||');
     expect(tail).toContain('localhost:${info.port}');

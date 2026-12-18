@@ -66,18 +66,17 @@ export function nodeAdapter(
       // The outer app serves built client assets under /static/* and mounts
       // the framework's core Hono app at the root.
       //
-      // The serve() boot is guarded by `import.meta.env.PROD`. In `vite dev`
-      // the Node dev plugin loads this wrapper through the SSR module runner
-      // purely to obtain `app` (and `injectWebSocket`); PROD is false there so
-      // no rogue HTTP server starts. In the production build it constant-folds
-      // to true and the bundle boots a real server when it is the file Node
-      // was started with.
+      // This module only builds and exports the app; it never listens. In
+      // `vite dev` the Node dev plugin loads it through the SSR module runner
+      // to obtain `app` (and `injectWebSocket`). The production build emits it
+      // as `dist/server/app.js`, next to a `server-entry.js` that imports it
+      // and listens (see `nodeBootSource`), so a custom server, a test or a
+      // benchmark can import the app without opening a port.
       //
       // The framework owns the single node-ws instance: it powers GET /__sockets
       // (via the installed upgrader) and any raw api.ts WS routes (via the public
       // upgradeWebSocket, which reads the same installed upgrader).
       return (
-        `import { serve } from '@hono/node-server';\n` +
         `import { serveStatic } from '@hono/node-server/serve-static';\n` +
         `import { Hono } from 'hono';\n` +
         `import { createNodeWebSocket } from '@hono/node-ws';\n` +
@@ -155,20 +154,7 @@ export function nodeAdapter(
         `installWebSocketUpgrader(upgradeWebSocket);\n` +
         `\n` +
         `export { app, injectWebSocket };\n` +
-        `export default app;\n` +
-        `\n` +
-        // `import.meta.main`: only the process entry listens. A test or
-        // benchmark that imports this file for `app` gets no server and no
-        // open handle keeping its process alive.
-        `if (import.meta.env.PROD && import.meta.main) {\n` +
-        // PORT=0 asks the OS for a free port, so 0 must survive the parse.
-        `  const parsed = Number(process.env.PORT || 3000);\n` +
-        `  const port = Number.isNaN(parsed) ? 3000 : parsed;\n` +
-        `  const server = serve({ fetch: app.fetch, port }, (info) => {\n` +
-        `    console.log(\`hono-preact: listening on http://localhost:\${info.port}\`);\n` +
-        `  });\n` +
-        `  injectWebSocket(server);\n` +
-        `}\n`
+        `export default app;\n`
       );
     },
   };

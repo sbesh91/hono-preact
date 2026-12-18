@@ -64,7 +64,7 @@ describe('nodeBuildPlugin', () => {
           build: {
             outDir: string;
             ssr: boolean;
-            rollupOptions: { input: string[] };
+            rollupOptions: { input: Record<string, string> };
           };
         };
       };
@@ -72,9 +72,11 @@ describe('nodeBuildPlugin', () => {
     expect(cfg.environments.client.build.outDir).toBe('dist/client');
     expect(cfg.environments.ssr.build.outDir).toBe('dist/server');
     expect(cfg.environments.ssr.build.ssr).toBe(true);
-    expect(cfg.environments.ssr.build.rollupOptions.input).toEqual([
-      ctx.entryWrapperId,
-    ]);
+    // Two files: the app (never listens) and the entry that listens.
+    expect(cfg.environments.ssr.build.rollupOptions.input).toEqual({
+      'server-entry': 'virtual:hono-preact/node-boot',
+      app: ctx.entryWrapperId,
+    });
   });
 
   it('builds the app via a builder.buildApp orchestrator', () => {

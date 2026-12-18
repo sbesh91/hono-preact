@@ -6,9 +6,47 @@ import { toFetchRequest, writeFetchResponse } from './node-request.js';
 import { isViteProjectFile } from './dev-passthrough.js';
 import { precompress } from './precompress.js';
 
+const NODE_BOOT_ID = 'virtual:hono-preact/node-boot';
+const RESOLVED_NODE_BOOT_ID = '\0' + NODE_BOOT_ID;
+// The entry reaches the app through its built sibling file, left external, so
+// the bundler cannot hoist the app into a shared chunk in another directory:
+// the app resolves the client build relative to its own location.
+const BUILT_APP_SPECIFIER = './app.js';
+
+/**
+ * The module the production build emits as `dist/server/server-entry.js`: it
+ * imports the app and listens, and does nothing else. Listening lives here,
+ * apart from the app module, so that importing `dist/server/app.js` never
+ * starts a server.
+ */
+export function nodeBootSource(): string {
+  return (
+    `import { serve } from '@hono/node-server';\n` +
+    `import { app, injectWebSocket } from ${JSON.stringify(BUILT_APP_SPECIFIER)};\n` +
+    `\n` +
+    // PORT=0 asks the OS for a free port, so 0 must survive the parse.
+    `const parsed = Number(process.env.PORT || 3000);\n` +
+    `const port = Number.isNaN(parsed) ? 3000 : parsed;\n` +
+    `const server = serve({ fetch: app.fetch, port }, (info) => {\n` +
+    `  console.log(\`hono-preact: listening on http://localhost:\${info.port}\`);\n` +
+    `});\n` +
+    `injectWebSocket(server);\n`
+  );
+}
+
 export function nodeBuildPlugin(ctx: HonoPreactAdapterContext): Plugin {
   return {
     name: 'hono-preact:node-build',
+    resolveId(id, importer) {
+      if (id === NODE_BOOT_ID) return RESOLVED_NODE_BOOT_ID;
+      if (importer === RESOLVED_NODE_BOOT_ID && id === BUILT_APP_SPECIFIER) {
+        return { id, external: true };
+      }
+      return undefined;
+    },
+    load(id) {
+      return id === RESOLVED_NODE_BOOT_ID ? nodeBootSource() : undefined;
+    },
     config() {
       return {
         environments: {
@@ -23,7 +61,12 @@ export function nodeBuildPlugin(ctx: HonoPreactAdapterContext): Plugin {
               outDir: 'dist/server',
               ssr: true,
               rollupOptions: {
-                input: [ctx.entryWrapperId],
+                // Two files: the app (never listens) and the entry that
+                // imports it and listens.
+                input: {
+                  'server-entry': NODE_BOOT_ID,
+                  app: ctx.entryWrapperId,
+                },
               },
             },
           },
