@@ -774,7 +774,16 @@ function flattenTree(
 export function defineRoutes<const T extends readonly RouteDef[]>(
   tree: T
 ): RoutesManifest<T> {
-  validate(tree);
+  // Server and dev only: the server evaluates the same tree before any page
+  // is served, so a production client never sees an invalid one, and the
+  // rules and their messages stay out of the client bundle.
+  if (
+    typeof import.meta.env === 'undefined' ||
+    import.meta.env.SSR ||
+    import.meta.env.DEV
+  ) {
+    validate(tree);
+  }
   const viewCache = new Map<unknown, ComponentType<ViewProps>>();
   const keyCache = new Map<ComponentType<ViewProps>, string>();
   return {
