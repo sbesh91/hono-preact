@@ -4,6 +4,7 @@ import { createServerModuleRunner } from 'vite';
 import type { HonoPreactAdapterContext } from './adapter.js';
 import { toFetchRequest, writeFetchResponse } from './node-request.js';
 import { isViteProjectFile } from './dev-passthrough.js';
+import { precompress } from './precompress.js';
 
 export function nodeBuildPlugin(ctx: HonoPreactAdapterContext): Plugin {
   return {
@@ -34,6 +35,12 @@ export function nodeBuildPlugin(ctx: HonoPreactAdapterContext): Plugin {
           },
         },
       };
+    },
+    // writeBundle, not generateBundle: Vite still rewrites chunk code in its
+    // own generateBundle, so only the files on disk are final.
+    async writeBundle(options, bundle) {
+      if (this.environment?.name !== 'client' || !options.dir) return;
+      await precompress(options.dir, Object.keys(bundle));
     },
   };
 }

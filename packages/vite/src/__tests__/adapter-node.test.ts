@@ -117,7 +117,9 @@ describe('nodeAdapter wrapEntry client-dir resolution', () => {
   });
 
   it('serves static assets and reads the manifest from that directory', () => {
-    expect(src).toContain('serveStatic({ root: __hpClientDir })');
+    expect(src).toContain(
+      'serveStatic({ root: __hpClientDir, precompressed: true })'
+    );
     expect(src).toContain('join(__hpClientDir,');
   });
 
@@ -128,7 +130,9 @@ describe('nodeAdapter wrapEntry client-dir resolution', () => {
   // has no business serving a build directory at all: Vite serves those assets.
   it('mounts the static middleware only in production', () => {
     expect(src).toContain('if (import.meta.env.PROD) {');
-    const mountIdx = src.indexOf('serveStatic({ root: __hpClientDir })');
+    const mountIdx = src.indexOf(
+      'serveStatic({ root: __hpClientDir, precompressed: true })'
+    );
     const guardIdx = src.indexOf('if (import.meta.env.PROD) {');
     expect(guardIdx).toBeGreaterThan(-1);
     expect(mountIdx).toBeGreaterThan(guardIdx);
@@ -148,7 +152,7 @@ describe('nodeAdapter wrapEntry declared client assets', () => {
     const src = withAssets(['llms.txt', 'robots.txt']);
     expect(src).toContain('const __hpAssetNames = ["llms.txt","robots.txt"]');
     expect(src).toContain(
-      "app.get('/' + name, serveStatic({ root: __hpClientDir, path: name }))"
+      "app.get('/' + name, serveStatic({ root: __hpClientDir, path: name, precompressed: true }))"
     );
   });
 
@@ -174,7 +178,9 @@ describe('nodeAdapter wrapEntry declared client assets', () => {
   it('registers the asset mount inside the PROD guard, after /static/*', () => {
     const src = withAssets(['llms.txt']);
     const guardIdx = src.indexOf('if (import.meta.env.PROD) {');
-    const staticIdx = src.indexOf('serveStatic({ root: __hpClientDir })');
+    const staticIdx = src.indexOf(
+      'serveStatic({ root: __hpClientDir, precompressed: true })'
+    );
     const mountIdx = src.indexOf('__hpAssetNames');
     const guardEnd = src.indexOf("app.route('/', coreApp)");
     expect(mountIdx).toBeGreaterThan(staticIdx);

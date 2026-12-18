@@ -60,7 +60,7 @@ export function nodeAdapter(
             // and every asset path renders the not-found page instead.
             `  const __hpAssetNames = ${JSON.stringify(assetNames)};\n` +
             `  for (const name of __hpAssetNames) {\n` +
-            `    app.get('/' + name, serveStatic({ root: __hpClientDir, path: name }));\n` +
+            `    app.get('/' + name, serveStatic({ root: __hpClientDir, path: name, precompressed: true }));\n` +
             `  }\n`;
 
       // The outer app serves built client assets under /static/* and mounts
@@ -130,7 +130,8 @@ export function nodeAdapter(
         `// Vite serves client assets itself. serveStatic existsSync-checks its\n` +
         `// root at setup and would console.error on every dev boot.\n` +
         `if (import.meta.env.PROD) {\n` +
-        `  app.use('/static/*', serveStatic({ root: __hpClientDir }));\n` +
+        `  // The build writes .br and .gz copies next to each asset.\n` +
+        `  app.use('/static/*', serveStatic({ root: __hpClientDir, precompressed: true }));\n` +
         assetMount +
         `}\n` +
         `app.route('/', coreApp);\n` +
