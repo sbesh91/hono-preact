@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { __subscribePhase } from './internal/route-change.js';
 import type { ViewTransitionEvent } from './internal/view-transition-event.js';
 
@@ -34,4 +34,14 @@ export function useViewTransitionLifecycle(
       for (const u of unsubs) u();
     };
   }, []);
+
+  // Silence the callbacks synchronously on unmount. Preact 11 defers the
+  // passive cleanup above past the next paint, which would deliver `afterSwap`
+  // to the outgoing page of the very navigation that unmounted it.
+  useLayoutEffect(
+    () => () => {
+      ref.current = {};
+    },
+    []
+  );
 }

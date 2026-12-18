@@ -108,6 +108,8 @@ npm install @hono/node-server@1
 
 For WebSocket support on Node.js, also run `npm install --save-exact @hono/node-ws@1.3.1`.
 
+`preact` is a peer dependency on the Preact 10 line (`>=10.28.0 <11`). The range stops below Preact 11 because `preact-iso` does not hold the outgoing page there while a guarded navigation resolves, which shows as a blank flash between pages.
+
 ## Adding MDX
 
 MDX is a user-space choice and not included in the plugin. Add it alongside `honoPreact()`:

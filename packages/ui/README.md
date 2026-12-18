@@ -12,7 +12,7 @@ top. Style it however you like through the `data-state` contract and the
 npm install hono-preact-ui
 ```
 
-Requires `preact` (>=10.11.0) as a peer dependency.
+Requires `preact` (>=10.28.0) as a peer dependency.
 
 ## Documentation
 
