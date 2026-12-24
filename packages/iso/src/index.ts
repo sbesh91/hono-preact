@@ -21,7 +21,10 @@ export type {
 
 // Content-glob route helper.
 export { contentRoutes } from './content-routes.js';
-export type { ContentRoutesOptions } from './content-routes.js';
+export type {
+  ContentRoutesOptions,
+  ContentWrapperProps,
+} from './content-routes.js';
 
 // Typed route params.
 export type {

@@ -19,6 +19,7 @@ import {
   reservedParamNamesIn,
 } from './internal/param-slots.js';
 import { isDefinePageComponent } from './define-page.js';
+import { recordServerDeny } from './internal/server-deny-registry.js';
 
 // Keyed by the component itself: the same bare view resolved from more than
 // one route registration (a shared leaf, or a re-registration in a test)
@@ -423,6 +424,31 @@ function withLeafGuard(
   return Guarded;
 }
 
+// A view whose own `path` is exactly `*` is the route table's answer for a URL
+// nothing else matched, so its document ships as a 404. A longer pattern that
+// ends in a wildcard (`/docs/*`, `/files/:rest*`) is a page serving real
+// content under a prefix and keeps its 200.
+function isCatchAllPath(path: string): boolean {
+  return path === '*';
+}
+
+// Reuses the SSR deny slot renderPage already applies to the document status.
+// Server-only: `typeof import.meta.env === 'undefined'` covers a non-Vite
+// consumer (plain Node), and a production client build folds the call and the
+// registry import away.
+function withNotFoundStatus(
+  component: ComponentType<ViewProps>
+): ComponentType<ViewProps> {
+  const NotFound: ComponentType<ViewProps> = (location) => {
+    if (typeof import.meta.env === 'undefined' || import.meta.env.SSR) {
+      recordServerDeny({ status: 404, headers: undefined });
+    }
+    return h(component, location);
+  };
+  NotFound.displayName = `NotFound(${component.displayName ?? component.name ?? 'View'})`;
+  return NotFound;
+}
+
 /**
  * Memoize `lazy(view)` per view-thunk identity. When the same `view` thunk is
  * referenced by multiple route registrations (e.g. `/docs` and `/docs/*`),
@@ -687,8 +713,14 @@ function walkRouteTree(
     const hereAbsolute = joinRoutePath(absoluteParentPath, r.path);
     const ownUse: PageUse = composeUse(inheritedUse, r.use);
     if (r.view) {
+      const view = getOrCreateLazyView(r.view, r.server, viewCache);
+      // The guard stays outermost: a redirect or deny from `use` decides the
+      // response before the catch-all's 404 is recorded.
       emit.view(
-        withLeafGuard(getOrCreateLazyView(r.view, r.server, viewCache), ownUse),
+        withLeafGuard(
+          isCatchAllPath(r.path) ? withNotFoundStatus(view) : view,
+          ownUse
+        ),
         here
       );
     } else if (r.layout && r.children) {

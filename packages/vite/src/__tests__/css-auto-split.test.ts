@@ -600,7 +600,7 @@ describe('applyCssAutoSplit', () => {
       }
     );
     expect(globalCss).toEqual(['/static/global-orig.css']);
-    expect(resolveRouteCssMap(HOME_CHAIN, bundle)).toEqual({});
+    expect(resolveRouteCssMap(HOME_CHAIN, bundle)).toEqual({ '/': [] });
   });
 
   it('degrades to unsplit delivery (with a warning) when the splitter throws a generic error', async () => {

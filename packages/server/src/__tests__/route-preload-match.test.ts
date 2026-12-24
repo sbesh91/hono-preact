@@ -47,6 +47,17 @@ describe('selectRoutePreload', () => {
     ]);
   });
 
+  it('an exact route with no chunks does not borrow a wildcard sibling (#444)', () => {
+    const map: RoutePreloadMap = {
+      '/articles/intro': [],
+      '/articles/*': ['/static/not-found-ZZZZ.js'],
+    };
+    expect(selectRoutePreload(map, '/articles/intro')).toBeUndefined();
+    expect(selectRoutePreload(map, '/articles/nope')).toEqual([
+      '/static/not-found-ZZZZ.js',
+    ]);
+  });
+
   it('returns undefined on no match, no map, or an empty chunk list', () => {
     expect(selectRoutePreload(MAP, '/nope')).toBeUndefined();
     expect(selectRoutePreload(undefined, '/')).toBeUndefined();

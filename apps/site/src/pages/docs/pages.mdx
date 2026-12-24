@@ -110,18 +110,70 @@ export default defineRoutes([
 ]);
 ```
 
-`import.meta.glob` must be written inline with a literal pattern (a Vite requirement); `contentRoutes` receives the resulting module map. Each MDX file becomes its own route: server-rendered, navigable, and code-split. The `*` child renders a docs-styled "not found" inside the layout for unmatched `/docs/...` URLs.
+`import.meta.glob` must be written inline with a literal pattern (a Vite requirement); `contentRoutes` receives the resulting module map. Each MDX file becomes its own route: server-rendered, navigable, and code-split. The `*` child renders a docs-styled "not found" inside the layout for unmatched `/docs/...` URLs, and the server sends it with a 404 status (see [Not-found routes](/docs/routes#not-found-routes)).
 
 ### The wrapper
 
 `contentRoutes` wraps every page in a single-element root, here `MdxArticle` (an `<article class="mdx-content">`). The wrapper is required: MDX compiles to a multiple-sibling Fragment root, which does not hydrate stably on its own; the single wrapping element is what makes hydration correct. It is also the natural home for prose styling. The default wrapper, if you pass none, is a bare `<div>`.
+
+The wrapper receives the page's `slug` (its route `path`) and the module's `exports` next to `children`, so it can render what the file declares about itself:
+
+```mdx
+export const meta = { title: 'Hello, world', date: '2026-03-01' };
+
+The first post.
+```
+
+```tsx
+import type { ContentWrapperProps } from 'hono-preact';
+
+type Meta = { title: string; date: string };
+
+export function Article({ children, slug, exports }: ContentWrapperProps) {
+  // `exports` is untyped: this file's own convention says what `meta` holds.
+  const meta = exports.meta as Meta | undefined;
+  return (
+    <article data-slug={slug}>
+      {meta && <h1>{meta.title}</h1>}
+      {children}
+    </article>
+  );
+}
+```
+
+### Listing content pages
+
+A listing page needs every page's metadata without loading every page. Read it in a server loader, where an eager glob costs the browser nothing:
+
+```ts
+// src/pages/articles/index.server.ts
+import { defineLoader } from 'hono-preact';
+
+type Meta = { title: string; date: string };
+
+const metas = import.meta.glob<Meta>('./*.mdx', {
+  eager: true,
+  import: 'meta',
+});
+
+export const serverLoaders = {
+  default: defineLoader(async () =>
+    Object.entries(metas).map(([file, meta]) => ({
+      slug: file.slice(2, -'.mdx'.length),
+      ...meta,
+    }))
+  ),
+};
+```
+
+Keep that eager glob out of client code. In a component or in `routes.ts` it statically imports the same files `contentRoutes` imports lazily, so every content page lands in the client entry and the entry grows with each page you add. The only sign is a Rollup `INEFFECTIVE_DYNAMIC_IMPORT` warning in the build output.
 
 ### `contentRoutes(modules, options?)`
 
 | Param             | Type                                     | Description                                                                                                                       |
 | ----------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `modules`         | `Record<string, () => Promise<unknown>>` | The map from `import.meta.glob`. Keys are file paths; each value is a lazy importer whose `default` export is the page component. |
-| `options.wrapper` | `ComponentType<{ children }>`            | Single-root wrapper around each page. Defaults to a bare `<div>`.                                                                 |
+| `options.wrapper` | `ComponentType<ContentWrapperProps>`     | Single-root wrapper around each page. Receives `children`, `slug`, and `exports`. Defaults to a bare `<div>`.                     |
 | `options.slug`    | `(key: string) => string`                | Map a glob key to its route `path`, overriding the default rule.                                                                  |
 | `options.base`    | `string`                                 | Prefix stripped from each key before slug derivation. Defaults to the longest common directory of all keys.                       |
 
