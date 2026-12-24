@@ -368,14 +368,16 @@ export function entryClosure(
 
 // Merge a route's resolved URLs into the pattern->urls map: key the top-level
 // index route ('') under '/', and union (not overwrite) when two chains resolve
-// to the same pattern, so a shared pattern keeps all its URLs. Shared by
-// resolvePreloadMap (JS) and resolveRouteCssMap (CSS).
+// to the same pattern, so a shared pattern keeps all its URLs. A route with no
+// URLs is still recorded: the reader takes an exact key over a pattern match,
+// so the empty entry is what stops `/articles/intro` from borrowing the hints
+// of a sibling `/articles/*`. Shared by resolvePreloadMap (JS) and
+// resolveRouteCssMap (CSS).
 function mergeRouteUrls(
   map: Record<string, string[]>,
   rawPattern: string,
   urls: string[]
 ): void {
-  if (urls.length === 0) return;
   const pattern = rawPattern === '' ? '/' : rawPattern;
   const prior = map[pattern];
   map[pattern] = prior
