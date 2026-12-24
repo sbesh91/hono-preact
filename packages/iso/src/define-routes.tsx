@@ -433,13 +433,16 @@ function isCatchAllPath(path: string): boolean {
 }
 
 // Reuses the SSR deny slot renderPage already applies to the document status.
-// Recording is a no-op outside a request scope, so this does nothing in the
-// browser.
+// Server-only: `typeof import.meta.env === 'undefined'` covers a non-Vite
+// consumer (plain Node), and a production client build folds the call and the
+// registry import away.
 function withNotFoundStatus(
   component: ComponentType<ViewProps>
 ): ComponentType<ViewProps> {
   const NotFound: ComponentType<ViewProps> = (location) => {
-    recordServerDeny({ status: 404, headers: undefined });
+    if (typeof import.meta.env === 'undefined' || import.meta.env.SSR) {
+      recordServerDeny({ status: 404, headers: undefined });
+    }
     return h(component, location);
   };
   NotFound.displayName = `NotFound(${component.displayName ?? component.name ?? 'View'})`;

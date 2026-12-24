@@ -13,8 +13,8 @@ describe('renderAssetHeaders', () => {
         'root-Dk3-PqLm.css',
         'fonts/inter.woff2',
       ])
-    ).toBe(
-      [
+    ).toEqual({
+      text: [
         '/static/*',
         IMMUTABLE,
         '',
@@ -26,17 +26,37 @@ describe('renderAssetHeaders', () => {
         '  ! Cache-Control',
         REVALIDATE,
         '',
-      ].join('\n')
+      ].join('\n'),
+    });
+  });
+
+  it('never treats a public-directory file as hashed, whatever its name', () => {
+    const out = renderAssetHeaders(
+      '',
+      ['home-B4xUa9_c.js', 'site-manifest.json'],
+      ['site-manifest.json']
     );
+    expect(out).toEqual({
+      text: [
+        '/static/*',
+        IMMUTABLE,
+        '',
+        '/static/site-manifest.json',
+        '  ! Cache-Control',
+        REVALIDATE,
+        '',
+      ].join('\n'),
+    });
   });
 
   it("keeps the app's own rules ahead of the framework's", () => {
     const out = renderAssetHeaders('/*\n  X-Frame-Options: DENY\n', [
       'client.js',
     ]);
-    expect(out?.startsWith('/*\n  X-Frame-Options: DENY\n\n/static/*\n')).toBe(
-      true
-    );
+    expect(
+      'text' in out &&
+        out.text.startsWith('/*\n  X-Frame-Options: DENY\n\n/static/*\n')
+    ).toBe(true);
   });
 
   it('leaves the file alone when the app already has a /static/ rule', () => {
@@ -44,12 +64,14 @@ describe('renderAssetHeaders', () => {
       renderAssetHeaders('/static/*\n  Cache-Control: no-store\n', [
         'client.js',
       ])
-    ).toBeUndefined();
+    ).toEqual({ skipped: 'app-rule' });
   });
 
   it('leaves the file alone when the rules would exceed the limit', () => {
     const unhashed = Array.from({ length: 100 }, (_, i) => `img/${i}.png`);
-    expect(renderAssetHeaders('', unhashed)).toBeUndefined();
-    expect(renderAssetHeaders('', unhashed.slice(0, 99))).toBeDefined();
+    expect(renderAssetHeaders('', unhashed)).toEqual({ skipped: 'rule-limit' });
+    expect(renderAssetHeaders('', unhashed.slice(0, 99))).toHaveProperty(
+      'text'
+    );
   });
 });

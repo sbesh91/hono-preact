@@ -70,8 +70,8 @@ The Worker directory name is derived from the `name` field in `wrangler.jsonc`
 The build writes a [`_headers`](https://developers.cloudflare.com/workers/static-assets/headers/)
 file so files under `/static/` with a build hash in their name are served with
 `Cache-Control: public, max-age=31536000, immutable`. Unhashed files there,
-such as `static/client.js`, keep Cloudflare's default and are revalidated on
-every use. Your own `public/_headers` is kept, with these rules added after
+such as `static/client.js` and anything from your `public/static/`, keep
+Cloudflare's default and are revalidated on every use. Your own `public/_headers` is kept, with these rules added after
 it. If it already has a rule under `/static/`, the build leaves the file as
 you wrote it and caching under `/static/` is yours to set.
 
