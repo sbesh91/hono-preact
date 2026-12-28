@@ -78,3 +78,7 @@ When the code needs a cast, the cast is usually the smell. Prefer reshaping the 
 - **`as T` after a runtime check**: write the check as a type predicate (`function isT(x): x is T`) so narrowing carries through.
 
 Acceptable cast boundaries (where reshape doesn't help): parsing untrusted JSON, reading FormData entries, structural reads off user-defined module exports. Don't fight these.
+
+## Releases
+
+Every release follows [`.claude/skills/release.md`](.claude/skills/release.md), start to finish. Read it before the first step.
