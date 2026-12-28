@@ -33,6 +33,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./table": {
+      "types": "./dist/table/index.d.ts",
+      "import": "./dist/table/index.js"
     }
   },
   "scripts": {
@@ -51,6 +55,7 @@
     }
   },
   "devDependencies": {
+    "@tanstack/preact-table": "^9.3.1",
     "preact-render-to-string": "^6.7.0",
     "typescript": "*"
   },

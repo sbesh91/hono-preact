@@ -9,6 +9,7 @@ import * as viteApi from 'hono-preact/vite';
 import * as cloudflare from 'hono-preact/adapter-cloudflare';
 import * as node from 'hono-preact/adapter-node';
 import * as ui from 'hono-preact-ui';
+import * as uiTable from 'hono-preact-ui/table';
 import {
   codeSpansOf,
   isCitedInCode,
@@ -164,7 +165,9 @@ describe('public runtime exports are documented', () => {
   }
 });
 
-const uiExports = [...new Set(runtimeNames(ui))].sort();
+const uiExports = [
+  ...new Set([...runtimeNames(ui), ...runtimeNames(uiTable)]),
+].sort();
 const uiRoots = namespaceRoots(uiExports);
 
 describe('public UI exports are documented', () => {

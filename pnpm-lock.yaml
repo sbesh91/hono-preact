@@ -379,13 +379,13 @@ importers:
       '@floating-ui/dom':
         specifier: ^1.7.6
         version: 1.7.6
-      '@tanstack/preact-table':
-        specifier: '>=9.3.1'
-        version: 9.3.1(preact@10.29.1)
       preact:
         specifier: '>=10.28.0 <11'
         version: 10.29.1
     devDependencies:
+      '@tanstack/preact-table':
+        specifier: ^9.3.1
+        version: 9.3.1(preact@10.29.1)
       preact-render-to-string:
         specifier: ^6.7.0
         version: 6.7.0(preact@10.29.1)
