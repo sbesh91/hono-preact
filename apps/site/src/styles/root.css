@@ -4718,6 +4718,93 @@ html:active-view-transition-type(docs-within)::view-transition-new(
   margin: 0;
 }
 
+/* Table demo. Column headers are overline micro-labels (BRAND T7); rows
+   separate by a hairline and a hover shift instead of a drawn grid (S2). */
+.docs-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+/* The demo sits inside .mdx-content, whose API-table rules would otherwise
+   paint its cells. */
+.mdx-content .docs-table th,
+.mdx-content .docs-table td {
+  min-width: 0;
+  background: none;
+  border-bottom: 0;
+  white-space: nowrap;
+}
+.mdx-content .docs-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.docs-table__caption {
+  caption-side: bottom;
+  padding-top: 0.75rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+  text-align: left;
+}
+.mdx-content .docs-table .docs-table__head {
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.docs-table__head button {
+  all: unset;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  cursor: pointer;
+  border-radius: 0.25rem;
+}
+.docs-table__head button:hover {
+  color: var(--foreground);
+}
+/* `all: unset` drops the global focus ring, so restore it. */
+.docs-table__head button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.docs-table__head button::after {
+  content: '\2195';
+  opacity: 0.45;
+}
+.docs-table__head[data-sort-direction] button {
+  color: var(--foreground);
+}
+.docs-table__head[data-sort-direction] button::after {
+  color: var(--accent);
+  opacity: 1;
+}
+.docs-table__head[data-sort-direction='asc'] button::after {
+  content: '\2191';
+}
+.docs-table__head[data-sort-direction='desc'] button::after {
+  content: '\2193';
+}
+.mdx-content .docs-table .docs-table__cell {
+  padding: 0.5rem 0.75rem;
+  color: var(--foreground);
+}
+.docs-table__row {
+  border-top: 1px solid var(--border-color);
+  transition: background-color 120ms ease;
+}
+.docs-table__row:hover {
+  background: var(--surface-subtle);
+}
+@media (prefers-reduced-motion: reduce) {
+  .docs-table__row {
+    transition: none;
+  }
+}
+
 /* useTypeahead demo */
 .docs-typeahead {
   display: flex;

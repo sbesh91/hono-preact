@@ -1,4 +1,7 @@
+import { Example } from '../../../components/docs/Example.js';
 import { CodeTabs } from '../../../components/docs/CodeTabs.js';
+import { TableDemo } from '../../../components/docs/TableDemo.js';
+import tableCode from '../../../components/docs/TableDemo.tsx?highlighted';
 
 # Table
 
@@ -15,6 +18,17 @@ part of the package that needs `@tanstack/preact-table`. Install it alongside:
 ```sh
 npm install hono-preact-ui @tanstack/preact-table
 ```
+
+## Demo
+
+Press a column header to sort by it. Each press steps through the two
+directions and then back to unsorted. Text columns start ascending and number
+columns start descending. Hold Shift to sort by more than one column. "Kind" has
+sorting turned off, so its header is plain text.
+
+<Example code={tableCode}>
+  <TableDemo />
+</Example>
 
 ## Usage
 
@@ -79,8 +93,10 @@ contents do. TanStack Table rebuilds its models whenever one of them changes.
 
 A column is sortable when `rowSortingFeature` is registered and the column
 allows it. Its header then renders a `<button>` around the content; each press
-moves the column through ascending, descending, and unsorted. Turn it off for
-one column with `enableSorting: false`.
+steps through the two directions and then back to unsorted. TanStack Table
+picks the first direction from the data (ascending for text, descending for
+numbers); set `sortDescFirst` on a column to choose. Turn sorting off for one
+column with `enableSorting: false`.
 
 The parts keep no sort state. To own it yourself, pass `state` and
 `onSortingChange` to `useTable` as you would without the parts:
