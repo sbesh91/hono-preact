@@ -4804,6 +4804,47 @@ html:active-view-transition-type(docs-within)::view-transition-new(
     transition: none;
   }
 }
+.docs-table-demo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: 100%;
+}
+.docs-table__search {
+  align-self: flex-start;
+  font: inherit;
+  font-size: 0.875rem;
+  padding: 0.4rem 0.6rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border-color);
+  background: var(--surface);
+  color: var(--foreground);
+}
+.docs-table__pager {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.docs-table__pager [role='status'] {
+  margin-right: auto;
+}
+.docs-table__pager button {
+  appearance: none;
+  font: inherit;
+  padding: 0.35rem 0.7rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border-color);
+  background: var(--surface);
+  color: var(--foreground);
+  cursor: pointer;
+}
+.docs-table__pager button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
 
 /* useTypeahead demo */
 .docs-typeahead {

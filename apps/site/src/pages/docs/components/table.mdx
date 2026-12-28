@@ -5,9 +5,9 @@ import tableCode from '../../../components/docs/TableDemo.tsx?highlighted';
 
 # Table
 
-Parts for rendering a data table whose rows, columns, and sorting come from
-[TanStack Table](https://tanstack.com/table). TanStack owns the data model and
-its state; the parts own the markup: a real `<table>`, each cell's content from
+Parts for rendering a data table whose rows, columns, sorting, filtering, and
+pagination come from [TanStack Table](https://tanstack.com/table). TanStack
+owns the data model and its state; the parts own the markup: a real `<table>`, each cell's content from
 its column, and sortable headers with `aria-sort` and a keyboard-operable
 button. It ships unstyled: style it through the `data-sortable` and
 `data-sort-direction` contract.
@@ -19,12 +19,18 @@ part of the package that needs `@tanstack/preact-table`. Install it alongside:
 npm install hono-preact-ui @tanstack/preact-table
 ```
 
+The two packages split along one line: `useTable`, `tableFeatures`, the
+features, the row models, and the types are imported from
+`@tanstack/preact-table`; the `Table.*` parts are imported from
+`hono-preact-ui/table`.
+
 ## Demo
 
 Press a column header to sort by it. Each press steps through the two
 directions and then back to unsorted. Text columns start ascending and number
 columns start descending. Hold Shift to sort by more than one column. "Kind" has
-sorting turned off, so its header is plain text.
+sorting turned off, so its header is plain text. Type in the box to filter
+across every column, and page through the result four rows at a time.
 
 <Example code={tableCode}>
   <TableDemo />
@@ -41,6 +47,7 @@ import {
   createColumnHelper,
   createSortedRowModel,
   rowSortingFeature,
+  sortFns,
   tableFeatures,
   useTable,
 } from '@tanstack/preact-table';
@@ -51,6 +58,7 @@ type Person = { name: string; age: number };
 const features = tableFeatures({
   rowSortingFeature,
   sortedRowModel: createSortedRowModel(),
+  sortFns,
 });
 const helper = createColumnHelper<typeof features, Person>();
 const columns = helper.columns([
@@ -92,7 +100,8 @@ contents do. TanStack Table rebuilds its models whenever one of them changes.
 ## Sorting
 
 A column is sortable when `rowSortingFeature` is registered and the column
-allows it. Its header then renders a `<button>` around the content; each press
+allows it. Register `sortFns` beside it so each column gets the comparison that
+fits its data (case-insensitive for text, numeric for numbers). Its header then renders a `<button>` around the content; each press
 steps through the two directions and then back to unsorted. TanStack Table
 picks the first direction from the data (ascending for text, descending for
 numbers); set `sortDescFirst` on a column to choose. Turn sorting off for one
@@ -111,6 +120,80 @@ const table = useTable({
   onSortingChange: setSorting,
 });
 ```
+
+## Filtering
+
+Filtering is a TanStack Table feature, and the control is yours: any input that
+calls the table. Register `columnFilteringFeature`, `globalFilteringFeature`,
+and the filtered row model, then bind a search box to the global filter. The
+rows the parts render are already filtered.
+
+```tsx
+const features = tableFeatures({
+  columnFilteringFeature,
+  globalFilteringFeature,
+  filteredRowModel: createFilteredRowModel(),
+});
+
+<input
+  type="search"
+  aria-label="Filter people"
+  value={table.state.globalFilter ?? ''}
+  onInput={(e) => table.setGlobalFilter(e.currentTarget.value)}
+/>;
+```
+
+To filter one column, bind its input to that column instead: read
+`column.getFilterValue()` and call `column.setFilterValue(value)`. A header's
+column is `header.column`, so a filter input can sit in a second header row.
+
+Render a row that says so when nothing matches; an empty `<tbody>` reads as a
+broken table.
+
+## Pagination
+
+Register `rowPaginationFeature` and the paginated row model.
+`table.getRowModel().rows` is then one page, and the table carries the page
+state and the methods a pager needs.
+
+```tsx
+const features = tableFeatures({
+  rowPaginationFeature,
+  paginatedRowModel: createPaginatedRowModel(),
+});
+
+const table = useTable({
+  features,
+  columns,
+  data: people,
+  initialState: { pagination: { pageIndex: 0, pageSize: 20 } },
+});
+
+<span role="status">
+  Page {table.state.pagination.pageIndex + 1} of {table.getPageCount()}
+</span>
+<button
+  type="button"
+  disabled={!table.getCanPreviousPage()}
+  onClick={() => table.previousPage()}
+>
+  Previous
+</button>
+<button
+  type="button"
+  disabled={!table.getCanNextPage()}
+  onClick={() => table.nextPage()}
+>
+  Next
+</button>
+```
+
+`table.getRowCount()` is the number of rows across all pages, after filtering.
+Changing the filter returns the table to the first page.
+
+When the server pages the data, set `manualPagination: true`, pass `rowCount`,
+and own the state with `state.pagination` and `onPaginationChange`; load each
+page from the `pageIndex` and `pageSize` you are handed.
 
 ## Custom content
 
@@ -196,6 +279,10 @@ starting point in either flavor:
 - Sorting is a `<button type="button">` inside the header, so it is in the tab
   order and Enter and Space activate it. Holding Shift while pressing it adds
   the column to a multi-column sort.
+
+Filter boxes and pagers are your own elements, so their semantics are yours
+too: label the filter input, disable a pager button that has nowhere to go, and
+put the page readout in a `role="status"` element so a change is announced.
 
 Give the table an accessible name with a `<caption>` child of `Table.Root`, or
 with `aria-label`.
