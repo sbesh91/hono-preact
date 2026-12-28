@@ -193,7 +193,7 @@ describe('resolvePreloadMap', () => {
     ]);
   });
 
-  it('omits a pattern whose chunks are entirely in the entry closure', () => {
+  it('records a pattern whose chunks are entirely in the entry closure as empty, so an exact match beats a wildcard sibling', () => {
     const bundle: Record<string, RouteBundleChunkLike> = {
       'static/client.js': chunk('static/client.js', {
         isEntry: true,
@@ -204,7 +204,7 @@ describe('resolvePreloadMap', () => {
       }),
     };
     const chains = [{ pattern: '/e', sources: ['/proj/src/eager.js'] }];
-    expect(resolvePreloadMap(chains, bundle)).toEqual({});
+    expect(resolvePreloadMap(chains, bundle)).toEqual({ '/e': [] });
   });
 
   it("keys a top-level empty-path index route ('') under '/'", () => {

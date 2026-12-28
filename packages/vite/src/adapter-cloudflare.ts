@@ -6,6 +6,7 @@
 import { cloudflare } from '@cloudflare/vite-plugin';
 import type { Plugin } from 'vite';
 import type { HonoPreactAdapter } from './adapter.js';
+import { cfAssetHeadersPlugin } from './cf-asset-headers.js';
 
 /**
  * Options for {@link cloudflareAdapter}. Both names default to the framework's
@@ -60,7 +61,10 @@ export function cloudflareAdapter(
       // `cloudflare()` may return a single plugin or an array; normalize so
       // the HonoPreactAdapter contract (a flat Plugin[]) holds either way.
       const produced = cloudflare() as Plugin | Plugin[];
-      return Array.isArray(produced) ? produced : [produced];
+      return [
+        ...(Array.isArray(produced) ? produced : [produced]),
+        cfAssetHeadersPlugin(),
+      ];
     },
     wrapEntry(ctx) {
       // A Hono app's default export is already a valid Workers fetch handler, so

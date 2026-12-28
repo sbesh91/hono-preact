@@ -86,13 +86,12 @@ describe('renderPage: streaming SSR', () => {
     );
     const res = await app.request('/');
     const body = await readBody(res);
-    // The loader's rendered output must be inside an element carrying
-    // data-loader=<JSON>. Client hydration relies on this for preload pickup;
-    // without it Suspense kicks the SSR'd children out during hydration.
-    // Preact escapes the JSON's quotes as &quot; in the attribute, so match
-    // for the entity-escaped form.
+    // The loader's rendered output must be inside a `data-loader` element
+    // whose last child is the JSON payload script. Client hydration relies on
+    // this for preload pickup; without it Suspense kicks the SSR'd children
+    // out during hydration.
     expect(body).toMatch(
-      /data-loader="\{&quot;msg&quot;:&quot;hello-preload&quot;\}"/
+      /<section id="[^"]+" data-loader><p>static<\/p><script type="application\/json" data-loader-payload>\{"msg":"hello-preload"\}<\/script><\/section>/
     );
   });
 
@@ -194,9 +193,9 @@ describe('renderPage: streaming SSR', () => {
     // Both yields must observe the ALS store, including the one driven from
     // ReadableStream.start (which runs after runRequestScope on the outer
     // call frame has returned). The first yield is baked into the HTML as
-    // a data-loader attribute (Preact escapes quotes as &quot;), the second
-    // arrives via an inline <script> tag (raw JSON).
-    expect(body).toContain('&quot;scopeVisible&quot;:true,&quot;pass&quot;:1');
+    // the loader's JSON payload script, the second arrives via an inline
+    // <script> tag.
+    expect(body).toContain('"scopeVisible":true,"pass":1');
     expect(body).toContain('"scopeVisible":true,"pass":2');
   });
 
@@ -295,19 +294,16 @@ describe('renderPage: streaming SSR', () => {
     let accumulated = '';
 
     // Read until we observe chunk 1's first-render payload. The streaming
-    // path embeds the first chunk's data inline as a `data-loader` HTML
-    // attribute (entity-escaped), not as a script.push, so look for that.
-    while (
-      !accumulated.includes('data-loader=&quot;{&quot;n&quot;:1}&quot;') &&
-      !accumulated.includes('data-loader="{&quot;n&quot;:1}"')
-    ) {
+    // path embeds the first chunk's data inline as the loader's JSON payload
+    // script, not as a script.push, so look for that.
+    while (!accumulated.includes('data-loader-payload>{"n":1}</script>')) {
       const { done, value } = await reader.read();
       if (done) break;
       accumulated += decoder.decode(value, { stream: true });
     }
     // First chunk visible AND the second yield has NOT executed yet
     // (because we haven't released the gate).
-    expect(accumulated).toMatch(/data-loader=/);
+    expect(accumulated).toContain('data-loader-payload>{"n":1}</script>');
     expect(secondYielded).toBe(false);
     expect(accumulated).not.toMatch(/"n":2/);
 

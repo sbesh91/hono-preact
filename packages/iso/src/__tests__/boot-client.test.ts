@@ -9,9 +9,9 @@ describe('bootClient', () => {
     expect(history.pushState).not.toBe(before);
   });
 
-  it('installs the stream registry on window', () => {
+  it('leaves the stream registry to the first loader that subscribes', () => {
     bootClient();
-    expect('__HP_STREAM__' in window).toBe(true);
+    expect('__HP_STREAM__' in window).toBe(false);
   });
 
   it('is safe to call twice (installers are guarded)', () => {

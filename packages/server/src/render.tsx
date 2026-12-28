@@ -190,6 +190,12 @@ export async function renderPage(
               // while we await suspended children.
               locationStub(reqUrl.pathname + reqUrl.search);
               bindRequestScope = captureRequestScope();
+              // Constraint: the head stays in this buffered shell. A Suspense
+              // boundary streamed into <head> is moved into place by a script,
+              // so with scripting off the document keeps the fallback <title>
+              // plus a stranded second one, and the preload scanner never sees
+              // late head tags. Any design that streams the shell must await
+              // the data feeding the head before the first byte (#379).
               const rendered = await prerender(
                 <ActionResultContext.Provider
                   value={buildActionResultContext()}

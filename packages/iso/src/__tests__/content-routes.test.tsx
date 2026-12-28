@@ -4,6 +4,7 @@ import { h } from 'preact';
 import type { ComponentChildren } from 'preact';
 import { render } from '@testing-library/preact';
 import { contentRoutes } from '../content-routes.js';
+import type { ContentWrapperProps } from '../content-routes.js';
 import { isDefinePageComponent } from '../define-page.js';
 
 // Build a fake glob map. Each value is a lazy importer whose `default` is a
@@ -73,6 +74,29 @@ describe('contentRoutes view', () => {
     const root = container.firstChild as HTMLElement;
     expect(root.tagName).toBe('ARTICLE');
     expect(root.className).toBe('mdx-content');
+  });
+
+  it('passes the slug and the module exports to the wrapper', async () => {
+    const Wrapper = ({ children, slug, exports }: ContentWrapperProps) =>
+      h(
+        'article',
+        { 'data-slug': slug, 'data-title': String(exports.title) },
+        children
+      );
+    const [route] = contentRoutes(
+      {
+        './a/intro.mdx': () =>
+          Promise.resolve({
+            default: () => h('p', null, 'hi'),
+            title: 'Intro',
+          }),
+      },
+      { wrapper: Wrapper }
+    );
+    const { container } = await renderView(route);
+    const root = container.firstChild as HTMLElement;
+    expect(root.dataset.slug).toBe('intro');
+    expect(root.dataset.title).toBe('Intro');
   });
 
   it('stamps the resolved view as a definePage component (no bare-leaf warning)', async () => {

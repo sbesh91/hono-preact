@@ -26,6 +26,11 @@ export type PatchFn = (
 ) => void;
 export type RemoveFn = (taskId: string) => void;
 
+// Narrow screens swipe sideways through fixed-width columns, with the next one
+// peeking in; from md up all four share the width.
+export const BOARD_GRID =
+  'grid snap-x snap-proximity scroll-px-4 auto-cols-[16rem] grid-flow-col gap-3 overflow-x-auto p-4 md:grid-flow-row md:grid-cols-4';
+
 const Board: FunctionComponent<Props> = ({ tasks, projectSlug, users }) => {
   const patch = useOptimisticAction(serverActions.patchTask, {
     base: tasks,
@@ -108,7 +113,9 @@ const Board: FunctionComponent<Props> = ({ tasks, projectSlug, users }) => {
   // batch as the drop's patch, so the exclusion already holds on that run, and
   // re-running when it later clears would re-measure mid-glide.
   const boardRef = useRef<HTMLDivElement>(null);
-  const cardRects = useRef<Map<string, DOMRect>>(new Map());
+  const cardRects = useRef<Map<string, { left: number; top: number }>>(
+    new Map()
+  );
   const flipUntil = useRef(0);
   useLayoutEffect(() => {
     const root = boardRef.current;
@@ -122,13 +129,18 @@ const Board: FunctionComponent<Props> = ({ tasks, projectSlug, users }) => {
       '(prefers-reduced-motion: reduce)'
     ).matches;
     const prev = cardRects.current;
-    const next = new Map<string, DOMRect>();
+    const next = new Map<string, { left: number; top: number }>();
+    // Board-relative, so scrolling between two patches is not read as movement.
+    const board = root.getBoundingClientRect();
+    const originX = board.left - root.scrollLeft;
+    const originY = board.top - root.scrollTop;
     const moved: { card: HTMLElement; dx: number; dy: number }[] = [];
 
     root.querySelectorAll<HTMLElement>('[data-task-id]').forEach((card) => {
       const id = card.getAttribute('data-task-id');
       if (!id) return;
-      const rect = card.getBoundingClientRect();
+      const r = card.getBoundingClientRect();
+      const rect = { left: r.left - originX, top: r.top - originY };
       next.set(id, rect);
       if (reduce || id === drag.settlingId) return; // ghost handles this one
       const old = prev.get(id);
@@ -156,7 +168,7 @@ const Board: FunctionComponent<Props> = ({ tasks, projectSlug, users }) => {
   }, [visibleTasks.value]);
 
   return (
-    <div ref={boardRef} class="grid grid-cols-4 gap-3 overflow-x-auto p-4">
+    <div ref={boardRef} class={BOARD_GRID}>
       {columns.map((column) => (
         // The wrapper (not Column) is the grid item now, so it needs
         // display: grid to stretch its one child to the row height.
@@ -164,7 +176,7 @@ const Board: FunctionComponent<Props> = ({ tasks, projectSlug, users }) => {
           name={`board-col-${column.status}`}
           groupClass="board-column"
           key={column.status}
-          render={<div class="grid" />}
+          render={<div class="grid min-w-0 snap-start" />}
         >
           <Column
             column={column}

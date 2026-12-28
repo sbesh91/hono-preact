@@ -39,7 +39,9 @@ A page is up to four files:
   `.server.ts` sibling is discovered and wired automatically; the explicit
   `server:` field is an advanced override.
 - `src/Layout.tsx` - the HTML document shell. It must render `<ClientScript />`
-  (hydration) and a `<Head />` (both from `hono-preact`).
+  (hydration) and a `<Head />` (both from `hono-preact`). Only the `id="app"`
+  element hydrates: interactive chrome belongs in a root layout group, not in
+  `Layout.tsx` outside it.
 
 ## Public entry points
 

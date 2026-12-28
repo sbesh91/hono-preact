@@ -46,6 +46,8 @@ The framework owns both entries as virtual modules. The browser entry (`virtual:
 
 Renders the HTML shell. Uses `<Head>` and `<ClientScript />` from `hono-preact` to declare the document title/meta and inject the client bundle script tag. Default-exports a component the framework's generated server entry renders for the catch-all route; the framework emits the `<!doctype html>` prefix and post-processes hoofd-collected head tags into the user's `</head>`. View Transitions fire automatically on every client-side route change in browsers that support `document.startViewTransition`; style them via `::view-transition-old(root)` / `::view-transition-new(root)` CSS.
 
+Only the element with `id="app"` hydrates. Anything `Layout.tsx` renders outside it is static HTML after the first response: event handlers do not attach, and a `NavLink` there keeps the active state it was rendered with. Put interactive, persistent chrome (a header, a nav bar) in a root [layout group](/docs/layouts), which renders inside `#app` and stays mounted across navigations.
+
 ### `apps/site/src/pages/`
 
 View components and their paired server modules. Files in this folder are referenced by entries in `routes.ts`; nothing is auto-discovered. Naming and folder structure are the user's choice (the demo uses kebab-case `movies-list.tsx` + `movies-list.server.ts` siblings).

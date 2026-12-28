@@ -100,6 +100,12 @@ export function useBoardDrag(
       const startX = e.clientX,
         startY = e.clientY;
       const el = e.currentTarget as HTMLElement; // the card wrapper
+      // Where CSS leaves touch scrolling on, a finger pans instead of dragging.
+      if (
+        e.pointerType === 'touch' &&
+        getComputedStyle(el).touchAction !== 'none'
+      )
+        return;
       startedRef.current = false;
       let ghost: HTMLDivElement | null = null;
       let liftRaf = 0;

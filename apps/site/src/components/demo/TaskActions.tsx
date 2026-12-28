@@ -78,8 +78,10 @@ function MenuBody({
   );
 }
 
+// The positioner flips to the roomier side but does not cap height, so on a short
+// screen the menu stays under half of it and scrolls.
 const popupCls =
-  'demo-popup z-50 min-w-[11rem] rounded-lg border border-border bg-background p-1 text-foreground shadow-lg';
+  'demo-popup z-50 min-w-[11rem] overflow-y-auto overscroll-contain rounded-lg border border-border bg-background p-1 text-foreground shadow-lg [@media(max-height:47rem)]:max-h-[42dvh]';
 
 export function TaskMenu({
   task,
@@ -95,7 +97,7 @@ export function TaskMenu({
   return (
     <Menu.Root>
       <Menu.Trigger
-        class="grid h-5 w-5 place-items-center rounded text-muted hover:bg-foreground/10"
+        class="grid h-5 w-5 pointer-coarse:h-9 pointer-coarse:w-9 place-items-center rounded text-muted hover:bg-foreground/10"
         aria-label="Task actions"
       >
         {children}

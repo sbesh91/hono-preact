@@ -25,7 +25,9 @@ describe('Envelope deny anchor', () => {
         </Envelope>
       </LoaderIdContext.Provider>
     );
-    expect(html).toContain('data-loader="');
+    expect(html).toContain(
+      '<script type="application/json" data-loader-payload>{"a":1}</script>'
+    );
     expect(html).not.toContain('data-loader-deny');
   });
 });

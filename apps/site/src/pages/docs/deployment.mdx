@@ -55,8 +55,9 @@ static asset:
 ```
 dist/
   client/                      # static assets, served from Cloudflare's CDN
+    _headers                    #   cache rules for the files below
     static/client.js            #   client entry
-    static/<name>-<hash>.js     #   lazy route chunks
+    static/<name>-<hash>.js     #   boot and lazy route chunks
     static/<name>-<hash>.css
   hono_preact/                 # the Worker bundle
     index.js                    #   bundled Worker
@@ -65,6 +66,14 @@ dist/
 
 The Worker directory name is derived from the `name` field in `wrangler.jsonc`
 (hyphens become underscores), so `hono-preact` produces `dist/hono_preact/`.
+
+The build writes a [`_headers`](https://developers.cloudflare.com/workers/static-assets/headers/)
+file so files under `/static/` with a build hash in their name are served with
+`Cache-Control: public, max-age=31536000, immutable`. Unhashed files there,
+such as `static/client.js` and anything from your `public/static/`, keep
+Cloudflare's default and are revalidated on every use. Your own `public/_headers` is kept, with these rules added after
+it. If it already has a rule under `/static/`, the build leaves the file as
+you wrote it and caching under `/static/` is yours to set.
 
 ### Local preview
 
@@ -128,8 +137,10 @@ export default defineConfig({
 ```
 
 `@hono/node-server` is a peer dependency, so install it alongside the
-framework: `npm install @hono/node-server`. `@hono/node-ws` is an optional peer
-if you need WebSocket upgrades.
+framework: `npm install @hono/node-server@1`. `@hono/node-ws` is an optional peer
+if you need WebSocket upgrades: `npm install --save-exact @hono/node-ws@1.3.1`.
+Keep that exact version, because 1.3.2 requires `@hono/node-server` 2 and the framework
+supports version 1.
 
 ### Development
 
@@ -142,19 +153,37 @@ module runner, so HMR works for both client and server code.
 
 ### Production build and start
 
-`vite build` emits a server entry at `dist/server/server-entry.js` and the
-client bundle under `dist/client/`. Start production with:
+`vite build` emits the server under `dist/server/` and the client bundle under
+`dist/client/`. Start production with:
 
 ```bash
 node dist/server/server-entry.js
 ```
 
-The server listens on `PORT` (default 3000).
+The server listens on `PORT` (default 3000). `PORT=0` binds a free port, and
+the startup log prints the one it got.
+
+The server is two files. `dist/server/app.js` builds the Hono `app` and exports
+it (as the default export and as `app`) without opening a port.
+`dist/server/server-entry.js` imports that app and listens. Import `app.js` to
+call `app.fetch` in-process from a test or benchmark, or to mount the app in a
+server you start yourself.
 
 ### Deploying
 
 Deploy the same way you would any Node server: a container image (Docker),
-a system service (systemd), or a PaaS that runs Node processes. Static assets
+a system service (systemd), or a PaaS that runs Node processes.
+
+The build writes Brotli (`.br`) and gzip (`.gz`) copies next to each client
+asset, and the server sends the one the browser accepts. HTML responses are
+sent uncompressed so streamed pages reach the browser as they render; put a
+reverse proxy or CDN in front to compress them.
+
+Files with a build hash in their name are served with
+`Cache-Control: public, max-age=31536000, immutable`. Everything else the
+server sends from `dist/client/` is `no-cache`, so browsers revalidate it.
+
+Static assets
 must be served from `dist/client/`; the Node adapter serves them in-process
 when you run the bundled server, so a single `node` process handles both
 assets and SSR. The built server resolves its client build relative to its own

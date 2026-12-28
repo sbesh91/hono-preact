@@ -77,18 +77,18 @@ A string matches by prefix and a RegExp by `test()`, both against the request pa
 
 `honoPreact()` configures everything the framework requires:
 
-| Concern              | What it sets                                                                                                                                                                                                                   |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Preact deduplication | `resolve.dedupe` for `preact`, `preact/hooks`, `preact-iso`, `@preact/signals`, `@preact/signals-core` (signals patches `preact.options` at import and must be a singleton)                                                    |
-| Build target         | `build.target: 'esnext'`, `build.assetsDir: 'static'`                                                                                                                                                                          |
-| Client build output  | `static/client.js` entry, hashed chunk and asset filenames in the `client` environment                                                                                                                                         |
-| Deployment target    | Delegated to the configured adapter (Cloudflare Workers, Node.js, etc.), which supplies its own Vite plugins and entry wrapper                                                                                                 |
-| Server-only imports  | `serverOnlyPlugin` stubs static `*.server.*` imports and dynamic `() => import('./*.server.*')` calls in the client bundle (see [Project Structure](/docs/structure) for the `.server.*` file convention)                      |
-| Loader validation    | `serverLoaderValidationPlugin` enforces `.server.*` export conventions                                                                                                                                                         |
-| Module identity      | `moduleKeyPlugin` injects a path-derived `__moduleKey` into each `.server.*` file for RPC routing                                                                                                                              |
-| Guard strip          | `guardStripPlugin` rewrites opposite-environment middleware bodies to no-ops so server-only code tree-shakes out of the client bundle                                                                                          |
-| Browser shim         | `clientShimPlugin` prepends a `globalThis.process ??= ...` shim to the client entry so libraries reading `process.env.NODE_ENV` at module-eval time do not throw                                                               |
-| CSS pipeline         | `build.cssMinify: 'lightningcss'` and Baseline browser targets (`css.lightningcss.targets`), unless you set `cssMinify` or `css.lightningcss` yourself, in which case your config wins outright. See [Styling](/docs/styling). |
+| Concern              | What it sets                                                                                                                                                                                                                    |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Preact deduplication | `resolve.dedupe` for `preact`, `preact/hooks`, `preact-iso`, `@preact/signals`, `@preact/signals-core` (signals patches `preact.options` at import and must be a singleton)                                                     |
+| Build target         | `build.target: 'esnext'`, `build.assetsDir: 'static'`                                                                                                                                                                           |
+| Client build output  | `static/client.js` entry, hashed chunk and asset filenames in the `client` environment; on Vite 8.0.9+, everything the entry loads up front goes into one `app` chunk unless you set `manualChunks` or `codeSplitting` yourself |
+| Deployment target    | Delegated to the configured adapter (Cloudflare Workers, Node.js, etc.), which supplies its own Vite plugins and entry wrapper                                                                                                  |
+| Server-only imports  | `serverOnlyPlugin` stubs static `*.server.*` imports and dynamic `() => import('./*.server.*')` calls in the client bundle (see [Project Structure](/docs/structure) for the `.server.*` file convention)                       |
+| Loader validation    | `serverLoaderValidationPlugin` enforces `.server.*` export conventions                                                                                                                                                          |
+| Module identity      | `moduleKeyPlugin` injects a path-derived `__moduleKey` into each `.server.*` file for RPC routing                                                                                                                               |
+| Guard strip          | `guardStripPlugin` rewrites opposite-environment middleware bodies to no-ops so server-only code tree-shakes out of the client bundle                                                                                           |
+| Browser shim         | `clientShimPlugin` prepends a `globalThis.process ??= ...` shim to the client entry so libraries reading `process.env.NODE_ENV` at module-eval time do not throw                                                                |
+| CSS pipeline         | `build.cssMinify: 'lightningcss'` and Baseline browser targets (`css.lightningcss.targets`), unless you set `cssMinify` or `css.lightningcss` yourself, in which case your config wins outright. See [Styling](/docs/styling).  |
 
 ## Peer dependencies
 
@@ -101,12 +101,16 @@ npm install -D @cloudflare/vite-plugin wrangler
 ```
 
 ```bash
-npm install @hono/node-server
+npm install @hono/node-server@1
 ```
 
 </CodeTabs>
 
-Add `@hono/node-ws` to the Node.js install if you want WebSocket support.
+For WebSocket support on Node.js, also run `npm install --save-exact @hono/node-ws@1.3.1`.
+
+`preact-iso` must be installed from its v3 line on GitHub: `preact-iso@github:preactjs/preact-iso#22460942e6e0ff9b9d4a8a9cf16222ad59797777`. The npm release is 2.x, which satisfies the declared peer range but lacks the `pathParams` and `searchParams` route props the framework reads. `create-hono-preact` pins the commit for you.
+
+`preact` is a peer dependency on the Preact 10 line (`>=10.28.0 <11`). The range stops below Preact 11 because `preact-iso` does not hold the outgoing page there while a guarded navigation resolves, which shows as a blank flash between pages.
 
 ## Adding MDX
 
@@ -156,7 +160,7 @@ honoPreact({
 
 `clientEntry` is the single source of truth for both the rollup `input` and the `clientShimPlugin` transform target, so you only set it in one place.
 
-A custom entry takes over the virtual entry's responsibilities. Before hydrating, call `bootClient()` (exported from `hono-preact`). It installs the client runtime services the framework relies on: the history shim (back/forward direction tracking), the navigation transition scheduler (view transitions on route changes), and the stream registry (live-loader streams). Skipping the call silently disables all three, so the dev server warns when the configured `clientEntry` module never references `bootClient`.
+A custom entry takes over the virtual entry's responsibilities. Before hydrating, call `bootClient()` (exported from `hono-preact`). It installs the client runtime services the framework relies on: the history shim (back/forward direction tracking) and the navigation transition scheduler (view transitions on route changes). Skipping the call silently disables both, so the dev server warns when the configured `clientEntry` module never references `bootClient`.
 
 ```tsx
 // src/main.tsx

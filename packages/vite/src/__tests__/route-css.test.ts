@@ -96,7 +96,7 @@ describe('resolveRouteCssMap', () => {
     expect(out['/docs/x']).toEqual(['/docs.css']);
   });
 
-  it('omits a route whose chunks import no CSS', () => {
+  it('records a route whose chunks import no CSS as empty', () => {
     const b = bundle();
     b['home.js'] = {
       type: 'chunk',
@@ -106,7 +106,7 @@ describe('resolveRouteCssMap', () => {
       moduleIds: ['/app/pages/home.tsx'],
       viteMetadata: { importedCss: new Set() },
     };
-    expect(resolveRouteCssMap(chains, b)['/']).toBeUndefined();
+    expect(resolveRouteCssMap(chains, b)['/']).toEqual([]);
   });
 
   it('orders distinct layout and view CSS outer-to-inner', () => {

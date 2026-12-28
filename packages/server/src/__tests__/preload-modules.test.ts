@@ -79,7 +79,7 @@ describe('installPreloadModules / resolvePreloadManifest', () => {
     }));
     expect(await resolvePreloadManifest()).toEqual({
       closure: ['/static/a.js'],
-      routes: { '/ok': ['/static/l.js', '/static/v.js'] },
+      routes: { '/ok': ['/static/l.js', '/static/v.js'], '/empty': [] },
       routeCss: {},
       globalCss: [],
     });
@@ -98,7 +98,7 @@ describe('installPreloadModules / resolvePreloadManifest', () => {
     expect(await resolvePreloadManifest()).toEqual({
       closure: [],
       routes: {},
-      routeCss: { '/': ['/static/home.css'] },
+      routeCss: { '/': ['/static/home.css'], '/empty': [] },
       globalCss: [],
     });
   });

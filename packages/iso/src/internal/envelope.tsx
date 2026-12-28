@@ -3,8 +3,9 @@ import { h } from 'preact';
 import { useCallback, useContext, useLayoutEffect, useRef } from 'preact/hooks';
 import { isBrowser } from '../is-browser.js';
 import { LoaderIdContext } from './contexts.js';
+import { PAYLOAD_ATTR } from './preload.js';
 
-/** What the `data-loader` hydration attribute carries. Discriminated + extensible. */
+/** What the envelope hands to hydration. Discriminated + extensible. */
 export type HydrationAnchor =
   | { kind: 'none' }
   | { kind: 'data'; value: unknown }
@@ -36,9 +37,24 @@ export const Envelope: FunctionComponent<EnvelopeProps> = ({
     anchor.kind === 'deny'
       ? JSON.stringify({ message: anchor.message })
       : undefined;
-  // Coerce undefined -> null so JSON.stringify(undefined) never reaches the wire.
-  const dataLoader =
-    anchor.kind === 'data' ? JSON.stringify(anchor.value ?? null) : 'null';
+  // A data payload rides a JSON <script> as the envelope's last child, and
+  // `data-loader` is left empty to say so. In an attribute every `"` becomes
+  // `&quot;`; in a script only `<` needs escaping (it covers `</script` and
+  // `<!--`). Coerce undefined -> null so JSON.stringify(undefined) never
+  // reaches the wire.
+  const payload =
+    anchor.kind === 'data'
+      ? h('script', {
+          type: 'application/json',
+          [PAYLOAD_ATTR]: '',
+          dangerouslySetInnerHTML: {
+            __html: JSON.stringify(anchor.value ?? null).replace(
+              /</g,
+              '\\u003c'
+            ),
+          },
+        })
+      : undefined;
 
   // De-orphan our SSR node on hydration. When a lazy nested-route subtree
   // suspends mid-hydration, preact-iso's vendored suspense leaves a sibling's
@@ -78,6 +94,6 @@ export const Envelope: FunctionComponent<EnvelopeProps> = ({
   const attrs: Record<string, unknown> =
     anchor.kind === 'deny'
       ? { id, 'data-loader-deny': denyAttr, ref: setLive }
-      : { id, 'data-loader': dataLoader, ref: setLive };
-  return h(as, attrs, children);
+      : { id, 'data-loader': payload ? '' : 'null', ref: setLive };
+  return payload ? h(as, attrs, children, payload) : h(as, attrs, children);
 };

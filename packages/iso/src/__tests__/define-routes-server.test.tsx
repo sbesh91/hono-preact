@@ -7,6 +7,7 @@ import { LocationProvider } from 'preact-iso';
 import { defineRoutes, Routes } from '../define-routes.js';
 import { RouteLocationsContext } from '../internal/route-locations.js';
 import { defineServerMiddleware } from '../define-middleware.js';
+import { createRouteCapture } from './route-test-helpers.js';
 
 const noopView = () => Promise.resolve({ default: () => null });
 const noopLayout = () =>
@@ -46,6 +47,74 @@ describe('defineRoutes: per-route location plumbing', () => {
     expect(loc).toBeDefined();
     expect(loc.path).toBe('/foo/123');
     expect(loc.pathParams).toEqual({ id: '123' });
+  });
+});
+
+describe('defineRoutes: the outgoing route during a pending navigation', () => {
+  // preact-iso keeps the outgoing route mounted while the incoming one loads,
+  // and `useLocation()` reports the incoming URL from the moment of the push.
+  // A page that followed it re-ran its own loaders against the URL it was
+  // leaving (a wasted request, and its view dropped to the loading state), and
+  // re-diffed its whole tree inside the click.
+  function setup() {
+    const seen: string[] = [];
+    const ListView = () => {
+      const loc = useContext(RouteLocationsContext).get('pages/list');
+      seen.push(`${loc?.path}?${new URLSearchParams(loc?.searchParams)}`);
+      return h('p', null, 'list');
+    };
+    let releaseDetail!: () => void;
+    const detailLoaded = new Promise<void>((resolve) => {
+      releaseDetail = resolve;
+    });
+    const manifest = defineRoutes([
+      {
+        path: '/list',
+        view: () => Promise.resolve({ default: ListView }),
+        server: () => Promise.resolve({ __moduleKey: 'pages/list' }),
+      },
+      {
+        path: '/list/:id',
+        view: () =>
+          detailLoaded.then(() => ({ default: () => h('p', null, 'detail') })),
+        server: () => Promise.resolve({ __moduleKey: 'pages/detail' }),
+      },
+    ]);
+    const { Capture, nav } = createRouteCapture();
+    history.replaceState(null, '', '/list');
+    const view = render(
+      h(
+        LocationProvider,
+        null,
+        h(Capture, null),
+        h(Routes, { routes: manifest })
+      )
+    );
+    return { seen, nav, releaseDetail, view };
+  }
+
+  it('keeps its own location and does not re-render while the next route loads', async () => {
+    const { seen, nav, releaseDetail, view } = setup();
+    await waitFor(() => expect(seen).toEqual(['/list?']));
+
+    nav('/list/7');
+    // Let the navigation render flush and the incoming route suspend.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(location.pathname).toBe('/list/7');
+    expect(view.container.textContent).toBe('list');
+    expect(seen).toEqual(['/list?']);
+
+    releaseDetail();
+    await waitFor(() => expect(view.container.textContent).toBe('detail'));
+    expect(seen).toEqual(['/list?']);
+  });
+
+  it('still follows a search-only change on the same route', async () => {
+    const { seen, nav } = setup();
+    await waitFor(() => expect(seen).toEqual(['/list?']));
+
+    nav('/list?page=2');
+    await waitFor(() => expect(seen.at(-1)).toBe('/list?page=2'));
   });
 });
 

@@ -51,7 +51,7 @@ const EMPTY_LOCATION: RouteHook = Object.freeze({
  * promise while the loader is pending. `renderToStringAsync` catches the throw
  * and replays ONLY this child's subtree (not `LoaderHost`), so the reader created
  * by the once-rendering parent survives the resume and returns the resolved value
- * on retry; `data` then bakes into `<Envelope>`'s `data-loader` attribute and the
+ * on retry; `data` then bakes into `<Envelope>`'s JSON payload script and the
  * server render completes in a single fetch.
  *
  * It MUST stay a distinct component reached via props. Inlining `reader.read()`
@@ -139,7 +139,7 @@ function DataReader<T>({
   //    reads on the client.
   //  - Single-value consumption: the server render is settled (the reader awaited
   //    the value), so project a `success` `LoaderState` and bake the value into
-  //    `data-loader` for the client preload to adopt.
+  //    the envelope's payload script for the client preload to adopt.
   //  - Collect consumption (`useData(initial, reduce)` on a live loader):
   //    exactly the same `connecting`/no-bake treatment as fold, since a live
   //    loader's SSR-side value is likewise discarded (the client always

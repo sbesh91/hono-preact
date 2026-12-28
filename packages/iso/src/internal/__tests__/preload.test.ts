@@ -87,6 +87,47 @@ describe('getPreloadedData', () => {
   });
 });
 
+describe('payload script', () => {
+  // The server writes a data payload into a JSON <script> as the envelope's
+  // last child and leaves `data-loader` empty.
+  function ssr(html: string): void {
+    document.body.innerHTML = html;
+  }
+  const script = (json: string) =>
+    `<script type="application/json" data-loader-payload>${json}</script>`;
+
+  it('reads the payload from the script child when the attribute is empty', () => {
+    ssr(
+      `<section id="a" data-loader><p>x</p>${script('{"msg":"hi"}')}</section>`
+    );
+    expect(getPreloadedData('a')).toEqual({
+      present: true,
+      value: { msg: 'hi' },
+    });
+  });
+
+  it('does not read a nested loader payload as the outer one', () => {
+    ssr(
+      `<section id="outer" data-loader><section id="inner" data-loader>${script('2')}</section>${script('1')}</section>`
+    );
+    expect(getPreloadedData('outer')).toEqual({ present: true, value: 1 });
+    expect(getPreloadedData('inner')).toEqual({ present: true, value: 2 });
+  });
+
+  it('is absent when the attribute is empty and the script is gone', () => {
+    ssr(`<section id="a" data-loader><p>x</p></section>`);
+    expect(getPreloadedData('a')).toEqual({ present: false });
+  });
+
+  it('deletePreloadedData removes the script and the attribute', () => {
+    ssr(`<section id="a" data-loader><p>x</p>${script('1')}</section>`);
+    deletePreloadedData('a');
+    expect(document.getElementById('a')!.outerHTML).toBe(
+      '<section id="a"><p>x</p></section>'
+    );
+  });
+});
+
 describe('deletePreloadedData', () => {
   it('removes data-loader from an existing element', () => {
     const el = makeElement('test-id', '{"x":1}');

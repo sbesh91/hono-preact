@@ -79,8 +79,6 @@ When the code needs a cast, the cast is usually the smell. Prefer reshaping the 
 
 Acceptable cast boundaries (where reshape doesn't help): parsing untrusted JSON, reading FormData entries, structural reads off user-defined module exports. Don't fight these.
 
-## Subagents:
-- Use a subagent when a question needs more than 5 file reads. Run only one at a time.
-- Give it one specific question and the folders to search. Research is read-only.
-- It must reply in under 400 words, with file paths and line numbers, not pasted file contents.
-- Trust its report. Don't re-read the same files unless you're about to edit them.
+## Releases
+
+Every release follows [`.claude/skills/release.md`](.claude/skills/release.md), start to finish. Read it before the first step.

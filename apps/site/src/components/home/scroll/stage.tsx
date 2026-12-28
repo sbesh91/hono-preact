@@ -151,21 +151,27 @@ export function ScrollStage({
     // stage enters view and on resize, which is when its position can change.
     let docTop = 0;
     let height = 0;
-    let pinHeight = 0;
+    let visiblePin = 0;
     const measure = () => {
       docTop = stage.getBoundingClientRect().top + window.scrollY;
       height = stage.offsetHeight;
-      // The pin, not the window (see computeProgress). The pin is the 100svh box
-      // the scrub actually runs against, and measuring it is what keeps the
-      // playhead honest when a mobile URL bar collapses mid-scroll.
-      pinHeight = pin.offsetHeight;
+      // The pin, not the window (see computeProgress): that keeps the playhead
+      // honest when a mobile URL bar collapses mid-scroll. A pin taller than its
+      // 100svh min-height sticks by its bottom edge (--pin-h drives that offset
+      // in CSS), so only 100svh of it counts against the scrub.
+      const pinHeight = pin.offsetHeight;
+      pin.style.setProperty('--pin-h', `${pinHeight}px`);
+      visiblePin = Math.min(
+        pinHeight,
+        parseFloat(getComputedStyle(pin).minHeight) || pinHeight
+      );
     };
     const tick = () => {
       raf = 0;
       const progress = computeProgress(
         docTop - window.scrollY,
         height,
-        pinHeight
+        visiblePin
       );
       // Publish once, to one node. Every continuous visual in the scene is a CSS
       // function of this, and discrete consumers (a status chip, a pane swap)
@@ -222,8 +228,16 @@ export function ScrollStage({
     };
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onResize, { passive: true });
+    // A scene taller than the viewport sizes its own pin, and some scenes change
+    // height as they scrub.
+    const ro =
+      typeof ResizeObserver === 'undefined'
+        ? undefined
+        : new ResizeObserver(onResize);
+    ro?.observe(pin);
     return () => {
       io?.disconnect();
+      ro?.disconnect();
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onResize);
       if (raf) cancelAnimationFrame(raf);

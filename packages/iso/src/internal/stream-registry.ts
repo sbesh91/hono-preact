@@ -54,6 +54,8 @@ declare global {
 // the first. Keeping the Map single-valued matches that invariant.
 const subscribers = new Map<string, Subscriber>();
 const buffered = new Map<string, StreamEvent[]>();
+// The dispatcher this module installed, so a repeat install is a no-op.
+let live: StreamRegistry | undefined;
 
 function dispatchOrBuffer(ev: StreamEvent): void {
   const sub = subscribers.get(ev.loaderId);
@@ -90,6 +92,10 @@ export function subscribeToLoaderStream(
   loaderId: string,
   sub: Subscriber
 ): () => void {
+  // The first loader to subscribe installs the dispatcher, so a page without
+  // loaders never loads this module. Until then the SSR bootstrap's own queue
+  // holds the events.
+  installStreamRegistry();
   if (subscribers.has(loaderId)) {
     // A duplicate id is a render-once violation (see the `subscribers` Map
     // note): the new mount wins, the prior subscriber stops receiving events
@@ -131,10 +137,11 @@ export function subscribeToLoaderStream(
 export function installStreamRegistry(): void {
   if (typeof window === 'undefined') return;
   const existing = window.__HP_STREAM__;
+  if (existing && existing === live) return;
   const initialQueue = existing?.queue ?? [];
   const wasCapped = existing?.capped === true;
 
-  window.__HP_STREAM__ = {
+  window.__HP_STREAM__ = live = {
     push(loaderId: string, value: unknown) {
       dispatchOrBuffer({ type: 'push', loaderId, value });
     },
@@ -167,4 +174,5 @@ export function installStreamRegistry(): void {
 export function __resetStreamRegistryForTests(): void {
   subscribers.clear();
   buffered.clear();
+  live = undefined;
 }

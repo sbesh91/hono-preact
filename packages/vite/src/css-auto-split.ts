@@ -535,9 +535,9 @@ function assetSource(entry: SplitBundleEntryLike): string | undefined {
 }
 
 /**
- * Split every CSS asset the client entry chunk imports (the framework-owned
- * global stylesheet, plus anything else entry-imported) against the bundle's
- * usage evidence, wiring per-chunk sheets into `viteMetadata.importedCss` so
+ * Split every CSS asset the client entry's static closure imports (the
+ * framework-owned global stylesheet, plus anything else loaded up front)
+ * against the bundle's usage evidence, wiring per-chunk sheets into `viteMetadata.importedCss` so
  * the existing `resolveRouteCssMap` union delivers them per route. Returns the
  * residual sheet URLs for the artifact's `globalCss`.
  *
@@ -551,15 +551,20 @@ export async function applyCssAutoSplit(
   chunksOf: (src: string) => ReadonlySet<string>,
   opts: CssAutoSplitBundleOptions
 ): Promise<string[]> {
-  const entry = Object.values(bundle).find(
-    (c) => c.isEntry && c.type !== 'asset'
-  );
-  const entryCssFiles = [...(entry?.viteMetadata?.importedCss ?? [])];
+  const eager = entryClosure(bundle);
+  const entryCss = new Set<string>();
+  for (const file of eager) {
+    const importedCss = bundle[file]?.viteMetadata?.importedCss;
+    for (const css of importedCss ?? []) entryCss.add(css);
+    // Global from here on. Route chunks import eager chunks, so leaving it
+    // attached would link the sheet a second time through the route CSS map.
+    importedCss?.clear();
+  }
+  const entryCssFiles = [...entryCss];
   if (entryCssFiles.length === 0) return [];
 
   if (!opts.autoSplit) return entryCssFiles.map((f) => '/' + f);
 
-  const eager = entryClosure(bundle);
   const scopable = new Set<string>();
   for (const chain of chains) {
     for (const src of chain.sources) {
@@ -663,7 +668,6 @@ export async function applyCssAutoSplit(
     });
     globalCss.push('/' + opts.getFileName(residualRef));
     delete bundle[cssFile];
-    entry?.viteMetadata?.importedCss?.delete(cssFile);
   }
   return globalCss;
 }

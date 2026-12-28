@@ -41,7 +41,13 @@ That table covers four URL behaviours:
 | `/`, `/demo/login`, `/demo/projects/:projectId` | Plain leaves. The `view` resolves to the page component; a colocated `.server.ts` sibling is auto-discovered.    |
 | `/demo/projects`                                | An empty-path child of a layout group. Renders `<ProjectsLayout>` wrapping the list view.                        |
 | `/demo/projects/:projectId/issues/:issueId`     | A nested child of the same layout group. The same `ProjectsLayout` instance stays mounted across the navigation. |
-| `*`                                             | Catch-all. Matches anything not matched above.                                                                   |
+| `*`                                             | Catch-all. Matches anything not matched above, and responds with a 404.                                          |
+
+### Not-found routes
+
+A view whose `path` is exactly `*` is the not-found page for its level of the tree: the top-level one covers the whole app, and a `*` child of a group covers that group's prefix. The server renders it as a full document with a `404` status, so crawlers and monitors see a real miss.
+
+A longer pattern that ends in a wildcard, such as `/files/*` or `/files/:rest*`, is a page serving real content under a prefix and responds `200`.
 
 ## Route entry fields
 

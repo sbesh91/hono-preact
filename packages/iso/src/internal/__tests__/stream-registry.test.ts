@@ -32,6 +32,45 @@ describe('stream-registry', () => {
     expect(observed).toEqual([{ count: 5 }, { count: 6 }]);
   });
 
+  it('the first subscribe installs the dispatcher and drains the bootstrap queue', async () => {
+    (window as { __HP_STREAM__?: unknown }).__HP_STREAM__ = {
+      queue: [{ type: 'push', loaderId: 'L1', value: { count: 5 } }],
+    } as unknown as Window['__HP_STREAM__'];
+
+    const observed: unknown[] = [];
+    subscribeToLoaderStream('L1', {
+      push: (v) => observed.push(v),
+      end: () => {},
+      error: () => {},
+    });
+    await Promise.resolve();
+    window.__HP_STREAM__!.push('L1', { count: 6 });
+
+    expect(observed).toEqual([{ count: 5 }, { count: 6 }]);
+  });
+
+  it('a later subscribe keeps the installed dispatcher and its buffered events', async () => {
+    installStreamRegistry();
+    const installed = window.__HP_STREAM__;
+    window.__HP_STREAM__!.push('L2', { tick: 1 });
+
+    subscribeToLoaderStream('L1', {
+      push: () => {},
+      end: () => {},
+      error: () => {},
+    });
+    const observed: unknown[] = [];
+    subscribeToLoaderStream('L2', {
+      push: (v) => observed.push(v),
+      end: () => {},
+      error: () => {},
+    });
+    await Promise.resolve();
+
+    expect(window.__HP_STREAM__).toBe(installed);
+    expect(observed).toEqual([{ tick: 1 }]);
+  });
+
   it('install-first, then subscribe (real-world order): pre-hydration events still drain', async () => {
     (window as { __HP_STREAM__?: unknown }).__HP_STREAM__ = {
       queue: [

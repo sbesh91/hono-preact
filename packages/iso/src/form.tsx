@@ -6,6 +6,7 @@ import {
   useMemo,
   useRef,
   useEffect,
+  useLayoutEffect,
   useId,
 } from 'preact/hooks';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
@@ -168,7 +169,10 @@ export function Form<TPayload, TResult>({
   // a late-arriving response from the first cannot trigger window.location.reload
   // after unmount.
   const submitControllerRef = useRef<Set<AbortController>>(new Set());
-  useEffect(
+  // Layout cleanup: runs synchronously on unmount. Preact 11 defers passive
+  // (useEffect) cleanup past the next paint, which would let a response that
+  // lands in that window reload or redirect a page the user already left.
+  useLayoutEffect(
     () => () => {
       for (const ctrl of submitControllerRef.current) ctrl.abort();
       submitControllerRef.current.clear();

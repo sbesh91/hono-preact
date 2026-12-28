@@ -45,6 +45,30 @@ useLink({ rel: 'canonical', href: 'https://example.com/movies' });
 - **Client navigation.** The hooks run on the client too: navigating to a page that calls `useTitle` updates `document.title` without a reload, and unmounting restores the previous value.
 - **Deepest call wins.** When a layout and a page both set the same field, the innermost (most recently rendered) hook call takes effect, so page-level titles override layout defaults.
 
+## The head ships with the first bytes
+
+The head is part of the document shell: the server finishes it before it sends anything, and [streaming](/docs/streaming) only adds loader data after it. That is what lets a crawler, a link preview, or the browser's preload scanner read your title, social tags, and preloads without running a script.
+
+A title or meta tag that crawlers should see comes from data the page has when it renders on the server, such as a loader's first value. Later values of a [live loader](/docs/live-loaders) update the head in the browser only.
+
+Late head changes that only matter in a running browser, like an analytics tag or a theme color read from local storage, belong in an effect. If the effect never runs, the page is missing an enhancement and its metadata is still correct.
+
+```tsx
+// src/pages/layout.tsx
+import { useEffect } from 'preact/hooks';
+
+export default function Layout({ children }) {
+  useEffect(() => {
+    const meta = document.createElement('meta');
+    meta.name = 'theme-color';
+    meta.content = localStorage.getItem('theme-color') ?? '#ffffff';
+    document.head.append(meta);
+    return () => meta.remove();
+  }, []);
+  return <>{children}</>;
+}
+```
+
 ## API reference
 
 | Hook               | Signature                                     | Description                                                                                                                                |

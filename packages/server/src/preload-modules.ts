@@ -56,8 +56,9 @@ function normalizeRoutes(raw: unknown): RoutePreloadMap {
   const out: RoutePreloadMap = {};
   for (const [pattern, v] of Object.entries(raw)) {
     if (!Array.isArray(v)) continue;
-    const chunks = v.filter(isString);
-    if (chunks.length > 0) out[pattern] = chunks;
+    // An empty list is kept: it is the exact key that stops a route with no
+    // chunks of its own from matching a wildcard sibling's hints.
+    out[pattern] = v.filter(isString);
   }
   return out;
 }

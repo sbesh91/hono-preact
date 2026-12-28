@@ -17,7 +17,7 @@
 import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
 import { renderPage } from '../render.js';
-import { defineLoader } from '@hono-preact/iso';
+import { defineLoader, defineStreamObserver } from '@hono-preact/iso';
 import {
   Loader,
   resolveLoaderMode,
@@ -84,26 +84,53 @@ describe('renderPage: collect-mode SSR', () => {
     expect(body).not.toContain('&quot;count&quot;:1');
   });
 
-  it('still pumps the stream to the client', async () => {
-    // The bake and the pump are independent: no `data-loader` value does not mean
-    // no chunks. This is what stops the assertion above from passing for the
-    // wrong reason (a host that simply never ran the loader).
-    const app = new Hono();
-    app.get('/', (c) =>
-      renderPage(
-        c,
-        <Loader mode={COLLECT} loader={streamingLoader()} location={loc}>
-          <p>collected</p>
-        </Loader>
-      )
-    );
-    const body = await readBody(await app.request('/'));
+  // The client reconnects, so nothing would read values written into the
+  // document. The loader still starts (its middleware and denies run during
+  // SSR), which is also what stops the no-bake assertion above from passing
+  // for the wrong reason (a host that simply never ran the loader).
+  for (const [name, mode] of [
+    ['collect', COLLECT],
+    ['fold', resolveLoaderMode({ initial: 0, reduce: (a) => a }, true)],
+  ] as const) {
+    it(`${name}: runs the loader to its first value, then closes it without pumping`, async () => {
+      const events: string[] = [];
+      const loader = defineLoader<{ count: number }>(
+        async function* () {
+          try {
+            events.push('start');
+            yield { count: 1 };
+            events.push('resumed');
+            yield { count: 2 };
+          } finally {
+            events.push('cleanup');
+          }
+        },
+        {
+          use: [
+            defineStreamObserver({
+              onChunk: (_ctx, _chunk, index) => events.push(`chunk ${index}`),
+              onEnd: () => events.push('end'),
+              onAbort: (_ctx, info) => events.push(`abort ${info.chunks}`),
+            }),
+          ],
+        }
+      );
+      const app = new Hono();
+      app.get('/', (c) =>
+        renderPage(
+          c,
+          <Loader mode={mode} loader={loader} location={loc}>
+            <p>streamed</p>
+          </Loader>
+        )
+      );
+      const body = await readBody(await app.request('/'));
 
-    expect(body).toContain('__HP_STREAM__');
-    expect(body).toContain('window.__HP_STREAM__.push');
-    expect(body).toContain('"count":2');
-    expect(body).toContain('window.__HP_STREAM__.end');
-  });
+      expect(body).toContain('<p>streamed</p>');
+      expect(body).not.toContain('__HP_STREAM__');
+      expect(events).toEqual(['start', 'chunk 0', 'cleanup', 'abort 1']);
+    });
+  }
 
   it('projects `connecting` onto the loader channel, not a settled success', async () => {
     // Added after a mutation check: replacing the streaming projection with

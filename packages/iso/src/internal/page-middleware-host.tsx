@@ -1,7 +1,13 @@
 import { type ComponentChildren, type FunctionComponent } from 'preact';
 import type { Context } from 'hono';
 import { type RouteHook, useLocation } from 'preact-iso';
-import { useContext, useEffect, useRef, useState } from 'preact/hooks';
+import {
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'preact/hooks';
 import { isBrowser } from '../is-browser.js';
 import { isRedirect, isRender, type Outcome } from '../outcomes.js';
 import type {
@@ -251,6 +257,16 @@ function DeferredHost({
   // the server children. A settled render()/deny outcome is stored so it can be
   // swapped in via a normal post-hydration update.
   const [applied, setApplied] = useState<HostResult | null>(null);
+  // Set synchronously on unmount. Preact 11 defers the passive cleanup below
+  // past the next paint, which would let a chain that settles in that window
+  // redirect away from a page the user already navigated to.
+  const unmounted = useRef(false);
+  useLayoutEffect(
+    () => () => {
+      unmounted.current = true;
+    },
+    []
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -260,7 +276,7 @@ function DeferredHost({
     // a persisted layout host could in principle see location.path change).
     setApplied(null);
     startChain(use, location, honoCtx).then((result) => {
-      if (cancelled) return;
+      if (cancelled || unmounted.current) return;
       if (isRedirect(result.outcome)) {
         // SPA navigate from the fully hydrated tree. Because the server's
         // content (not null) was rendered during hydration, there is no

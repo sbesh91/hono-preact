@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
+import { useCallback, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Context } from 'hono';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 import { useInvalidate, type InvalidateInput } from './use-invalidate.js';
@@ -479,7 +479,10 @@ export function useAction<
   // starts: concurrent mutations are frequently intentional (a row of
   // independent saves), so fire-many semantics are preserved.
   const inflightRef = useRef<Set<AbortController>>(new Set());
-  useEffect(
+  // Layout cleanup: runs synchronously on unmount. Preact 11 defers passive
+  // (useEffect) cleanup past the next paint, which would let a response that
+  // lands in that window run onSuccess / invalidate for a component that is gone.
+  useLayoutEffect(
     () => () => {
       for (const ctrl of inflightRef.current) ctrl.abort();
       inflightRef.current.clear();

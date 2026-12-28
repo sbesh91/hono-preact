@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'preact/hooks';
 import { isBrowser } from '../is-browser.js';
 
 /**
@@ -110,6 +116,8 @@ export function useWsLifecycle(config: WsLifecycleConfig): WsLifecycle {
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Track whether the user called close() explicitly so we suppress reconnect.
   const userClosedRef = useRef(false);
+  // The current connection's teardown, so unmount can run it synchronously.
+  const teardownRef = useRef<(() => void) | null>(null);
 
   // A stable send that queues while not open and flushes on connect.
   const sendRaw = useCallback((encoded: string) => {
@@ -246,7 +254,7 @@ export function useWsLifecycle(config: WsLifecycleConfig): WsLifecycle {
     retryCountRef.current = 0;
     connect();
 
-    return () => {
+    const teardown = () => {
       unmounted = true;
       if (retryTimerRef.current !== null) {
         clearTimeout(retryTimerRef.current);
@@ -269,10 +277,18 @@ export function useWsLifecycle(config: WsLifecycleConfig): WsLifecycle {
       // early-returns above), so it keeps its initial 'connecting'.
       setStatus('closed');
     };
+    teardownRef.current = teardown;
+    return teardown;
     // Only reconnect when the connection identity (deps) or enabled/ready
     // change. Callback/config changes are handled via configRef.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, ready, ...config.deps]);
+
+  // Close the socket synchronously on unmount. Preact 11 defers the passive
+  // cleanup above past the next paint, which would keep delivering messages to
+  // the callbacks of a component that is gone. The teardown is idempotent, so
+  // the passive cleanup running after it is harmless.
+  useLayoutEffect(() => () => teardownRef.current?.(), []);
 
   return { sendRaw, close, status, closeInfo };
 }
