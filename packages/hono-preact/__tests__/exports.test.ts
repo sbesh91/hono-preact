@@ -47,6 +47,7 @@ describe('hono-preact root export (iso runtime)', () => {
   it('surfaces bootClient for custom client entries', async () => {
     const m = await import('hono-preact');
     expect(typeof m.bootClient).toBe('function');
+    expect(typeof m.preloadRoutes).toBe('function');
   });
 
   it('does NOT surface server-only symbols at the root', async () => {

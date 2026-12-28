@@ -158,3 +158,5 @@ export type {
   RoomClientFrame,
   PresenceMember,
 } from './internal/room-envelope.js';
+export { preResolveRoute } from './internal/pre-resolve-route.js';
+export { settledRoutes } from './internal/pre-resolved.js';

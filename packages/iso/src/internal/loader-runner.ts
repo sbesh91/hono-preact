@@ -27,7 +27,7 @@ export type LoaderRunCallbacks<T> = {
  * streaming host bakes nothing and reconnects from the browser, so nothing
  * would read them (#438).
  */
-export type ServerStreamRest = 'inline' | 'close';
+export type ServerStreamRest = 'inline' | 'close' | 'refuse';
 
 export function runLoader<T>(
   loaderRef: LoaderRef<T, boolean>,

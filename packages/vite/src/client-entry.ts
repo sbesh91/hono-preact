@@ -38,7 +38,7 @@ export function generateClientEntrySource(
       : '') +
     `import { h, hydrate } from 'preact';\n` +
     `import { LocationProvider } from 'preact-iso';\n` +
-    `import { Routes, bootClient } from 'hono-preact';\n` +
+    `import { Routes, bootClient, preloadRoutes } from 'hono-preact';\n` +
     `import routes from '${opts.routesAbsPath}';\n` +
     `\n` +
     // bootClient() installs the client runtime services (history shim,
@@ -48,11 +48,17 @@ export function generateClientEntrySource(
     // a custom clientEntry is expected to make (the clientEntry contract).
     `bootClient();\n` +
     `\n` +
-    `hydrate(\n` +
-    `  h(LocationProvider, null,\n` +
-    `    h(Routes, { routes })\n` +
-    `  ),\n` +
-    `  document.getElementById('app')\n` +
+    // The matched route's layout and page modules load before hydrate, so
+    // hydration is one pass in the order the server rendered in. That shared
+    // order is what keeps useId values, and the loader data the server keyed
+    // by them, matched between the two. Also part of the clientEntry contract.
+    `preloadRoutes(routes).then(() =>\n` +
+    `  hydrate(\n` +
+    `    h(LocationProvider, null,\n` +
+    `      h(Routes, { routes })\n` +
+    `    ),\n` +
+    `    document.getElementById('app')\n` +
+    `  )\n` +
     `);\n`
   );
 }
