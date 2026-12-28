@@ -33,6 +33,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./table": {
+      "types": "./dist/table/index.d.ts",
+      "import": "./dist/table/index.js"
     }
   },
   "scripts": {
@@ -42,9 +46,16 @@
     "prepublishOnly": "tsc"
   },
   "peerDependencies": {
+    "@tanstack/preact-table": ">=9.3.1",
     "preact": ">=10.28.0 <11"
   },
+  "peerDependenciesMeta": {
+    "@tanstack/preact-table": {
+      "optional": true
+    }
+  },
   "devDependencies": {
+    "@tanstack/preact-table": "^9.3.1",
     "preact-render-to-string": "^6.7.0",
     "typescript": "*"
   },

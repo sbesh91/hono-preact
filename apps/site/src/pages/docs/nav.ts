@@ -9,6 +9,7 @@ import {
   Send,
   Server,
   Shield,
+  Table2,
   Wand2,
   type LucideIcon,
 } from 'lucide-preact';
@@ -139,6 +140,11 @@ export const nav: NavArea[] = [
           { title: 'Listbox', route: '/docs/components/listbox' },
           { title: 'Toast', route: '/docs/components/toast' },
         ],
+      },
+      {
+        heading: 'Data display',
+        icon: Table2,
+        entries: [{ title: 'Table', route: '/docs/components/table' }],
       },
       {
         heading: 'Foundations',

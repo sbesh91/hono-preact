@@ -1,0 +1,367 @@
+import { Example } from '../../../components/docs/Example.js';
+import { CodeTabs } from '../../../components/docs/CodeTabs.js';
+import { TableDemo } from '../../../components/docs/TableDemo.js';
+import tableCode from '../../../components/docs/TableDemo.tsx?highlighted';
+
+# Table
+
+Parts for rendering a data table whose rows, columns, sorting, filtering, and
+pagination come from [TanStack Table](https://tanstack.com/table). TanStack
+owns the data model and its state; the parts own the markup: a real `<table>`, each cell's content from
+its column, and sortable headers with `aria-sort` and a keyboard-operable
+button. It ships unstyled: style it through the `data-sortable` and
+`data-sort-direction` contract.
+
+Table lives in its own entry, `hono-preact-ui/table`, because it is the only
+part of the package that needs `@tanstack/preact-table`. Install it alongside:
+
+```sh
+npm install hono-preact-ui @tanstack/preact-table
+```
+
+The two packages split along one line: `useTable`, `tableFeatures`, the
+features, the row models, and the types are imported from
+`@tanstack/preact-table`; the `Table.*` parts are imported from
+`hono-preact-ui/table`.
+
+## Demo
+
+Press a column header to sort by it. Each press steps through the two
+directions and then back to unsorted. Text columns start ascending and number
+columns start descending. Hold Shift to sort by more than one column. "Kind" has
+sorting turned off, so its header is plain text. Type in the box to filter
+across every column, and page through the result four rows at a time.
+
+<Example code={tableCode}>
+  <TableDemo />
+</Example>
+
+## Usage
+
+Build the table with `useTable` from `@tanstack/preact-table`, then map its
+header groups and rows onto the parts. `Table.HeaderCell` and `Table.Cell`
+render the column's own `header` and `cell` content, so the loop stays short.
+
+```tsx
+import {
+  createColumnHelper,
+  createSortedRowModel,
+  rowSortingFeature,
+  sortFns,
+  tableFeatures,
+  useTable,
+} from '@tanstack/preact-table';
+import { Table } from 'hono-preact-ui/table';
+
+type Person = { name: string; age: number };
+
+const features = tableFeatures({
+  rowSortingFeature,
+  sortedRowModel: createSortedRowModel(),
+  sortFns,
+});
+const helper = createColumnHelper<typeof features, Person>();
+const columns = helper.columns([
+  helper.accessor('name', { header: 'Name' }),
+  helper.accessor('age', { header: 'Age' }),
+]);
+
+export function People({ people }: { people: Person[] }) {
+  const table = useTable({ features, columns, data: people });
+  return (
+    <Table.Root>
+      <Table.Head>
+        {table.getHeaderGroups().map((group) => (
+          <Table.Row key={group.id}>
+            {group.headers.map((header) => (
+              <Table.HeaderCell key={header.id} header={header} />
+            ))}
+          </Table.Row>
+        ))}
+      </Table.Head>
+      <Table.Body>
+        {table.getRowModel().rows.map((row) => (
+          <Table.Row key={row.id}>
+            {row.getAllCells().map((cell) => (
+              <Table.Cell key={cell.id} cell={cell} />
+            ))}
+          </Table.Row>
+        ))}
+      </Table.Body>
+    </Table.Root>
+  );
+}
+```
+
+Keep `features`, `columns`, and `data` stable between renders: define the first
+two outside the component, and pass data that only changes identity when its
+contents do. TanStack Table rebuilds its models whenever one of them changes.
+
+## Sorting
+
+A column is sortable when `rowSortingFeature` is registered and the column
+allows it. Register `sortFns` beside it so each column gets the comparison that
+fits its data (case-insensitive for text, numeric for numbers). Its header then renders a `<button>` around the content; each press
+steps through the two directions and then back to unsorted. TanStack Table
+picks the first direction from the data (ascending for text, descending for
+numbers); set `sortDescFirst` on a column to choose. Turn sorting off for one
+column with `enableSorting: false`.
+
+The parts keep no sort state. To own it yourself, pass `state` and
+`onSortingChange` to `useTable` as you would without the parts:
+
+```tsx
+const [sorting, setSorting] = useState<SortingState>([]);
+const table = useTable({
+  features,
+  columns,
+  data: people,
+  state: { sorting },
+  onSortingChange: setSorting,
+});
+```
+
+## Filtering
+
+Filtering is a TanStack Table feature, and the control is yours: any input that
+calls the table. Register `columnFilteringFeature`, `globalFilteringFeature`,
+and the filtered row model, then bind a search box to the global filter. The
+rows the parts render are already filtered.
+
+```tsx
+const features = tableFeatures({
+  columnFilteringFeature,
+  globalFilteringFeature,
+  filteredRowModel: createFilteredRowModel(),
+});
+
+<input
+  type="search"
+  aria-label="Filter people"
+  value={table.state.globalFilter ?? ''}
+  onInput={(e) => table.setGlobalFilter(e.currentTarget.value)}
+/>;
+```
+
+To filter one column, bind its input to that column instead: read
+`column.getFilterValue()` and call `column.setFilterValue(value)`. A header's
+column is `header.column`, so a filter input can sit in a second header row.
+
+Render a row that says so when nothing matches; an empty `<tbody>` reads as a
+broken table.
+
+## Pagination
+
+Register `rowPaginationFeature` and the paginated row model.
+`table.getRowModel().rows` is then one page, and the table carries the page
+state and the methods a pager needs.
+
+```tsx
+const features = tableFeatures({
+  rowPaginationFeature,
+  paginatedRowModel: createPaginatedRowModel(),
+});
+
+const table = useTable({
+  features,
+  columns,
+  data: people,
+  initialState: { pagination: { pageIndex: 0, pageSize: 20 } },
+});
+
+<span role="status">
+  Page {table.state.pagination.pageIndex + 1} of {table.getPageCount()}
+</span>
+<button
+  type="button"
+  disabled={!table.getCanPreviousPage()}
+  onClick={() => table.previousPage()}
+>
+  Previous
+</button>
+<button
+  type="button"
+  disabled={!table.getCanNextPage()}
+  onClick={() => table.nextPage()}
+>
+  Next
+</button>
+```
+
+`table.getRowCount()` is the number of rows across all pages, after filtering.
+Changing the filter returns the table to the first page.
+
+When the server pages the data, set `manualPagination: true`, pass `rowCount`,
+and own the state with `state.pagination` and `onPaginationChange`; load each
+page from the `pageIndex` and `pageSize` you are handed.
+
+## Custom content
+
+Children replace the column's content. On a sortable header they still go
+inside the sort button.
+
+```tsx
+<Table.HeaderCell header={header}>
+  {header.column.id} <SortIcon direction={header.column.getIsSorted()} />
+</Table.HeaderCell>
+
+<Table.Cell cell={cell}>
+  <a href={`/people/${cell.row.original.name}`}>{cell.getValue()}</a>
+</Table.Cell>
+```
+
+## Styling
+
+`Table.HeaderCell` sets `data-sortable` on a sortable header and
+`data-sort-direction="asc" | "desc"` while that column is sorted. Copy a
+starting point in either flavor:
+
+<CodeTabs labels={['CSS', 'Tailwind']}>
+
+```css
+.people th,
+.people td {
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+}
+.people th[data-sortable] button {
+  font: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.people th[data-sortable] button::after {
+  content: ' ↕';
+  opacity: 0.4;
+}
+.people th[data-sort-direction='asc'] button::after {
+  content: ' ↑';
+  opacity: 1;
+}
+.people th[data-sort-direction='desc'] button::after {
+  content: ' ↓';
+  opacity: 1;
+}
+```
+
+```tsx
+<Table.HeaderCell
+  header={header}
+  class={[
+    'px-3 py-2 text-left',
+    '[&[data-sortable]>button]:cursor-pointer',
+    '[&[data-sortable]>button]:border-0',
+    '[&[data-sortable]>button]:bg-transparent',
+    '[&[data-sortable]>button]:p-0',
+    '[&[data-sortable]>button]:[font:inherit]',
+    "[&[data-sortable]>button]:after:content-['_↕']",
+    '[&[data-sortable]>button]:after:opacity-40',
+    "[&[data-sort-direction=asc]>button]:after:content-['_↑']",
+    '[&[data-sort-direction=asc]>button]:after:opacity-100',
+    "[&[data-sort-direction=desc]>button]:after:content-['_↓']",
+    '[&[data-sort-direction=desc]>button]:after:opacity-100',
+  ].join(' ')}
+/>
+
+<Table.Cell cell={cell} class="px-3 py-2 text-left" />
+```
+
+</CodeTabs>
+
+## Accessibility
+
+- The parts render native `<table>`, `<thead>`, `<tbody>`, `<tr>`, `<th>`, and
+  `<td>` elements, so row and column relationships come from the markup.
+- `Table.HeaderCell` sets `scope="col"`, and `colSpan` for a grouped header.
+- A sortable header carries `aria-sort`: `ascending`, `descending`, or `none`.
+  A header that cannot sort has no `aria-sort`.
+- Sorting is a `<button type="button">` inside the header, so it is in the tab
+  order and Enter and Space activate it. Holding Shift while pressing it adds
+  the column to a multi-column sort.
+
+Filter boxes and pagers are your own elements, so their semantics are yours
+too: label the filter input, disable a pager button that has nowhere to go, and
+put the page readout in a `role="status"` element so a change is announced.
+
+Give the table an accessible name with a `<caption>` child of `Table.Root`, or
+with `aria-label`.
+
+## API reference
+
+Every part accepts a `render` prop for composition (see
+[renderElement](/docs/components/render-element)) and forwards unknown props to
+the element it renders. `Table.HeaderCell` passes `{ sortable, direction }` to a
+render function. `Table.HeaderCell` and `Table.Cell` hand a render function
+their content as `props.children`.
+
+### Table.Root
+
+The table element. Default element `<table>`.
+
+| Prop       | Type                                   | Default | Description                     |
+| ---------- | -------------------------------------- | ------- | ------------------------------- |
+| `render`   | `RenderProp`                           | -       | Compose or replace the element. |
+| `children` | `ComponentChildren`                    | -       | The Head and Body.              |
+| `...props` | `JSX.HTMLAttributes<HTMLTableElement>` | -       | Forwarded to the element.       |
+
+### Table.Head
+
+The header section. Default element `<thead>`.
+
+| Prop       | Type                                          | Default | Description                     |
+| ---------- | --------------------------------------------- | ------- | ------------------------------- |
+| `render`   | `RenderProp`                                  | -       | Compose or replace the element. |
+| `children` | `ComponentChildren`                           | -       | One Row per header group.       |
+| `...props` | `JSX.HTMLAttributes<HTMLTableSectionElement>` | -       | Forwarded to the element.       |
+
+### Table.Body
+
+The body section. Default element `<tbody>`.
+
+| Prop       | Type                                          | Default | Description                     |
+| ---------- | --------------------------------------------- | ------- | ------------------------------- |
+| `render`   | `RenderProp`                                  | -       | Compose or replace the element. |
+| `children` | `ComponentChildren`                           | -       | One Row per data row.           |
+| `...props` | `JSX.HTMLAttributes<HTMLTableSectionElement>` | -       | Forwarded to the element.       |
+
+### Table.Row
+
+A row, in the Head or the Body. Default element `<tr>`.
+
+| Prop       | Type                                      | Default | Description                     |
+| ---------- | ----------------------------------------- | ------- | ------------------------------- |
+| `render`   | `RenderProp`                              | -       | Compose or replace the element. |
+| `children` | `ComponentChildren`                       | -       | The row's cells.                |
+| `...props` | `JSX.HTMLAttributes<HTMLTableRowElement>` | -       | Forwarded to the element.       |
+
+### Table.HeaderCell
+
+A column header. Default element `<th>`.
+
+| Prop       | Type                                                                     | Default               | Description                                                          |
+| ---------- | ------------------------------------------------------------------------ | --------------------- | -------------------------------------------------------------------- |
+| `header`   | `Header<TFeatures, TData, TValue>`                                       | required              | The header from `table.getHeaderGroups()`.                           |
+| `render`   | `RenderProp<{ sortable: boolean; direction: false \| 'asc' \| 'desc' }>` | -                     | Compose or replace the element.                                      |
+| `children` | `ComponentChildren`                                                      | the column's `header` | Replaces the content. A placeholder header in a group renders empty. |
+| `...props` | `JSX.HTMLAttributes<HTMLTableCellElement>`                               | -                     | Forwarded to the element.                                            |
+
+Sets `scope="col"`, `colSpan` when the header spans more than one column, and
+on a sortable header `aria-sort`, `data-sortable`, and `data-sort-direction`.
+The render function's state type is exported as `TableHeaderCellState`.
+
+### Table.Cell
+
+A body cell. Default element `<td>`.
+
+| Prop       | Type                                       | Default             | Description                        |
+| ---------- | ------------------------------------------ | ------------------- | ---------------------------------- |
+| `cell`     | `Cell<TFeatures, TData, TValue>`           | required            | The cell from `row.getAllCells()`. |
+| `render`   | `RenderProp`                               | -                   | Compose or replace the element.    |
+| `children` | `ComponentChildren`                        | the column's `cell` | Replaces the content.              |
+| `...props` | `JSX.HTMLAttributes<HTMLTableCellElement>` | -                   | Forwarded to the element.          |
+
+### Flat exports
+
+Each part is also exported by name from `hono-preact-ui/table`: `TableRoot`,
+`TableHead`, `TableBody`, `TableRow`, `TableHeaderCell`, and `TableCell`.
