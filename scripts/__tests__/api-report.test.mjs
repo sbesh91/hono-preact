@@ -53,8 +53,8 @@ function reportWith(index) {
   }
 }
 
-// Each report compiles a TypeScript program, which takes seconds on a CI runner.
-describe('generateReport', { timeout: 30_000 }, () => {
+// Each report is a TypeScript compile, which is slow on CI under coverage.
+describe('generateReport', { timeout: 60_000 }, () => {
   let dir;
   let noDist;
   let report;
