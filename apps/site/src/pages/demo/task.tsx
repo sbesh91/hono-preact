@@ -207,17 +207,15 @@ TaskHeaderAndActions.displayName = 'TaskHeaderAndActions';
 // stable.
 
 // Optimistic appends: a posted comment joins the rendered list at once and
-// stays until the loader's base value (next mount / nav) contains the
-// server-confirmed one.
+// stays until the refetched list arrives.
 
 const CommentsSection: FunctionComponent<{
   comments: CommentData[];
   taskId: string;
 }> = ({ comments, taskId }) => {
   // The form submits through this action, so a posted comment paints at once.
-  // The optimistic entry stays applied until the loader's base value contains
-  // the server-confirmed comment, on the next mount or nav; `invalidate` clears
-  // the cache so that fetch is fresh.
+  // `invalidate` refetches the comments, whose stream starts from an empty
+  // list, so the list refills as the server's chunks arrive.
   const addComment = useAction(serverActions.addComment, {
     invalidate: { clear: [commentsLoader] },
   });
