@@ -58,16 +58,7 @@ export function runLoader<T>(
     // the request `signal` (abort stops the pump), so the unsubscribe handle is
     // not retained here.
     handle.subscribe(callbacks);
-    // A request the caller aborted never settles: its outcome, a late value or
-    // the `AbortError` itself, belongs to a location the caller has replaced.
-    const superseded = () => new Promise<T>(() => {});
-    return handle.first.then(
-      (value) => (signal.aborted ? superseded() : value),
-      (err: unknown) => {
-        if (signal.aborted) return superseded();
-        throw err;
-      }
-    );
+    return dropIfAborted(handle.first, signal);
   }
 
   // Direct-fn (SSR / test) path. Loaded lazily so the server-only dispatch
@@ -76,7 +67,27 @@ export function runLoader<T>(
   // the server/worker build resolves it normally. Callers already `await` the
   // result, so the extra microtask is transparent, and the request scope
   // (AsyncLocalStorage) persists across the dynamic import.
-  return import('./loader-runner-server.js').then((m) =>
-    m.runLoaderServer<T>(loaderRef, location, id, signal, serverRest)
+  return dropIfAborted(
+    import('./loader-runner-server.js').then((m) =>
+      m.runLoaderServer<T>(loaderRef, location, id, signal, serverRest)
+    ),
+    signal
+  );
+}
+
+/**
+ * A request the caller aborted never settles: its outcome, a late value or the
+ * `AbortError` itself, belongs to a location the caller has replaced. Whatever
+ * aborted it owns the session's in-flight bookkeeping from then on (see
+ * `nextAbortSignal`), so nothing waits on this promise.
+ */
+function dropIfAborted<T>(run: Promise<T>, signal: AbortSignal): Promise<T> {
+  const dropped = () => new Promise<T>(() => {});
+  return run.then(
+    (value) => (signal.aborted ? dropped() : value),
+    (err: unknown) => {
+      if (signal.aborted) return dropped();
+      throw err;
+    }
   );
 }

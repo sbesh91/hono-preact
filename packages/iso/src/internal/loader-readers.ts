@@ -190,7 +190,6 @@ function buildLiveServerReader<T>(ctx: ReaderCtx<T>): { read: () => T } {
  */
 function buildStreamingReader<T>(ctx: ReaderCtx<T>): { read: () => T } {
   const { session, ops, mode, settle, newAbortSignal } = ctx;
-  session.inFlight = true;
   return wrapPromise(
     ops
       .subscribeStream(newAbortSignal())
@@ -300,8 +299,7 @@ function buildCacheReader<T>(ctx: ReaderCtx<T>): { read: () => T } {
  * throwing reader.
  */
 function buildColdFetchReader<T>(ctx: ReaderCtx<T>): { read: () => T } {
-  const { session, ops, loaderRef, location, locKey, id, settle } = ctx;
-  session.inFlight = true;
+  const { ops, loaderRef, location, locKey, id, settle } = ctx;
   const fetchPromise: Promise<T> = runLoader<T>(
     loaderRef,
     location,

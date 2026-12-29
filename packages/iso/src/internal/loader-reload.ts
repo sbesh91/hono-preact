@@ -54,7 +54,6 @@ export function runReload<T>(deps: ReloadDeps<T>): void {
   // A reload supersedes the SSR-baked deny: drop the seed so the view projects
   // from the real phase (loading -> success/coldError) as the refetch runs.
   session.bakedDeny = null;
-  session.inFlight = true;
 
   // Enter `revalidating` retaining the prior value (stale-while-revalidate);
   // with NO settled value fall back to a cold `loading`. Presence is

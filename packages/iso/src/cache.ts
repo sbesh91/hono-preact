@@ -157,7 +157,14 @@ export function captureRequestScope(): <R>(
 type CacheEntry<T> = { value: T; locKey: string | undefined };
 
 // Entries the browser keeps per loader before evicting the least recently
-// used. Every hit is revalidated, so this bounds memory, not staleness.
+// used. Every hit is revalidated, so eviction costs a loading state, never
+// correctness, and this bounds memory only.
+//
+// The floor is the largest set that must stay warm together: the links one
+// screen shows under `<NavLink prefetch="visible">`, which a dense list puts at
+// a few dozen. Below that, prefetching evicts destinations still on screen.
+// The ceiling is memory: 50 entries of a 200-row payload (36 KB of JSON each)
+// hold about 2.5 MB of heap, and of a 20-row payload about 0.3 MB.
 const MAX_ENTRIES = 50;
 
 let warnedFallback = false;
