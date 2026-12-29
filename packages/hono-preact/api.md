@@ -15,9 +15,7 @@ export type ActionRef<TPayload, TResult, TChunk = never, TDenyData = unknown> = 
         TResult,
         TChunk
     ];
-    useAction<TSnapshot = unknown>(options: UseActionWithMutate<TPayload, TResult, TChunk, TSnapshot>): UseActionResult<TPayload, TResult, TDenyData>;
-    useAction(options?: UseActionWithoutMutate<TPayload, TResult, TChunk>): UseActionResult<TPayload, TResult, TDenyData>;
-    useAction<TSnapshot = unknown>(options?: UseActionOptions<TPayload, TResult, TChunk, TSnapshot>): UseActionResult<TPayload, TResult, TDenyData>;
+    useAction(options?: UseActionOptions<TPayload, TResult, TChunk, TDenyData>): UseActionResult<TPayload, TResult, TDenyData>;
 };
 ```
 
@@ -1055,7 +1053,16 @@ export type Topic<Payload> = string & {
 ### UseActionOptions
 
 ```ts
-export type UseActionOptions<TPayload, TResult, TChunk = never, TSnapshot = unknown> = UseActionWithMutate<TPayload, TResult, TChunk, TSnapshot> | UseActionWithoutMutate<TPayload, TResult, TChunk>;
+export type UseActionOptions<TPayload, TResult, TChunk = never, TDenyData = unknown> = {
+    invalidate?: InvalidateInput;
+    onChunk?: (chunk: Serialize<TChunk>) => void;
+    schema?: StandardSchemaV1<unknown, TPayload>;
+    onMutate?: (payload: TPayload) => void;
+    onSuccess?: (data: Serialize<TResult>, payload: TPayload) => void;
+    onError?: (failure: Extract<MutateResult<TResult, TDenyData>, {
+        ok: false;
+    }>, payload: TPayload) => void;
+};
 ```
 
 ### UseActionResult
@@ -1537,9 +1544,7 @@ export declare function upgradeWebSocket(createEvents: (c: Context) => WSEvents 
 ### useAction
 
 ```ts
-export declare function useAction<TPayload, TResult, TChunk = never, TSnapshot = unknown, TDenyData = unknown>(stub: ActionRef<TPayload, TResult, TChunk, TDenyData>, options: UseActionWithMutate<TPayload, TResult, TChunk, TSnapshot>): UseActionResult<TPayload, TResult, TDenyData>;
-export declare function useAction<TPayload, TResult, TChunk = never, TSnapshot = unknown, TDenyData = unknown>(stub: ActionRef<TPayload, TResult, TChunk, TDenyData>, options?: UseActionWithoutMutate<TPayload, TResult, TChunk>): UseActionResult<TPayload, TResult, TDenyData>;
-export declare function useAction<TPayload, TResult, TChunk = never, TSnapshot = unknown, TDenyData = unknown>(stub: ActionRef<TPayload, TResult, TChunk, TDenyData>, options?: UseActionOptions<TPayload, TResult, TChunk, TSnapshot>): UseActionResult<TPayload, TResult, TDenyData>;
+export declare function useAction<TPayload, TResult, TChunk = never, TDenyData = unknown>(stub: ActionRef<TPayload, TResult, TChunk, TDenyData>, options?: UseActionOptions<TPayload, TResult, TChunk, TDenyData>): UseActionResult<TPayload, TResult, TDenyData>;
 ```
 
 ### useActionResult
@@ -2722,36 +2727,6 @@ export type TreeSubtrees<T extends readonly unknown[], Parent extends string = '
 
 ```ts
 export type Use<S extends Scope, Streaming extends boolean, T = unknown, R = void> = ReadonlyArray<ServerMiddleware<S> | (S extends 'page' ? ClientMiddleware : never) | (Streaming extends true ? StreamObserver<T, R> : never)>;
-```
-
-### UseActionOptionsCommon
-
-```ts
-type UseActionOptionsCommon<TPayload, TChunk = never> = {
-    invalidate?: InvalidateInput;
-    onChunk?: (chunk: Serialize<TChunk>) => void;
-    schema?: StandardSchemaV1<unknown, TPayload>;
-};
-```
-
-### UseActionWithMutate
-
-```ts
-export type UseActionWithMutate<TPayload, TResult, TChunk, TSnapshot> = UseActionOptionsCommon<TPayload, TChunk> & {
-    onMutate: (payload: TPayload) => TSnapshot;
-    onError?: (err: Error, snapshot: TSnapshot) => void;
-    onSuccess?: (data: Serialize<TResult>, snapshot: TSnapshot) => void;
-};
-```
-
-### UseActionWithoutMutate
-
-```ts
-export type UseActionWithoutMutate<TPayload, TResult, TChunk> = UseActionOptionsCommon<TPayload, TChunk> & {
-    onMutate?: undefined;
-    onError?: (err: Error) => void;
-    onSuccess?: (data: Serialize<TResult>) => void;
-};
 ```
 
 ### ViewTransitionEventInit

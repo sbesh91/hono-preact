@@ -50,8 +50,8 @@ each. `UseActionResult` keeps `mutate`, `pending`, `error` and `data`.
   or `aborted`. It does not run when the client `schema` rejects the payload,
   because nothing was submitted.
 - `pending` is true while any submission from this hook is in flight.
-- `error` and `data` describe the submission that finished last. A cancelled
-  submission changes neither.
+- `error` and `data` describe the submission that finished last. `error` clears
+  when a new submission starts, and a cancelled submission sets neither.
 
 ### `useOptimistic`
 
@@ -137,7 +137,9 @@ the payload.
 On success, in order: record the result for `useActionResult`, settle the
 projections, run `onSuccess`, apply `invalidate`, reset the form. On failure:
 record the result unless the submission was cancelled, revert the projections,
-set `error` unless cancelled, run `onError`.
+set `error` unless cancelled, run `onError`. An error thrown by `onMutate` or
+`onSuccess` is a failure too. An error thrown by `onError` rejects `mutate`. In
+every case `pending` clears and the form unlocks.
 
 A response that is not an action envelope is an `error` for both callers. The
 form keeps what the user typed.

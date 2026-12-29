@@ -25,6 +25,7 @@ import {
   PRIORITY_BADGE,
   PRIORITY_LABEL,
 } from '../../components/demo/priority.js';
+import { mutateFailureMessage } from '../../components/demo/mutate-failure-message.js';
 import CommentList from '../../components/demo/CommentList.js';
 import type {
   ActivityItem,
@@ -91,7 +92,9 @@ const TaskHeaderAndActions: FunctionComponent<{
       setError(null);
       reloadTask();
     },
-    onError: (err) => setError(err.message),
+    onError: (failure) => {
+      if (failure.kind !== 'aborted') setError(mutateFailureMessage(failure));
+    },
   });
   const status = useOptimistic(
     setStatus,

@@ -38,23 +38,8 @@ export type ActionRef<
   readonly __module: string;
   readonly __action: string;
   readonly __phantom?: readonly [TPayload, TResult, TChunk];
-  // One signature per options arm rather than one taking the union: TypeScript
-  // resolves a contextual callback parameter against a single signature, but
-  // gives up (leaving the parameter an implicit `any`) when the options type is
-  // a union offering two callback arities. Splitting on the `onMutate`
-  // discriminant is what types `onError: (err) => ...` as `Error`.
-  useAction<TSnapshot = unknown>(
-    options: UseActionWithMutate<TPayload, TResult, TChunk, TSnapshot>
-  ): UseActionResult<TPayload, TResult, TDenyData>;
   useAction(
-    options?: UseActionWithoutMutate<TPayload, TResult, TChunk>
-  ): UseActionResult<TPayload, TResult, TDenyData>;
-  // Third signature, for a caller forwarding an options value that is already
-  // typed as the union (a wrapper hook, say). Object literals never reach it:
-  // they match one of the two arms above first, which is what keeps their
-  // callback parameters inferred.
-  useAction<TSnapshot = unknown>(
-    options?: UseActionOptions<TPayload, TResult, TChunk, TSnapshot>
+    options?: UseActionOptions<TPayload, TResult, TChunk, TDenyData>
   ): UseActionResult<TPayload, TResult, TDenyData>;
 };
 
@@ -250,7 +235,12 @@ export function _defineRouteAction(
   return makeActionRef(fn, { ...opts, __routeId: routeId });
 }
 
-type UseActionOptionsCommon<TPayload, TChunk = never> = {
+export type UseActionOptions<
+  TPayload,
+  TResult,
+  TChunk = never,
+  TDenyData = unknown,
+> = {
   /**
    * How to update loader caches after the action commits. Two orthogonal
    * decisions:
@@ -279,44 +269,19 @@ type UseActionOptionsCommon<TPayload, TChunk = never> = {
    * coerces the sent payload; the server re-validates and coerces.
    */
   schema?: StandardSchemaV1<unknown, TPayload>;
+  /** Runs once per submission, after `schema` passes and before the request. */
+  onMutate?: (payload: TPayload) => void;
+  /** Runs when the action returned a value. A redirect or a stream without one skips it. */
+  onSuccess?: (data: Serialize<TResult>, payload: TPayload) => void;
+  /**
+   * Runs with the failure `mutate` resolves to, a cancellation included. It does
+   * not run when `schema` rejects the payload, since nothing was submitted.
+   */
+  onError?: (
+    failure: Extract<MutateResult<TResult, TDenyData>, { ok: false }>,
+    payload: TPayload
+  ) => void;
 };
-
-/**
- * Options when `onMutate` is provided. `onSuccess` / `onError` receive the
- * value `onMutate` returned for this specific mutation as the second
- * parameter, so concurrent calls can be paired with their own snapshot.
- */
-export type UseActionWithMutate<TPayload, TResult, TChunk, TSnapshot> =
-  UseActionOptionsCommon<TPayload, TChunk> & {
-    onMutate: (payload: TPayload) => TSnapshot;
-    onError?: (err: Error, snapshot: TSnapshot) => void;
-    onSuccess?: (data: Serialize<TResult>, snapshot: TSnapshot) => void;
-  };
-
-/**
- * Options when `onMutate` is not provided. `onSuccess` / `onError` take
- * only the result / error — there is no snapshot to thread through.
- */
-export type UseActionWithoutMutate<TPayload, TResult, TChunk> =
-  UseActionOptionsCommon<TPayload, TChunk> & {
-    onMutate?: undefined;
-    onError?: (err: Error) => void;
-    onSuccess?: (data: Serialize<TResult>) => void;
-  };
-
-/**
- * Discriminated by `onMutate`. Providing `onMutate` requires the
- * `onSuccess` / `onError` callbacks to accept the snapshot; omitting
- * `onMutate` types those callbacks as single-argument.
- */
-export type UseActionOptions<
-  TPayload,
-  TResult,
-  TChunk = never,
-  TSnapshot = unknown,
-> =
-  | UseActionWithMutate<TPayload, TResult, TChunk, TSnapshot>
-  | UseActionWithoutMutate<TPayload, TResult, TChunk>;
 
 /**
  * The value `mutate` resolves to. A five-arm discriminated union, keyed
@@ -341,8 +306,7 @@ export type UseActionOptions<
  *   string. This is the parity the loader path gets from `LoaderDenyError`.
  * - Aborted: `{ ok: false, kind: 'aborted', error }`. The mutation was
  *   cancelled (unmount or a caller-supplied `signal`), not failed. `onError`
- *   still fires, so an optimistic wrapper reverts its pending entry instead
- *   of stranding it, but the hook's `error` state is deliberately NOT set: a
+ *   still fires, but the hook's `error` state is deliberately NOT set: a
  *   cancellation is not a rendered failure. A deny that was already decided
  *   before the abort still reports `kind: 'deny'`, never `'aborted'`: the
  *   server's answer takes precedence over the client giving up on waiting
@@ -465,60 +429,14 @@ async function decodeActionStream<TResult, TChunk>(
   return { result, error };
 }
 
-/**
- * Overloaded on the presence of `onMutate` rather than taking the options union
- * directly. A contextual callback parameter resolves against a single candidate
- * signature; offered a union with two callback arities, TypeScript resolves
- * nothing and the parameter falls back to an implicit `any`. Each overload
- * hands the checker one shape, so `onError: (err) => ...` types as `Error` and
- * the `onMutate` arm still threads its snapshot through as the second argument.
- *
- * A third signature accepts the options union itself, so a wrapper forwarding
- * an already-typed options value still resolves; an object literal matches one
- * of the two arms above first and never reaches it.
- *
- * The type-parameter list is identical across all three so an explicit type
- * argument means the same thing whichever one resolves.
- */
 export function useAction<
   TPayload,
   TResult,
   TChunk = never,
-  TSnapshot = unknown,
   TDenyData = unknown,
 >(
   stub: ActionRef<TPayload, TResult, TChunk, TDenyData>,
-  options: UseActionWithMutate<TPayload, TResult, TChunk, TSnapshot>
-): UseActionResult<TPayload, TResult, TDenyData>;
-export function useAction<
-  TPayload,
-  TResult,
-  TChunk = never,
-  TSnapshot = unknown,
-  TDenyData = unknown,
->(
-  stub: ActionRef<TPayload, TResult, TChunk, TDenyData>,
-  options?: UseActionWithoutMutate<TPayload, TResult, TChunk>
-): UseActionResult<TPayload, TResult, TDenyData>;
-export function useAction<
-  TPayload,
-  TResult,
-  TChunk = never,
-  TSnapshot = unknown,
-  TDenyData = unknown,
->(
-  stub: ActionRef<TPayload, TResult, TChunk, TDenyData>,
-  options?: UseActionOptions<TPayload, TResult, TChunk, TSnapshot>
-): UseActionResult<TPayload, TResult, TDenyData>;
-export function useAction<
-  TPayload,
-  TResult,
-  TChunk = never,
-  TSnapshot = unknown,
-  TDenyData = unknown,
->(
-  stub: ActionRef<TPayload, TResult, TChunk, TDenyData>,
-  options?: UseActionOptions<TPayload, TResult, TChunk, TSnapshot>
+  options?: UseActionOptions<TPayload, TResult, TChunk, TDenyData>
 ): UseActionResult<TPayload, TResult, TDenyData> {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<Error | null>(null);
@@ -621,51 +539,6 @@ export function useAction<
     const currentStub = stubRef.current;
     const currentOptions = optionsRef.current;
 
-    // Resolve the callback discriminant once for this mutation. The runtime
-    // value `callbacks` carries the typed onSuccess/onError handlers plus
-    // the snapshot (when onMutate is set) so subsequent invokeSuccess /
-    // invokeError calls don't need to re-narrow currentOptions.
-    type Callbacks =
-      | {
-          kind: 'with-mutate';
-          snapshot: TSnapshot;
-          onSuccess?: (data: Serialize<TResult>, snapshot: TSnapshot) => void;
-          onError?: (err: Error, snapshot: TSnapshot) => void;
-        }
-      | {
-          kind: 'without-mutate';
-          onSuccess?: (data: Serialize<TResult>) => void;
-          onError?: (err: Error) => void;
-        };
-
-    const callbacks: Callbacks = currentOptions?.onMutate
-      ? {
-          kind: 'with-mutate',
-          snapshot: currentOptions.onMutate(payload),
-          onSuccess: currentOptions.onSuccess,
-          onError: currentOptions.onError,
-        }
-      : {
-          kind: 'without-mutate',
-          onSuccess: currentOptions?.onSuccess,
-          onError: currentOptions?.onError,
-        };
-
-    const invokeSuccess = (data: Serialize<TResult>) => {
-      if (callbacks.kind === 'with-mutate') {
-        callbacks.onSuccess?.(data, callbacks.snapshot);
-      } else {
-        callbacks.onSuccess?.(data);
-      }
-    };
-    const invokeError = (err: Error) => {
-      if (callbacks.kind === 'with-mutate') {
-        callbacks.onError?.(err, callbacks.snapshot);
-      } else {
-        callbacks.onError?.(err);
-      }
-    };
-
     const target =
       typeof window !== 'undefined'
         ? window.location.pathname + window.location.search
@@ -678,16 +551,16 @@ export function useAction<
     // is how the structured envelope survives that throw, since an `Error`
     // cannot carry the typed record without becoming a second public type.
     let denied: DenyRecord<TDenyData> | null = null;
-    const failure = (e: Error): MutateResult<TResult, TDenyData> =>
-      denied
-        ? { ok: false, kind: 'deny', deny: denied }
-        : { ok: false, kind: 'error', error: e };
-    // Cancellation variant of `failure`: a deny the server already decided
-    // still wins over the abort (the caller giving up on waiting does not
-    // erase an answer that already arrived), so this defers to `failure`
-    // when `denied` is set and only returns the aborted arm otherwise.
-    const abortedFailure = (e: Error): MutateResult<TResult, TDenyData> =>
-      denied ? failure(e) : { ok: false, kind: 'aborted', error: e };
+    // A deny the server already decided wins over an abort: the caller giving up
+    // on waiting does not erase an answer that already arrived.
+    const failureOf = (
+      error: Error
+    ): Extract<MutateResult<TResult, TDenyData>, { ok: false }> => {
+      if (denied) return { ok: false, kind: 'deny', deny: denied };
+      return controller.signal.aborted
+        ? { ok: false, kind: 'aborted', error }
+        : { ok: false, kind: 'error', error };
+    };
     // Binds (module, action, payload) once and tracks whether any branch has
     // written to the store, so the outer catch's "only if nothing recorded"
     // rule cannot drift from the branches that set it. See
@@ -699,6 +572,8 @@ export function useAction<
     );
     beginSubmit(currentStub.__module, currentStub.__action);
     try {
+      currentOptions?.onMutate?.(payload);
+
       let response: Response;
       const fd =
         opts?.body ?? (hasFileValues(payload) ? toFormData(payload) : null);
@@ -751,7 +626,7 @@ export function useAction<
           setData(resultValue);
           setError(null);
           finalResult = resultValue;
-          invokeSuccess(resultValue);
+          currentOptions?.onSuccess?.(resultValue, payload);
         } else {
           // Streaming action closed without emitting a `result` event;
           // resolve with `data: undefined`. `onSuccess` is not called
@@ -777,7 +652,7 @@ export function useAction<
             setData(result);
             setError(null);
             finalResult = result;
-            invokeSuccess(result);
+            currentOptions?.onSuccess?.(result, payload);
           },
           navigated: () => endSubmission('settled'),
           crossOriginRedirect: (message) => {
@@ -812,11 +687,6 @@ export function useAction<
           // destination gets a fresh SSR payload and fresh in-memory
           // loader caches. Nothing invalidated client-side can affect it,
           // and issuing one races the document teardown.
-          // finish() is a no-op after unmount, same as the abort branch
-          // below: navigation may be slow, blocked, or cancelled, and the
-          // component this was called from can still be mounted to observe
-          // it, so the framework must not leave `pending` stuck at true.
-          finish();
           return { ok: true, kind: 'navigated' };
         }
       }
@@ -824,31 +694,22 @@ export function useAction<
       applyInvalidate(currentOptions?.invalidate);
     } catch (err) {
       const e = toError(err);
-      if (controller.signal.aborted) {
-        // Cancelled (unmount or caller signal). Do not persist an error
-        // outcome, but run onError so an optimistic wrapper reverts its
-        // pending entry instead of stranding it. finish() is a no-op
-        // after unmount.
-        endSubmission('reverted');
-        invokeError(e);
-        finish();
-        return abortedFailure(e);
+      const failure = failureOf(e);
+      if (failure.kind !== 'aborted') {
+        // Only for failures no branch has recorded (network, parse errors).
+        recorder.fallbackError(e.message);
       }
-      // Write to the store only for unclassified errors (network failures,
-      // parse errors); a branch that already classified this keeps its
-      // richer record.
-      recorder.fallbackError(e.message);
       endSubmission('reverted');
-      setError(e);
-      invokeError(e);
-      finish();
-      return failure(e);
+      if (failure.kind !== 'aborted') setError(e);
+      currentOptions?.onError?.(failure, payload);
+      return failure;
     } finally {
-      inflightRef.current.delete(controller);
+      // Here so that every way out clears `pending`, including a redirect that
+      // never leaves the page and a callback that throws.
+      finish();
       opts?.signal?.removeEventListener('abort', onCallerAbort);
       endSubmit(currentStub.__module, currentStub.__action);
     }
-    finish();
     return { ok: true, kind: 'success', data: finalResult };
   }, []);
 

@@ -48,8 +48,8 @@ async function run(route: 'mutate' | 'form', outcome: keyof typeof answers) {
   function Page() {
     action = useAction(stub, {
       invalidate: { clear: [loader] },
-      onSuccess: (data) => onSuccess(data),
-      onError: (error) => onError(error),
+      onSuccess,
+      onError,
     });
     stored = useActionResult(stub).value;
     return (
@@ -76,43 +76,57 @@ async function run(route: 'mutate' | 'form', outcome: keyof typeof answers) {
     error: action.error?.message ?? null,
     stored,
     succeeded: onSuccess.mock.calls,
-    failed: onError.mock.calls.length,
+    failed: onError.mock.calls,
     invalidated: invalidate.mock.calls.length,
     reloaded: vi.mocked(window.location.reload).mock.calls.length,
   };
 }
 
-const failure = { data: null, succeeded: [], failed: 1, invalidated: 0 };
+const payload = { title: 'a' };
+const failure = (kind: 'deny' | 'error', message: unknown) => ({
+  data: null,
+  error: message,
+  succeeded: [],
+  failed: [
+    [
+      kind === 'deny'
+        ? { ok: false, kind, deny: { status: 422, message } }
+        : { ok: false, kind, error: expect.objectContaining({ message }) },
+      payload,
+    ],
+  ],
+  invalidated: 0,
+});
 const expected = {
   success: {
     data: { id: 1 },
     error: null,
-    succeeded: [[{ id: 1 }]],
-    failed: 0,
+    succeeded: [[{ id: 1 }, payload]],
+    failed: [],
     invalidated: 1,
   },
   emptyStream: {
     data: null,
     error: null,
     succeeded: [],
-    failed: 0,
+    failed: [],
     invalidated: 1,
   },
   redirect: {
     data: null,
     error: null,
     succeeded: [],
-    failed: 0,
+    failed: [],
     invalidated: 0,
   },
-  crossOriginRedirect: {
-    ...failure,
-    error: expect.stringContaining('cross-origin'),
-  },
-  deny: { ...failure, error: 'nope' },
-  error: { ...failure, error: 'boom' },
-  timeout: { ...failure, error: expect.stringContaining('timed out') },
-  malformed: { ...failure, error: expect.stringContaining('Malformed') },
+  crossOriginRedirect: failure(
+    'error',
+    expect.stringContaining('cross-origin')
+  ),
+  deny: failure('deny', 'nope'),
+  error: failure('error', 'boom'),
+  timeout: failure('error', expect.stringContaining('timed out')),
+  malformed: failure('error', expect.stringContaining('Malformed')),
 } satisfies Record<keyof typeof answers, object>;
 
 describe('mutate and <Form> report the same outcome', () => {
