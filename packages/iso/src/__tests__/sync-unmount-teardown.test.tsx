@@ -16,7 +16,7 @@ import {
 import { h } from 'preact';
 import { useEffect } from 'preact/hooks';
 import { LocationProvider, type RouteHook } from 'preact-iso';
-import { defineAction, useAction } from '../action.js';
+import { useAction, makeActionRef } from '../action.js';
 import { Form } from '../form.js';
 import { useViewTransitionLifecycle } from '../view-transition-lifecycle.js';
 import { __dispatchRouteChange } from '../internal/route-change.js';
@@ -45,7 +45,7 @@ afterEach(() => {
   resetHistoryShimForTesting();
 });
 
-const action = defineAction(async () => ({ ok: true }), {
+const action = makeActionRef(async () => ({ ok: true }), {
   __module: 'm',
   __action: 'a',
 });

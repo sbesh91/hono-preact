@@ -3,7 +3,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, waitFor, cleanup, act } from '@testing-library/preact';
 import { useEffect, useRef } from 'preact/hooks';
 import { LocationProvider } from 'preact-iso';
-import { defineLoader } from '../define-loader.js';
+import { makeLoaderRef } from '../define-loader.js';
 import { useReload } from '../reload-context.js';
 import { RouteLocationsProvider } from '../internal/route-locations.js';
 
@@ -60,7 +60,7 @@ describe('loader.View (accumulating / streaming form)', () => {
     // Generator fn + `__moduleKey` so the runner takes the client fetch path.
     // The generator fn drives the LoaderRef<T, true> type discriminant so the
     // accumulating .View form is available. On the client `live` is inert.
-    const ref = defineLoader<{ n: number }>(
+    const ref = makeLoaderRef<{ n: number }>(
       async function* () {
         yield { n: 0 };
       },
@@ -106,7 +106,7 @@ describe('loader.View (accumulating / streaming form)', () => {
       .mockResolvedValueOnce(dripSseResponse(['data: {"n":9}\n\n']));
     vi.stubGlobal('fetch', fetchMock);
 
-    const ref = defineLoader<{ n: number }>(
+    const ref = makeLoaderRef<{ n: number }>(
       async function* () {
         yield { n: 0 };
       },
@@ -183,7 +183,7 @@ describe('loader.View (accumulating / streaming form)', () => {
       .mockImplementationOnce(() => second.promise);
     vi.stubGlobal('fetch', fetchMock);
 
-    const ref = defineLoader<{ n: number }>(
+    const ref = makeLoaderRef<{ n: number }>(
       async function* () {
         yield { n: 0 };
       },
@@ -264,7 +264,7 @@ describe('loader.View (accumulating / streaming form)', () => {
       .mockResolvedValueOnce(dripSseResponse(['data: {"n":7}\n\n']));
     vi.stubGlobal('fetch', fetchMock);
 
-    const ref = defineLoader<{ n: number }>(
+    const ref = makeLoaderRef<{ n: number }>(
       async function* () {
         yield { n: 0 };
       },

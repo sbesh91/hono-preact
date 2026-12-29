@@ -1,6 +1,6 @@
 import {
   _defineLoaderStub,
-  type DefineLoaderOptions,
+  type InternalLoaderOptions,
   type LoaderRef,
 } from '../define-loader.js';
 import { fetchLoaderData } from './loader-fetch.js';
@@ -19,13 +19,7 @@ type StubOptions = {
 export function __$createLoaderStub_hpiso<T = unknown>(
   opts: StubOptions
 ): LoaderRef<T> {
-  // `DefineLoaderOptions` (the full internal opts) is a superset of
-  // `StandaloneOpts`, so it is assignable to the second parameter. We use a
-  // typed intermediate variable to bypass the inline-literal excess property
-  // check: `cacheKeyParams` is a route-only field not on the `StandaloneOpts` surface
-  // (reserved for Vite plugin transforms and route binding), but this stub IS
-  // the Vite plugin shim, so setting it here is intentional and correct.
-  const refOpts: DefineLoaderOptions<T> = {
+  const refOpts: InternalLoaderOptions<T> = {
     __moduleKey: opts.__moduleKey,
     __loaderName: opts.__loaderName,
     cacheKeyParams: opts.cacheKeyParams,

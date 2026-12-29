@@ -31,7 +31,7 @@ export type InferActionResult<A> = ActionPhantom<A>[1];
 
 export type InferActionChunk<A> = ActionPhantom<A>[2];
 
-// `LoaderRef` surfaces `T` only covariantly (via `fn: Loader<T>` / `useData`),
+// `LoaderRef` surfaces `T` only covariantly (via its phantom field / `useData`),
 // so inferring through the interface is reliable here. The liveness slot is
 // matched with `boolean` (it is only ever `true`/`false`), accepting both live
 // and non-live loaders.

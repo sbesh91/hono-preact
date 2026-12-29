@@ -1,6 +1,10 @@
 // @vitest-environment happy-dom
 import { describe, it, expect } from 'vitest';
-import { defineLoader } from '../define-loader.js';
+import {
+  defineLoader,
+  makeLoaderRef,
+  toInternalLoaderRef,
+} from '../define-loader.js';
 import { createCache } from '../cache.js';
 import { LoaderDataContext, type LoaderData } from '../internal/contexts.js';
 import { h } from 'preact';
@@ -13,14 +17,14 @@ describe('defineLoader', () => {
     // at build time. Without opts the symbol is local (not registered), so
     // Symbol.keyFor returns undefined.
     const ref = defineLoader(async () => ({}));
-    expect(typeof ref.__id).toBe('symbol');
-    expect(Symbol.keyFor(ref.__id)).toBeUndefined();
+    expect(typeof toInternalLoaderRef(ref).__id).toBe('symbol');
+    expect(Symbol.keyFor(toInternalLoaderRef(ref).__id)).toBeUndefined();
   });
 });
 
 describe('defineLoader (path-keyed __moduleKey form)', () => {
   it('accepts (fn, { __moduleKey }) and derives __id from the key', () => {
-    const ref = defineLoader(async () => ({}), {
+    const ref = makeLoaderRef(async () => ({}), {
       __moduleKey: 'apps/site/src/pages/movies',
     });
     expect(Symbol.keyFor(ref.__id)).toBe(
@@ -29,14 +33,14 @@ describe('defineLoader (path-keyed __moduleKey form)', () => {
   });
 
   it('produces the same __id symbol for two calls with the same __moduleKey', () => {
-    const a = defineLoader(async () => ({}), { __moduleKey: 'pages/movies' });
-    const b = defineLoader(async () => ({}), { __moduleKey: 'pages/movies' });
+    const a = makeLoaderRef(async () => ({}), { __moduleKey: 'pages/movies' });
+    const b = makeLoaderRef(async () => ({}), { __moduleKey: 'pages/movies' });
     expect(a.__id).toBe(b.__id);
   });
 
   it('produces distinct __id for distinct __moduleKey values', () => {
-    const a = defineLoader(async () => ({}), { __moduleKey: 'pages/movies' });
-    const b = defineLoader(async () => ({}), {
+    const a = makeLoaderRef(async () => ({}), { __moduleKey: 'pages/movies' });
+    const b = makeLoaderRef(async () => ({}), {
       __moduleKey: 'pages/admin/movies',
     });
     expect(a.__id).not.toBe(b.__id);
@@ -46,30 +50,32 @@ describe('defineLoader (path-keyed __moduleKey form)', () => {
 describe('LoaderRef methods', () => {
   it('attaches a cache to every loader by default', () => {
     const loader = defineLoader(async () => ({ value: 1 }));
-    expect(loader.cache).toBeDefined();
-    expect(typeof loader.cache.get).toBe('function');
-    expect(typeof loader.cache.invalidate).toBe('function');
+    expect(toInternalLoaderRef(loader).cache).toBeDefined();
+    expect(typeof toInternalLoaderRef(loader).cache.get).toBe('function');
+    expect(typeof toInternalLoaderRef(loader).cache.invalidate).toBe(
+      'function'
+    );
   });
 
   it('uses the cache passed in opts when provided', () => {
     const shared = createCache<{ value: number }>();
     const loader = defineLoader(async () => ({ value: 1 }), { cache: shared });
-    expect(loader.cache).toBe(shared);
+    expect(toInternalLoaderRef(loader).cache).toBe(shared);
   });
 
   it('invalidate() clears the loader cache', () => {
     const loader = defineLoader(async () => ({ value: 1 }));
-    loader.cache.set({ value: 1 });
-    expect(loader.cache.has()).toBe(true);
+    toInternalLoaderRef(loader).cache.set({ value: 1 });
+    expect(toInternalLoaderRef(loader).cache.has()).toBe(true);
     loader.invalidate();
-    expect(loader.cache.has()).toBe(false);
+    expect(toInternalLoaderRef(loader).cache.has()).toBe(false);
   });
 
   it('two defineLoader calls with the same __moduleKey share a cache', () => {
-    const a = defineLoader(async () => ({ x: 1 }), {
+    const a = makeLoaderRef(async () => ({ x: 1 }), {
       __moduleKey: 'shared-cache-test',
     });
-    const b = defineLoader(async () => ({ x: 1 }), {
+    const b = makeLoaderRef(async () => ({ x: 1 }), {
       __moduleKey: 'shared-cache-test',
     });
     a.cache.set({ x: 1 });
@@ -82,8 +88,8 @@ describe('LoaderRef methods', () => {
   it('unkeyed loaders get distinct caches', () => {
     const a = defineLoader(async () => ({ x: 1 }));
     const b = defineLoader(async () => ({ x: 1 }));
-    a.cache.set({ x: 1 });
-    expect(b.cache.has()).toBe(false);
+    toInternalLoaderRef(a).cache.set({ x: 1 });
+    expect(toInternalLoaderRef(b).cache.has()).toBe(false);
   });
 
   it('useData() returns a reactive signal of the discriminated LoaderState (review #1,#2)', () => {
@@ -130,7 +136,7 @@ describe('defineLoader: streaming acceptance', () => {
       yield { tick: 1 };
       yield { tick: 2 };
     });
-    expect(typeof ref.fn).toBe('function');
+    expect(typeof toInternalLoaderRef(ref).fn).toBe('function');
   });
 
   it('accepts a ReadableStream<T>-returning loader', () => {
@@ -143,7 +149,7 @@ describe('defineLoader: streaming acceptance', () => {
           },
         })
     );
-    expect(typeof ref.fn).toBe('function');
+    expect(typeof toInternalLoaderRef(ref).fn).toBe('function');
   });
 
   it('passes signal in ctx', async () => {
@@ -153,7 +159,9 @@ describe('defineLoader: streaming acceptance', () => {
       return {};
     });
     const ac = new AbortController();
-    const fn = ref.fn as (props: { signal: AbortSignal }) => Promise<unknown>;
+    const fn = toInternalLoaderRef(ref).fn as (props: {
+      signal: AbortSignal;
+    }) => Promise<unknown>;
     await fn({ signal: ac.signal });
     expect(seen).toEqual({ hasSignal: true });
   });

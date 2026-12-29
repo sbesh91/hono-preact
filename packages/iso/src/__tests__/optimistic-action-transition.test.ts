@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/preact';
-import { defineAction } from '../action.js';
+import { makeActionRef } from '../action.js';
 import { useOptimisticAction } from '../optimistic-action.js';
 
 const originalFetch = globalThis.fetch;
@@ -39,7 +39,7 @@ describe('useOptimisticAction transition forwarding', () => {
     });
     document.startViewTransition = spy;
 
-    const stub = defineAction(async () => ({ ok: true }), {
+    const stub = makeActionRef(async () => ({ ok: true }), {
       __module: 'm',
       __action: 'a',
     });

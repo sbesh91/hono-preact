@@ -51,7 +51,7 @@ import { ReloadContext } from '../reload-context.js';
 import { ActiveLoaderIdContext } from '../internal/contexts.js';
 import type { ActionRef, MutateResult, UseActionOptions } from '../action.js';
 import type { Serialize } from '../internal/serialize.js';
-import { defineLoader } from '../define-loader.js';
+import { makeLoaderRef } from '../define-loader.js';
 import { effect } from '@preact/signals';
 import { pendingSignal } from '../internal/form-submit-store.js';
 import {
@@ -320,10 +320,10 @@ describe('useAction', () => {
   });
 
   it('triggers reloadCtx.reload() when invalidate includes the active loader', async () => {
-    const active = defineLoader(async () => ({ value: 1 }), {
+    const active = makeLoaderRef(async () => ({ value: 1 }), {
       __moduleKey: 'reload-active-test',
     });
-    const other = defineLoader(async () => ({ value: 2 }), {
+    const other = makeLoaderRef(async () => ({ value: 2 }), {
       __moduleKey: 'reload-other-test',
     });
     const reload = vi.fn();
@@ -368,10 +368,10 @@ describe('useAction', () => {
   });
 
   it('does not call reloadCtx.reload() when invalidate refs do not include the active loader', async () => {
-    const active = defineLoader(async () => ({ value: 1 }), {
+    const active = makeLoaderRef(async () => ({ value: 1 }), {
       __moduleKey: 'reload-active-test-2',
     });
-    const other = defineLoader(async () => ({ value: 2 }), {
+    const other = makeLoaderRef(async () => ({ value: 2 }), {
       __moduleKey: 'reload-other-test-2',
     });
     const reload = vi.fn();
@@ -416,8 +416,8 @@ describe('useAction', () => {
   });
 
   it('calls .invalidate() on each loader ref after a successful mutation', async () => {
-    const a = defineLoader(async () => ({ a: 1 }));
-    const b = defineLoader(async () => ({ b: 2 }));
+    const a = makeLoaderRef(async () => ({ a: 1 }));
+    const b = makeLoaderRef(async () => ({ b: 2 }));
     a.cache.set({ a: 1 });
     b.cache.set({ b: 2 });
     expect(a.cache.has()).toBe(true);
@@ -833,7 +833,7 @@ describe('useAction — outcome envelope decoding', () => {
     // gets a fresh SSR payload and fresh in-memory loader caches, so nothing
     // invalidated client-side can affect it, and doing so would race the
     // document teardown with a redundant fetch.
-    const loader = defineLoader(async () => ({ n: 1 }));
+    const loader = makeLoaderRef(async () => ({ n: 1 }));
     loader.cache.set({ n: 1 });
     expect(loader.cache.has()).toBe(true);
     const invalidateSpy = vi.spyOn(loader, 'invalidate');

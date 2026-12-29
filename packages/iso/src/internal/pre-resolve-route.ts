@@ -1,6 +1,9 @@
 import type { Context } from 'hono';
 import { loadingRoutes, type RoutesManifest } from '../define-routes.js';
-import type { LoaderRef } from '../define-loader.js';
+import {
+  isInternalLoaderRef,
+  type InternalLoaderRef,
+} from '../define-loader.js';
 import { serializeLocationForCache } from './cache-key.js';
 import {
   runLoaderServer,
@@ -14,29 +17,22 @@ import {
   type SettledGuard,
 } from './pre-resolved.js';
 
-function isLoaderRef(value: unknown): value is LoaderRef<unknown, boolean> {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'fn' in value &&
-    '__id' in value
-  );
-}
-
 const AsyncGeneratorFunction = async function* () {}.constructor;
 
 // The loaders a server module declares that settle to one value. A streaming
 // loader is consumed by the render (its first chunk is baked and the rest is
 // streamed under the render's own id), so it is left to the render.
-function singleValueLoaders(mod: unknown): LoaderRef<unknown, boolean>[] {
+function singleValueLoaders(
+  mod: unknown
+): InternalLoaderRef<unknown, boolean>[] {
   if (typeof mod !== 'object' || mod === null || !('serverLoaders' in mod)) {
     return [];
   }
   const { serverLoaders } = mod;
   if (typeof serverLoaders !== 'object' || serverLoaders === null) return [];
   return Object.values(serverLoaders).filter(
-    (ref): ref is LoaderRef<unknown, boolean> =>
-      isLoaderRef(ref) &&
+    (ref): ref is InternalLoaderRef<unknown, boolean> =>
+      isInternalLoaderRef(ref) &&
       !ref.live &&
       !(ref.fn instanceof AsyncGeneratorFunction)
   );

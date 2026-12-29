@@ -29,7 +29,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, cleanup } from '@testing-library/preact';
 import { LocationProvider } from 'preact-iso';
-import { defineLoader } from '../define-loader.js';
+import { makeLoaderRef } from '../define-loader.js';
 
 afterEach(() => {
   cleanup();
@@ -43,7 +43,7 @@ function silenceRenderError() {
 
 describe('useData() under a mismatched host', () => {
   it('a non-streaming loader hosted with `accumulate` reports the mismatch instead of loading forever', () => {
-    const loader = defineLoader<{ n: number }>(async () => ({ n: 1 }), {
+    const loader = makeLoaderRef<{ n: number }>(async () => ({ n: 1 }), {
       __moduleKey: 'r2',
     });
     function Child() {
@@ -70,7 +70,7 @@ describe('useData() under a mismatched host', () => {
   });
 
   it('the message names `.View` as the way to read an accumulating host', () => {
-    const loader = defineLoader<{ n: number }>(async () => ({ n: 1 }), {
+    const loader = makeLoaderRef<{ n: number }>(async () => ({ n: 1 }), {
       __moduleKey: 'r2b',
     });
     function Child() {
@@ -102,7 +102,7 @@ describe('live useData(initial, reduce) under a mismatched host', () => {
     async function* gen(): AsyncGenerator<number, void, unknown> {
       yield 1;
     }
-    const loader = defineLoader<number>(gen, { __moduleKey: 'r3' });
+    const loader = makeLoaderRef<number>(gen, { __moduleKey: 'r3' });
     function Child() {
       // The live arm throws from the `useData` CALL (it needs the host context
       // to build the fold), so no read is required here.

@@ -3,7 +3,11 @@ import type { StandardSchemaV1 } from '@standard-schema/spec';
 import type { Context } from 'hono';
 import { runRequestScope, getRequestHonoContext } from '../cache.js';
 import { runLoader } from '../internal/loader-runner.js';
-import { defineLoader, type LoaderRef } from '../define-loader.js';
+import {
+  type LoaderRef,
+  makeLoaderRef,
+  toInternalLoaderRef,
+} from '../define-loader.js';
 import { serverRoute } from '../server-route.js';
 import { isOutcome } from '../outcomes.js';
 import type { RouteHook } from 'preact-iso';
@@ -18,7 +22,7 @@ const loc = {
 describe('runLoader direct-fn path receives Hono Context via runRequestScope', () => {
   it('passes seeded c into LoaderCtx during SSR-style invocation', async () => {
     let observedC: unknown = null;
-    const ref = defineLoader(async (ctx) => {
+    const ref = makeLoaderRef(async (ctx) => {
       observedC = ctx.c;
       return { ok: true };
     });
@@ -63,7 +67,7 @@ describe('getRequestHonoContext contract', () => {
 
 describe('LoaderCtx.c getter behavior', () => {
   it('does not throw when the loader never reads ctx.c (no scope, no seed)', async () => {
-    const ref = defineLoader(async (_ctx) => {
+    const ref = makeLoaderRef(async (_ctx) => {
       return { ok: true };
     });
     await expect(
@@ -76,7 +80,7 @@ describe('LoaderCtx.c getter behavior', () => {
   });
 
   it('throws a clear error when a loader reads ctx.c outside any scope', async () => {
-    const ref = defineLoader(async (ctx) => {
+    const ref = makeLoaderRef(async (ctx) => {
       return { whatever: ctx.c.req };
     });
     await expect(
@@ -116,7 +120,7 @@ function runDirect<T>(
   location: RouteHook
 ): Promise<T> {
   return runLoader<T>(
-    ref,
+    toInternalLoaderRef(ref),
     location,
     'id-schema',
     new AbortController().signal,

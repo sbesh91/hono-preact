@@ -1,15 +1,16 @@
 import { describe, it, expect } from 'vitest';
 import { serverRoute } from '../server-route.js';
+import { toInternalLoaderRef } from '../define-loader.js';
 
 describe('serverRoute', () => {
   it('loader() returns a LoaderRef with the correct __routeId', () => {
     const route = serverRoute('/things/:id');
     const fn = async () => ({ ok: true });
     const ref = route.loader(fn);
-    expect(typeof ref.__id).toBe('symbol');
-    expect(ref.fn).toBe(fn);
-    expect(ref.cacheKeyParams).toEqual([]);
-    expect(ref.__routeId).toBe('/things/:id');
+    expect(typeof toInternalLoaderRef(ref).__id).toBe('symbol');
+    expect(toInternalLoaderRef(ref).fn).toBe(fn);
+    expect(toInternalLoaderRef(ref).cacheKeyParams).toEqual([]);
+    expect(toInternalLoaderRef(ref).__routeId).toBe('/things/:id');
     expect(typeof ref.invalidate).toBe('function');
   });
 
@@ -18,8 +19,8 @@ describe('serverRoute', () => {
     const ref = route.loader(async () => ({ ok: true }), {
       cacheKeyParams: ['q'],
     });
-    expect(ref.cacheKeyParams).toEqual(['q']);
-    expect(ref.__routeId).toBe('/things/:id');
+    expect(toInternalLoaderRef(ref).cacheKeyParams).toEqual(['q']);
+    expect(toInternalLoaderRef(ref).__routeId).toBe('/things/:id');
   });
 
   it('loader() with a generator fn returns a streaming ref', () => {
@@ -28,8 +29,8 @@ describe('serverRoute', () => {
       yield { ok: true };
     }
     const ref = route.loader(gen);
-    expect(ref.fn).toBe(gen);
-    expect(ref.__routeId).toBe('/things/:id');
+    expect(toInternalLoaderRef(ref).fn).toBe(gen);
+    expect(toInternalLoaderRef(ref).__routeId).toBe('/things/:id');
   });
 
   describe('reserved param-name rejection (structural prototype-chain fix)', () => {

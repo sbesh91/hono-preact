@@ -1,5 +1,5 @@
 import type { RouteHook } from 'preact-iso';
-import type { LoaderRef } from '../define-loader.js';
+import type { InternalLoaderRef } from '../define-loader.js';
 import { isBrowser } from '../is-browser.js';
 import { getPreloadedData, getPreloadedDeny } from './preload.js';
 import wrapPromise from './wrap-promise.js';
@@ -48,7 +48,7 @@ export type LoaderPhaseOps<T> = {
 export type BuildReaderArgs<T> = {
   session: LoaderSession<T>;
   ops: LoaderPhaseOps<T>;
-  loaderRef: LoaderRef<T, boolean>;
+  loaderRef: InternalLoaderRef<T, boolean>;
   location: RouteHook;
   /** Cache key for this location, already serialized by the caller. */
   locKey: string;

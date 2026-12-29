@@ -393,19 +393,7 @@ export type LoaderFn<T, Live extends boolean = false, TParams = StandaloneCtxMar
 
 ```ts
 export interface LoaderRef<T, Live extends boolean = false> {
-    readonly __id: symbol;
-    readonly __moduleKey?: string;
-    readonly __loaderName?: string;
-    readonly __routeId?: string;
-    readonly __routeBound: boolean;
-    readonly fn: Loader<T>;
-    readonly cache: LoaderCache<T>;
-    readonly cacheKeyParams: string[] | '*';
-    readonly searchSchema?: StandardSchemaV1;
-    readonly paramsSchema?: StandardSchemaV1;
-    readonly live: boolean;
-    readonly timeoutMs?: number | false;
-    readonly use: ReadonlyArray<Middleware | StreamObserver<unknown, never>>;
+    readonly [LOADER_DATA]?: T;
     useData: Live extends true ? <Acc>(initial: Acc, reduce: (acc: Acc, chunk: Serialize<T>) => Acc) => ReadonlySignal<StreamState<Acc>> : () => ReadonlySignal<LoaderState<Serialize<T>>>;
     useError(): Error | null;
     invalidate(): void;
@@ -2140,10 +2128,7 @@ export interface ClientEntryPluginOptions {
 export type DefineActionOptions<TChunk = never, TResult = unknown, U extends ActionUseElements = ActionUseElements> = {
     use?: U & ActionUse<TChunk, TResult, boolean>;
     timeoutMs?: number | false;
-    __module?: string;
-    __action?: string;
     input?: StandardSchemaV1;
-    __routeId?: string;
 };
 ```
 
@@ -2155,10 +2140,6 @@ export type DefineLoaderOptions<T> = {
     cache?: LoaderCache<T>;
     timeoutMs?: number | false;
     use?: LoaderUse<T, boolean>;
-    __moduleKey?: string;
-    __loaderName?: string;
-    __routeId?: string;
-    __routeBound?: boolean;
     cacheKeyParams?: string[] | '*';
     searchSchema?: StandardSchemaV1;
     paramsSchema?: StandardSchemaV1;
@@ -2388,6 +2369,12 @@ type KeyOption<P> = keyof P extends never ? {
 };
 ```
 
+### LOADER_DATA
+
+```ts
+declare const LOADER_DATA: unique symbol;
+```
+
 ### LazyImport
 
 ```ts
@@ -2408,12 +2395,6 @@ export type LazyServerImport = () => Promise<unknown>;
 type LiteralExhaustiveHandlers<S extends {
     status: string;
 }, R> = string extends S['status'] ? never : ExhaustiveHandlers<S, R>;
-```
-
-### Loader
-
-```ts
-export type Loader<T, TParams = Record<string, string>, TSearch = Record<string, string>> = LoaderFn<T, boolean, TParams, TSearch> | ((ctx: LoaderCtx<TParams, TSearch>) => Promise<ReadableStream<T>>);
 ```
 
 ### LoaderCtxBase

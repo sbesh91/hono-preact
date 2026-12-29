@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { defineLoader } from '../define-loader.js';
+import { defineLoader, toInternalLoaderRef } from '../define-loader.js';
 import { defineServerMiddleware } from '../define-middleware.js';
 import { defineStreamObserver } from '../define-stream-observer.js';
 
@@ -9,8 +9,8 @@ describe('defineLoader(use)', () => {
       await next();
     });
     const ref = defineLoader(async () => ({ items: [1, 2] }), { use: [mw] });
-    expect(ref.fn).toBeDefined();
-    expect(ref.use).toEqual([mw]);
+    expect(toInternalLoaderRef(ref).fn).toBeDefined();
+    expect(toInternalLoaderRef(ref).use).toEqual([mw]);
   });
 
   it('accepts a stream observer on a streaming loader', () => {
@@ -22,12 +22,12 @@ describe('defineLoader(use)', () => {
       },
       { use: [obs] }
     );
-    expect(ref.fn).toBeDefined();
-    expect(ref.use).toEqual([obs]);
+    expect(toInternalLoaderRef(ref).fn).toBeDefined();
+    expect(toInternalLoaderRef(ref).use).toEqual([obs]);
   });
 
   it('use defaults to an empty array when omitted', () => {
     const ref = defineLoader(async () => 'x');
-    expect(ref.use).toEqual([]);
+    expect(toInternalLoaderRef(ref).use).toEqual([]);
   });
 });

@@ -8,7 +8,7 @@ import {
   isDefinePageComponent,
   type PageBindings,
 } from '../define-page.js';
-import { defineLoader } from '../define-loader.js';
+import { makeLoaderRef, toInternalLoaderRef } from '../define-loader.js';
 import type { LoaderRef } from '../define-loader.js';
 import { RouteLocationsContext } from '../internal/route-locations.js';
 import { HonoRequestContext } from '../internal/contexts.js';
@@ -40,7 +40,7 @@ vi.mock('../internal/loader-runner.js', () => ({
     _id: string,
     signal: AbortSignal
   ): Promise<T> => {
-    const invoke = loaderRef.fn as unknown as (arg: {
+    const invoke = toInternalLoaderRef(loaderRef).fn as unknown as (arg: {
       signal: AbortSignal;
       location: RouteHook;
     }) => Promise<T>;
@@ -60,7 +60,7 @@ const fakeLocation: RouteHook = {
 
 describe('definePage', () => {
   it('renders a loader.View component placed inside the page body', async () => {
-    const loader = defineLoader(async () => ({ msg: 'hello' }), {
+    const loader = makeLoaderRef(async () => ({ msg: 'hello' }), {
       __moduleKey: 'test/define-page-loader-view',
     });
 

@@ -8,7 +8,7 @@ import {
   waitFor,
   renderHook,
 } from '@testing-library/preact';
-import { defineAction } from '../action.js';
+import { makeActionRef } from '../action.js';
 import { useOptimisticAction, OPTIMISTIC_BRAND } from '../optimistic-action.js';
 import { ReloadContext } from '../reload-context.js';
 import type { ActionRef } from '../action.js';
@@ -341,7 +341,7 @@ describe('useOptimisticAction', () => {
 });
 
 describe('useOptimisticAction stub-compatibility', () => {
-  const stubWithMeta = defineAction(
+  const stubWithMeta = makeActionRef(
     async (_ctx, p: { text: string }) => ({ id: 1, ...p }),
     {
       __module: 'pages/test.server',

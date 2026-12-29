@@ -13,7 +13,7 @@ import {
   type LoaderStreamValue,
 } from './contexts.js';
 import { LoaderDataProvider } from './loader-data-provider.js';
-import type { LoaderRef } from '../define-loader.js';
+import { toInternalLoaderRef, type LoaderRef } from '../define-loader.js';
 import { RouteLocationsContext } from './route-locations.js';
 import { ErrorBoundary } from './route-boundary.js';
 import { Envelope } from './envelope.js';
@@ -195,12 +195,13 @@ type LoaderHostProps<T> = {
 };
 
 export function LoaderHost<T>({
-  loader: loaderRef,
+  loader,
   location: locationProp,
   mode,
   children,
   errorFallback,
 }: LoaderHostProps<T>) {
+  const loaderRef = toInternalLoaderRef(loader);
   const id = useId();
   const locMap = useContext(RouteLocationsContext);
   const ctxLocation = loaderRef.__moduleKey

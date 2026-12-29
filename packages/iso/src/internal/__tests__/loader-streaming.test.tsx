@@ -4,7 +4,7 @@ import type { ComponentChildren } from 'preact';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, waitFor, cleanup, act } from '@testing-library/preact';
 import { LocationProvider } from 'preact-iso';
-import { defineLoader } from '../../define-loader.js';
+import { makeLoaderRef } from '../../define-loader.js';
 import { Loader } from '../loader.js';
 import { RouteLocationsProvider } from '../route-locations.js';
 
@@ -54,7 +54,7 @@ describe('streaming loader: client-driven', () => {
     );
 
     // Use __moduleKey so LoaderHost takes the fetch path.
-    const ref = defineLoader<{ count: number }>(async () => ({ count: 0 }), {
+    const ref = makeLoaderRef<{ count: number }>(async () => ({ count: 0 }), {
       __moduleKey: 'test-stream',
     });
 
@@ -106,7 +106,7 @@ describe('streaming loader: client-driven', () => {
     );
 
     const MODULE_KEY = 'test-stream-cold-err';
-    const ref = defineLoader<{ count: number }>(
+    const ref = makeLoaderRef<{ count: number }>(
       async function* () {
         yield { count: 0 };
       },
@@ -189,7 +189,7 @@ describe('streaming loader: client-driven', () => {
         )
     );
 
-    const ref = defineLoader<{ count: number }>(async () => ({ count: 0 }), {
+    const ref = makeLoaderRef<{ count: number }>(async () => ({ count: 0 }), {
       __moduleKey: 'test-stream-err',
     });
 
@@ -258,7 +258,7 @@ describe('streaming loader: undefined accumulator (re-review #192 deep fix)', ()
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(res));
 
     const MODULE_KEY = 'test-stream-open-undef';
-    const ref = defineLoader<{ count: number }>(
+    const ref = makeLoaderRef<{ count: number }>(
       async function* () {
         yield { count: 0 };
       },
@@ -310,7 +310,7 @@ describe('streaming loader: undefined accumulator (re-review #192 deep fix)', ()
     );
 
     const MODULE_KEY = 'test-stream-closed-undef';
-    const ref = defineLoader<{ count: number }>(
+    const ref = makeLoaderRef<{ count: number }>(
       async function* () {
         yield { count: 0 };
       },

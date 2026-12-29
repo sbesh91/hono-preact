@@ -13,6 +13,7 @@ import { __resetSimHeartbeatForTesting } from '../../../demo/activity-sim.js';
 import routes from '../../../routes.js';
 import { publishSession, requireSession } from '../../../demo/guard.js';
 import { signIn } from '../../../demo/session.js';
+import { toInternalLoaderRef } from 'hono-preact/internal';
 
 // A cookie set on the response is not readable on the same request, so the
 // session cookie is minted in a first round-trip and replayed as a request
@@ -121,10 +122,14 @@ describe('shell loaders are subtree-bound to the projects layout', () => {
   it('binds default and activity to /demo/projects/*', () => {
     // Route binding is what attaches the layout's own composed use chain
     // (requireSession on the projects node) to these loaders' RPCs.
-    expect(serverLoaders.default.__routeId).toBe('/demo/projects/*');
-    expect(serverLoaders.default.__routeBound).toBe(true);
-    expect(serverLoaders.activity.__routeId).toBe('/demo/projects/*');
-    expect(serverLoaders.activity.__routeBound).toBe(true);
+    expect(toInternalLoaderRef(serverLoaders.default).__routeId).toBe(
+      '/demo/projects/*'
+    );
+    expect(toInternalLoaderRef(serverLoaders.default).__routeBound).toBe(true);
+    expect(toInternalLoaderRef(serverLoaders.activity).__routeId).toBe(
+      '/demo/projects/*'
+    );
+    expect(toInternalLoaderRef(serverLoaders.activity).__routeBound).toBe(true);
     // The digest action is built off the same bound `route`, so it inherits
     // requireSession too; pin it so a regressed binding fails here instead
     // of surfacing as a silent 401 in the digest streaming test below.
@@ -154,10 +159,9 @@ describe('the bound subtree pattern resolves the projects gates from the site ma
     // key -> the composed chain for this subtree, outermost first. The /demo
     // node's publishSession is inherited, then the projects layout's own
     // requireSession pair: publishing is scoped one level above enforcement.
-    expect(byPattern.get(serverLoaders.default.__routeId!)).toEqual([
-      publishSession,
-      ...requireSession,
-    ]);
+    expect(
+      byPattern.get(toInternalLoaderRef(serverLoaders.default).__routeId!)
+    ).toEqual([publishSession, ...requireSession]);
   });
 });
 

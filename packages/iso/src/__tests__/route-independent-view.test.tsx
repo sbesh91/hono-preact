@@ -2,7 +2,7 @@
 import { it, expect, afterEach } from 'vitest';
 import { render } from 'preact';
 import { LocationProvider } from 'preact-iso';
-import { defineLoader } from '../define-loader.js';
+import { makeLoaderRef } from '../define-loader.js';
 import { env } from '../is-browser.js';
 
 const originalEnv = env.current;
@@ -16,7 +16,7 @@ it('route-independent live loader .View renders connecting on SSR with NO RouteL
     invoked++;
     yield { n: 1 };
   }
-  const ref = defineLoader<{ n: number }>(live, {
+  const ref = makeLoaderRef<{ n: number }>(live, {
     __moduleKey: 'standalone-1',
     live: true,
   });

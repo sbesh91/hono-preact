@@ -1,12 +1,12 @@
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 import { Form } from '../form.js';
-import { defineAction } from '../action.js';
+import { makeActionRef } from '../action.js';
 
 declare const good: StandardSchemaV1<unknown, { title: string }>;
 declare const wrong: StandardSchemaV1<unknown, { nope: number }>;
 
 function _probes() {
-  const create = defineAction(async (_c, _p: { title: string }) => 1, {
+  const create = makeActionRef(async (_c, _p: { title: string }) => 1, {
     __module: 'm',
     __action: 'a',
   });

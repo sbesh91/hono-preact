@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/preact';
-import { defineAction, TimeoutError, useAction } from '../action.js';
+import { TimeoutError, useAction, makeActionRef } from '../action.js';
 import { errorArm } from './mutate-arm-helpers.js';
 
 const originalFetch = globalThis.fetch;
@@ -12,7 +12,7 @@ describe('useAction timeout handling', () => {
   });
 
   it('surfaces a timeout envelope (504 with __outcome: timeout) as a TimeoutError', async () => {
-    const stub = defineAction(async () => 1, { __module: 'm', __action: 'a' });
+    const stub = makeActionRef(async () => 1, { __module: 'm', __action: 'a' });
 
     globalThis.fetch = vi
       .fn()
@@ -37,7 +37,7 @@ describe('useAction timeout handling', () => {
   });
 
   it('surfaces an SSE event: timeout frame as a TimeoutError', async () => {
-    const stub = defineAction(async () => 1, { __module: 'm', __action: 'a' });
+    const stub = makeActionRef(async () => 1, { __module: 'm', __action: 'a' });
 
     const body =
       'event: message\ndata: "tick"\n\n' +

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import type { Context } from 'hono';
-import { defineLoader } from '../define-loader.js';
+import { makeLoaderRef } from '../define-loader.js';
 import { defineServerMiddleware } from '../define-middleware.js';
 import { runLoader } from '../internal/loader-runner.js';
 import { runRequestScope } from '../cache.js';
@@ -28,7 +28,7 @@ describe('loader middleware runs around the loader fn (SSR-inline path)', () => 
       calls.push('after');
     });
 
-    const ref = defineLoader(
+    const ref = makeLoaderRef(
       async () => {
         calls.push('inner');
         return 'value';
@@ -58,7 +58,7 @@ describe('loader middleware runs around the loader fn (SSR-inline path)', () => 
       throw redirect('/login');
     });
 
-    const ref = defineLoader(async () => 'value', {
+    const ref = makeLoaderRef(async () => 'value', {
       __moduleKey: 'test/m',
       __loaderName: 'l',
       use: [blocker],

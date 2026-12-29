@@ -16,7 +16,7 @@ import { describe, it, expect } from 'vitest';
 import { renderToString } from 'preact-render-to-string';
 import { Form } from '../../form.js';
 import { FieldError } from '../../use-field-errors.js';
-import { defineAction } from '../../action.js';
+import { makeActionRef } from '../../action.js';
 import { ActionResultContext } from '../../action-result-context.js';
 import { VALIDATION_ISSUES_KEY } from '../contract.js';
 
@@ -33,7 +33,7 @@ const schema = {
   },
 };
 
-const serverDenyAction = defineAction(async () => ({ ok: true }), {
+const serverDenyAction = makeActionRef(async () => ({ ok: true }), {
   input: schema,
   __module: 'pages/test.server',
   __action: 'serverDeny',

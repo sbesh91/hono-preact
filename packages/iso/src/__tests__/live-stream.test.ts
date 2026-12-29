@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { liveStream, serverRoute } from '../server-route.js';
-import { defineLoader } from '../define-loader.js';
+import { defineLoader, toInternalLoaderRef } from '../define-loader.js';
 import { publish } from '../pubsub.js';
 import { __resetPubSubForTesting } from '../internal/pubsub.js';
 import { defineChannel } from '../define-channel.js';
@@ -108,7 +108,7 @@ describe('liveStream', () => {
         load: async () => 42,
       })
     );
-    expect(ref.live).toBe(true);
+    expect(toInternalLoaderRef(ref).live).toBe(true);
   });
 
   it('implies live: true and preserves __routeId on a route-bound ref', () => {
@@ -119,15 +119,15 @@ describe('liveStream', () => {
         load: async () => 42,
       })
     );
-    expect(ref.live).toBe(true);
-    expect(ref.__routeId).toBe('/r/:id');
+    expect(toInternalLoaderRef(ref).live).toBe(true);
+    expect(toInternalLoaderRef(ref).__routeId).toBe('/r/:id');
   });
 
   it('defaults live to false for a raw generator loader', () => {
     const ref = defineLoader(async function* () {
       yield 1;
     });
-    expect(ref.live).toBe(false);
+    expect(toInternalLoaderRef(ref).live).toBe(false);
   });
 
   it('timeoutMs defaults to false for a liveStream ref (no explicit flag)', () => {
@@ -138,6 +138,6 @@ describe('liveStream', () => {
       })
     );
     // live: true loaders default timeoutMs to false (no 30s cap).
-    expect(ref.timeoutMs).toBe(false);
+    expect(toInternalLoaderRef(ref).timeoutMs).toBe(false);
   });
 });

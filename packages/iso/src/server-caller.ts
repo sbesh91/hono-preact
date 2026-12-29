@@ -1,6 +1,10 @@
 import type { Context } from 'hono';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
-import type { LoaderRef } from './define-loader.js';
+import {
+  isInternalLoaderRef,
+  type InternalLoaderRef,
+  type LoaderRef,
+} from './define-loader.js';
 import type { ActionRef } from './action.js';
 import { isOutcome, type Outcome } from './outcomes.js';
 import {
@@ -109,16 +113,10 @@ function classifiedUse(
   return partitionUse(use ?? [], source).middleware;
 }
 
-function isLoaderRef(ref: unknown): ref is LoaderRef<unknown, boolean> {
-  return (
-    typeof ref === 'object' && ref !== null && 'fn' in ref && '__id' in ref
-  );
-}
-
 export function createCaller(c: Context): ServerCaller {
   const caller: ServerCaller = {
     call: ((ref: unknown, arg?: unknown) =>
-      isLoaderRef(ref)
+      isInternalLoaderRef(ref)
         ? callLoader(
             c,
             caller,
@@ -148,7 +146,7 @@ async function inScope<T>(c: Context, inner: () => Promise<T>): Promise<T> {
 async function callLoader<T>(
   c: Context,
   caller: ServerCaller,
-  ref: LoaderRef<T, boolean>,
+  ref: InternalLoaderRef<T, boolean>,
   opts: CallStreamOptions | undefined
 ): Promise<CallResult<T>> {
   const location = opts?.location;

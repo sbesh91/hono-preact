@@ -1,14 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
 import { loadersHandler } from '../loaders-handler.js';
-import { defineLoader } from '@hono-preact/iso';
-import { readSSE } from '@hono-preact/iso/internal';
+import { readSSE, makeLoaderRef } from '@hono-preact/iso/internal';
 
 const location = { path: '/', pathParams: {}, searchParams: {} };
 
 describe('sse mid-stream timeout', () => {
   it('emits event: timeout when the timeout fires after the stream has started', async () => {
-    const ref = defineLoader(
+    const ref = makeLoaderRef(
       async function* ({ signal }) {
         yield 'first';
         await new Promise<void>((resolve) => {

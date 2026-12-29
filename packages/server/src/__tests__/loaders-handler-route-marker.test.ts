@@ -12,11 +12,10 @@ import { describe, it, expect, vi } from 'vitest';
 import { Hono } from 'hono';
 import {
   defineApp,
-  defineLoader,
   defineServerMiddleware,
   type Scope,
 } from '@hono-preact/iso';
-import { _defineRouteLoader } from '@hono-preact/iso/internal';
+import { _defineRouteLoader, makeLoaderRef } from '@hono-preact/iso/internal';
 import { loadersHandler } from '../loaders-handler.js';
 
 // The scope is a parameter because the three tiers this file composes do not
@@ -48,7 +47,7 @@ describe('loadersHandler: route-marker chain composition', () => {
     const pageMw = mw('page', calls);
 
     // bare defineLoader has no __routeId
-    const loader = defineLoader<string>(
+    const loader = makeLoaderRef<string>(
       async () => {
         calls.push('inner');
         return 'ok';

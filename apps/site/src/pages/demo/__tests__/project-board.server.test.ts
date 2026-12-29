@@ -13,6 +13,7 @@ import {
 } from '../board-insights.js';
 import { resetDemoData, deleteTask, getTask } from '../../../demo/data.js';
 import { signIn } from '../../../demo/session.js';
+import { toInternalLoaderRef } from 'hono-preact/internal';
 
 // A cookie set on the response is not readable on the same request, so the
 // session cookie is minted in a first round-trip and replayed as a request
@@ -177,11 +178,13 @@ describe('project insights loader', () => {
   it('caps the loader at a deliberate 1s timeout', () => {
     // timeoutMs is public metadata on the ref; the deep-mode sleep (5s) is
     // designed to exceed it so the live demo surfaces a TimeoutError.
-    expect(serverLoaders.insights.timeoutMs).toBe(1000);
+    expect(toInternalLoaderRef(serverLoaders.insights).timeoutMs).toBe(1000);
   });
 
   it('uses the exported explicit cache instance', () => {
-    expect(serverLoaders.insights.cache).toBe(insightsCache);
+    expect(toInternalLoaderRef(serverLoaders.insights).cache).toBe(
+      insightsCache
+    );
   });
 
   it('emits a Server-Timing header from the per-loader middleware', async () => {
