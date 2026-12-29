@@ -348,17 +348,6 @@ export type LayoutProps = {
 
 LinkOptions (re-export from 'hoofd/preact')
 
-### LoaderCache
-
-```ts
-export interface LoaderCache<T> {
-    get(locKey?: string): T | null;
-    set(value: T, locKey?: string): void;
-    has(locKey?: string): boolean;
-    invalidate(): void;
-}
-```
-
 ### LoaderCtx
 
 ```ts
@@ -1313,12 +1302,6 @@ computed (re-export from '@preact/signals')
 export declare function contentRoutes(modules: Record<string, () => Promise<unknown>>, options?: ContentRoutesOptions): RouteDef[];
 ```
 
-### createCache
-
-```ts
-export declare function createCache<T>(): LoaderCache<T>;
-```
-
 ### createCaller
 
 ```ts
@@ -2073,7 +2056,6 @@ export type DefineActionOptions<TChunk = never, TResult = unknown, U extends Act
 ```ts
 export type DefineLoaderOptions<T> = {
     live?: boolean;
-    cache?: LoaderCache<T>;
     timeoutMs?: number | false;
     use?: LoaderUse<T, boolean>;
     cacheKeyParams?: string[] | '*';
@@ -2513,7 +2495,6 @@ export interface PrefetchOptions<T> {
     url?: string;
     route?: string;
     location?: RouteHook;
-    cache?: LoaderCache<T>;
     data?: Serialize<T>;
 }
 ```

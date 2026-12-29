@@ -60,13 +60,12 @@ If you don't read any of those fields, omit both arguments and `prefetch(loader)
 
 ## Options
 
-| Option     | Type             | Description                                                                                                    |
-| ---------- | ---------------- | -------------------------------------------------------------------------------------------------------------- |
-| `url`      | `string`         | Target URL or path. Drives `path` and `searchParams`.                                                          |
-| `route`    | `string`         | Route pattern (e.g. `/movies/:id`). Combined with `url` to derive `pathParams`.                                |
-| `location` | `RouteHook`      | Escape hatch: pass a fully-formed `RouteHook` directly. Overrides `url`/`route`.                               |
-| `cache`    | `LoaderCache<T>` | The cache to read and write. Defaults to the cache attached to the loader, which is the only one a page reads. |
-| `data`     | `Serialize<T>`   | A value to store for the location in place of a request.                                                       |
+| Option     | Type           | Description                                                                      |
+| ---------- | -------------- | -------------------------------------------------------------------------------- |
+| `url`      | `string`       | Target URL or path. Drives `path` and `searchParams`.                            |
+| `route`    | `string`       | Route pattern (e.g. `/movies/:id`). Combined with `url` to derive `pathParams`.  |
+| `location` | `RouteHook`    | Escape hatch: pass a fully-formed `RouteHook` directly. Overrides `url`/`route`. |
+| `data`     | `Serialize<T>` | A value to store for the location in place of a request.                         |
 
 ## See also
 
