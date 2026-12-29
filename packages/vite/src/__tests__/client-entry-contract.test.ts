@@ -69,7 +69,7 @@ describe('clientEntryContractPlugin', () => {
     const { warnings, transform } = drive('src/main.tsx');
     transform(
       `import { bootClient, preloadRoutes } from 'hono-preact';\n` +
-        `bootClient();\nawait preloadRoutes(routes);\n`,
+        `bootClient();\npreloadRoutes(routes).then(() => hydrate());\n`,
       path.resolve('/proj', 'src/main.tsx')
     );
     expect(warnings).toHaveLength(0);

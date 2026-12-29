@@ -966,10 +966,14 @@ export const Routes: ComponentType<RoutesProps> = ({ routes }) => {
 
 /**
  * Load the layout and page modules the route tree renders for `path`, so the
- * first render of `<Routes>` does not wait on them. The client entry awaits
- * this before `hydrate()`: hydration then runs in one pass, in the same order
- * the server rendered in, which is what keeps `useId` values (and the loader
- * data keyed by them) matched between the two.
+ * first render of `<Routes>` does not wait on them. The client entry calls
+ * `hydrate()` once this resolves: hydration then runs in one pass, in the same
+ * order the server rendered in, which is what keeps `useId` values (and the
+ * loader data keyed by them) matched between the two.
+ *
+ * Hydrate in `.then()`, not after a top-level `await`: in a built app the
+ * route chunks import from the entry chunk, so an entry module that awaits
+ * them at the top level never finishes evaluating.
  *
  * Resolves once the modules are loaded. It never rejects: a module that fails
  * to load fails again in the render, where the route's error handling sees it.

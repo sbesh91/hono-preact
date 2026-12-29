@@ -3,8 +3,8 @@ import type { Plugin } from 'vite';
 
 /**
  * Dev-time guard for the custom `clientEntry` contract. The framework's
- * virtual entry calls bootClient() and awaits preloadRoutes(routes) before
- * hydrating. A hand-written entry that skips bootClient silently loses view
+ * virtual entry calls bootClient() and hydrates once preloadRoutes(routes)
+ * resolves. A hand-written entry that skips bootClient silently loses view
  * transitions, history direction tracking, and live-loader stream wiring; one
  * that skips preloadRoutes hydrates in a different order than the server
  * rendered in, so loaders can pick up each other's server-rendered data. When
@@ -49,8 +49,8 @@ export function clientEntryContractPlugin(clientEntry: string): Plugin {
             `view transitions, history direction tracking, and live-loader streams will ` +
             `silently not work.`,
         !/\bpreloadRoutes\s*\(/.test(code) &&
-          `preloadRoutes(routes). Import it from 'hono-preact' and await it before ` +
-            `hydrate(), or hydration runs in a different order than the server render ` +
+          `preloadRoutes(routes). Import it from 'hono-preact' and call hydrate() in ` +
+            `its .then(), or hydration runs in a different order than the server render ` +
             `and loaders can pick up each other's server-rendered data.`,
       ].filter((reason) => reason !== false);
       if (missing.length === 0) return;
