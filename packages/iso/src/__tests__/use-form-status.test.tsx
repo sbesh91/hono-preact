@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
 import { act, render, screen } from '@testing-library/preact';
+import { defineAction } from '../action.js';
+import { toInternalActionRef } from '../internal/action-ref.js';
 import { useFormStatus } from '../use-form-status.js';
 import { beginSubmit, endSubmit } from '../internal/form-submit-store.js';
 
@@ -70,7 +72,7 @@ describe('useFormStatus', () => {
 // whose branch is `counts.size > 0` -- is ANY form submitting.
 describe('a stub with no injected identity is never pending', () => {
   it('stays idle while a DIFFERENT action is in flight', () => {
-    const unrewritten = {} as { __module: string; __action: string };
+    const unrewritten = toInternalActionRef(defineAction(async () => 1));
     const { container } = render(<Reader stub={unrewritten} />);
     act(() => beginSubmit('pages/other.server', 'submit'));
     // Under the defect this read 'pending': an unrelated form's submission
