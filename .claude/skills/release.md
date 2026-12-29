@@ -78,7 +78,7 @@ Notes rules:
 
 ## 3. Release PR
 
-1. Run the nine pre-push steps from `CLAUDE.md` in order. All must pass.
+1. Run the ten pre-push steps from `CLAUDE.md` in order. All must pass.
 2. Commit as `Release vX.Y.Z` (add `and hono-preact-ui vA.B.C` when it ships),
    push, and open the PR with `--label run-smoke`.
 3. Review it against `REVIEW.md`.
