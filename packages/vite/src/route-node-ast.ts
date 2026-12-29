@@ -61,14 +61,14 @@ export function stringLiteralValue(
 /**
  * The `import('spec')` expression of a bare `() => import('spec')` thunk: the
  * shape a route's `view` / `layout` is authored in. A thunk that does anything
- * else with the import (`.then(wrap)`, import options) is not bare.
+ * else with the import (`.then(wrap)`) is not bare.
  */
 export function importThunk(
   n: Node | null | undefined
 ): (ImportExpression & { source: { value: string } }) | undefined {
   if (!n || n.type !== 'ArrowFunctionExpression') return undefined;
   const body = n.body;
-  if (body.type !== 'ImportExpression' || body.options) return undefined;
+  if (body.type !== 'ImportExpression') return undefined;
   return isLiteralImport(body) ? body : undefined;
 }
 

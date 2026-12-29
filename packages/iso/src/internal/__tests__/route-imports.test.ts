@@ -23,7 +23,10 @@ function hint(key: string, value: string): void {
 }
 
 afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
   document.head.innerHTML = '';
+  document.body.innerHTML = '';
   __resetRouteImportHintsForTesting();
 });
 
@@ -52,6 +55,41 @@ describe('routeImports', () => {
     const glob = routes.glob('./docs/*.mdx', { './docs/a.mdx': 0 });
     expect(await glob['./docs/a.mdx']()).toHaveProperty('default', 'hinted-a');
     expect(load).not.toHaveBeenCalled();
+  });
+
+  it('resolves parent-relative and root-relative glob keys to route keys', async () => {
+    hint('src/content/a.mdx', 'parent');
+    hint('lib/b.mdx', 'root');
+    const load = vi.fn(async () => ({ default: table }));
+    const glob = routeImports(load, 'src/pages/').glob('x', {
+      '../content/a.mdx': 0,
+      '/lib/b.mdx': 0,
+    });
+    expect(await glob['../content/a.mdx']()).toHaveProperty(
+      'default',
+      'parent'
+    );
+    expect(await glob['/lib/b.mdx']()).toHaveProperty('default', 'root');
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  it('ignores a hint outside the document head', async () => {
+    hint('src/pages/home.tsx', 'injected');
+    document.body.append(document.head.firstChild!);
+    const routes = routeImports(async () => ({ default: table }), 'src/');
+    expect(await routes.import('src/pages/home.tsx')).toEqual({
+      default: 'home',
+    });
+  });
+
+  it('warms the table on a timer where requestIdleCallback is missing', () => {
+    vi.stubGlobal('requestIdleCallback', undefined);
+    vi.useFakeTimers();
+    const load = vi.fn(async () => ({ default: table }));
+    routeImports(load, 'src/');
+    expect(load).not.toHaveBeenCalled();
+    vi.runAllTimers();
+    expect(load).toHaveBeenCalledOnce();
   });
 
   it('rejects with the key when the table does not hold it', async () => {

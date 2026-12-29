@@ -61,7 +61,7 @@ export interface RouteImportSites {
 /**
  * Find the lazy imports a module declares as route registration. A route node
  * is an object literal with a `path`; its `view` / `layout` count when written
- * as a bare `() => import('spec')` thunk. A glob counts when it is the sole,
+ * as a bare `() => import('spec')` thunk without import options. A glob counts when it is the sole,
  * literal argument of `import.meta.glob` passed to `contentRoutes`. Any other
  * spelling is left as written and stays in the module that declares it.
  */
@@ -83,7 +83,8 @@ export function findRouteImportSites(code: string): RouteImportSites | null {
       if (!node.properties.some((prop) => propKeyName(prop) === 'path')) return;
       for (const key of ['view', 'layout']) {
         const thunk = importThunk(getProperty(node, key));
-        if (thunk?.start == null || thunk.end == null) continue;
+        if (thunk?.start == null || thunk.end == null || thunk.options)
+          continue;
         sites.imports.push({
           start: thunk.start,
           end: thunk.end,

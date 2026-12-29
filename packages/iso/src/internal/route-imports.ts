@@ -24,8 +24,10 @@ function hintedUrl(key: string): string | undefined {
   if (typeof document === 'undefined') return undefined;
   if (!hinted) {
     hinted = new Map();
-    for (const link of document.querySelectorAll<HTMLLinkElement>(
-      `link[${ROUTE_MODULE_ATTR}]`
+    // Head only: the server writes its hints there, and markup injected into
+    // the body must not be able to name a module for this code to import.
+    for (const link of document.head.querySelectorAll<HTMLLinkElement>(
+      `link[rel="modulepreload"][${ROUTE_MODULE_ATTR}]`
     )) {
       const hintKey = link.getAttribute(ROUTE_MODULE_ATTR);
       if (hintKey) hinted.set(hintKey, link.href);
@@ -35,15 +37,31 @@ function hintedUrl(key: string): string | undefined {
 }
 
 /**
+ * A glob key as a route import key. Vite keys a glob entry relative to the
+ * module that declares it (`./a.mdx`, `../content/a.mdx`), or from the project
+ * root (`/src/a.mdx`) when the pattern is absolute or aliased.
+ */
+function globRouteKey(dir: string, globKey: string): string {
+  if (globKey.startsWith('/')) return globKey.slice(1);
+  const out = dir.split('/').filter(Boolean);
+  for (const segment of globKey.split('/')) {
+    if (segment === '..') out.pop();
+    else if (segment !== '.') out.push(segment);
+  }
+  return out.join('/');
+}
+
+/**
  * The client-side loader for one route table module's lazy imports.
  *
  * A route module the server hinted (a route the served page matched) is
  * imported straight from its chunk URL, so hydration never waits on the import
  * table. Every other route module resolves through the table, which loads when
- * the browser is idle or on the first navigation that needs it.
+ * the browser is idle or on the first navigation that needs it, whichever
+ * comes first.
  *
  * `dir` is the table module's root-relative directory with a trailing slash,
- * which turns a glob key (`./docs/a.mdx`) into a route import key.
+ * which {@link globRouteKey} resolves a glob key against.
  */
 export function routeImports(load: LoadTable, dir: string) {
   const resolve = (
@@ -63,9 +81,13 @@ export function routeImports(load: LoadTable, dir: string) {
     });
   };
 
-  if (typeof requestIdleCallback === 'function') {
-    requestIdleCallback(() => void load());
-  }
+  // `requestIdleCallback` is not Baseline; a timer keeps the first navigation
+  // from paying for the table where it is missing.
+  const whenIdle =
+    typeof requestIdleCallback === 'function'
+      ? requestIdleCallback
+      : setTimeout;
+  whenIdle(() => void load());
 
   return {
     /** A route node's `view` / `layout` import. */
@@ -83,10 +105,7 @@ export function routeImports(load: LoadTable, dir: string) {
         Object.keys(keys).map((k) => [
           k,
           () =>
-            resolve(
-              k.startsWith('./') ? dir + k.slice(2) : k,
-              (table) => table.globs[pattern]?.[k]
-            ),
+            resolve(globRouteKey(dir, k), (table) => table.globs[pattern]?.[k]),
         ])
       ),
   };

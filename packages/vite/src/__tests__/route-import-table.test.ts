@@ -7,6 +7,8 @@ import {
   routeImportTablePlugin,
   type KeyOf,
 } from '../route-import-table.js';
+import { parseExpression } from '@babel/parser';
+import { importThunkSpecifier } from '../route-node-ast.js';
 
 const SOURCE = `
 import { defineRoutes, contentRoutes } from 'hono-preact';
@@ -62,6 +64,14 @@ describe('findRouteImportSites', () => {
     expect(
       findRouteImportSites(`const x = { view: () => import('./a.js') };`)
     ).toBeNull();
+  });
+
+  it('leaves an import with options in the module that declares it', () => {
+    const withOptions = `[{ path: '/', view: () => import('./a.js', { with: {} }) }]`;
+    expect(findRouteImportSites(withOptions)).toBeNull();
+    // Still a route import to the consumers that only read its specifier.
+    const view = parseExpression(`() => import('./a.js', { with: {} })`);
+    expect(importThunkSpecifier(view)).toBe('./a.js');
   });
 });
 
