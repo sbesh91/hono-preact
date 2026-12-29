@@ -20,6 +20,7 @@ import type { UseEntry } from './use-entry.js';
 import wrapPromise from './wrap-promise.js';
 import { hasClientNavigated } from './history-shim.js';
 import { HonoRequestContext } from './contexts.js';
+import { findPreResolvedGuard } from './pre-resolved.js';
 
 type HostResult = { outcome: Outcome | undefined };
 
@@ -35,7 +36,7 @@ function currentPathname(): string {
   return typeof location !== 'undefined' ? location.pathname : '';
 }
 
-function startChain(
+export function startChain(
   use: ReadonlyArray<UseEntry>,
   location: RouteHook,
   honoCtx: Context | undefined
@@ -372,6 +373,17 @@ export const PageMiddlewareHost: FunctionComponent<{
   // mismatch, so the Suspense path (suspend on the chain, render the outcome)
   // is correct there.
   const deferRef = useRef(isBrowser() && !hasClientNavigated());
+  // Server: a chain the request already settled before the render started
+  // renders its outcome here, without suspending. Only a server build carries
+  // this branch.
+  if (
+    !isBrowser() &&
+    (typeof import.meta.env === 'undefined' || import.meta.env.SSR)
+  ) {
+    const settled = findPreResolvedGuard(use, location);
+    if (settled?.kind === 'error') throw settled.error;
+    if (settled) return <>{renderOutcome(settled.outcome, children)}</>;
+  }
   if (deferRef.current) {
     return (
       <DeferredHost use={use} location={location} honoCtx={honoCtx}>

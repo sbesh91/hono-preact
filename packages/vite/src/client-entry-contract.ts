@@ -3,16 +3,17 @@ import type { Plugin } from 'vite';
 
 /**
  * Dev-time guard for the custom `clientEntry` contract. The framework's
- * virtual entry calls bootClient() before hydrating; a hand-written entry
- * that skips it silently loses view transitions, history direction
- * tracking, and live-loader stream wiring. When the configured entry is a
- * disk module (not the framework virtual), warn once in dev if its source
- * never references bootClient.
+ * virtual entry calls bootClient() and hydrates once preloadRoutes(routes)
+ * resolves. A hand-written entry that skips bootClient silently loses view
+ * transitions, history direction tracking, and live-loader stream wiring; one
+ * that skips preloadRoutes hydrates in a different order than the server
+ * rendered in, so loaders can pick up each other's server-rendered data. When
+ * the configured entry is a disk module (not the framework virtual), warn once
+ * in dev if its source never calls one of them.
  *
- * The check is a reference scan, not a call-graph proof: an entry that
- * imports bootClient but never calls it slips through. That trade keeps the
- * guard a one-regex transform, and the import-without-call case is far
- * rarer than the forgot-entirely case this exists to catch.
+ * The check scans for a call expression (`name(`), so an entry that imports
+ * one of them and never calls it is caught too. It is a source scan, not a
+ * call-graph proof: a call under another name (an import alias) is missed.
  *
  * The scan also only inspects the entry module's own source, not its import
  * graph: an entry that delegates booting to an imported module (e.g. it
@@ -42,16 +43,26 @@ export function clientEntryContractPlugin(clientEntry: string): Plugin {
       const tail = id.length - resolvedEntry.length;
       if (tail !== 0 && id.charCodeAt(resolvedEntry.length) !== 63 /* '?' */)
         return;
-      if (/\bbootClient\b/.test(code)) return;
-      warned = true;
-      this.warn(
-        `[hono-preact] custom clientEntry ${JSON.stringify(clientEntry)} never references ` +
+      const missing = [
+        !/\bbootClient\s*\(/.test(code) &&
           `bootClient(). Import it from 'hono-preact' and call it before hydrate(), or ` +
-          `view transitions, history direction tracking, and live-loader streams will ` +
-          `silently not work. This scan only inspects the entry module itself, so if the ` +
-          `entry delegates booting to a module it imports (e.g. bootClient() is called in ` +
-          `an imported ./bootstrap), this warning is a false positive and can be ignored.`
-      );
+            `view transitions, history direction tracking, and live-loader streams will ` +
+            `silently not work.`,
+        !/\bpreloadRoutes\s*\(/.test(code) &&
+          `preloadRoutes(routes). Import it from 'hono-preact' and call hydrate() in ` +
+            `its .then(), or hydration runs in a different order than the server render ` +
+            `and loaders can pick up each other's server-rendered data.`,
+      ].filter((reason) => reason !== false);
+      if (missing.length === 0) return;
+      warned = true;
+      for (const reason of missing) {
+        this.warn(
+          `[hono-preact] custom clientEntry ${JSON.stringify(clientEntry)} never calls ` +
+            `${reason} This scan only inspects the entry module itself, so if the ` +
+            `entry delegates booting to a module it imports (e.g. an imported ` +
+            `./bootstrap makes the call), this warning is a false positive and can be ignored.`
+        );
+      }
     },
   };
 }

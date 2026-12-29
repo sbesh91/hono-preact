@@ -22,6 +22,12 @@ import { isAsyncGenerator } from './async-generator.js';
 import type { ServerStreamRest } from './loader-runner.js';
 
 /**
+ * Thrown by `runLoaderServer` under `rest: 'refuse'` when the loader's result
+ * is a stream: the caller asked for a single value and has no reader for one.
+ */
+export class StreamingLoaderResult extends Error {}
+
+/**
  * The direct-fn loader path: invoke the loader function in-process (SSR or
  * test), dispatch its server middleware, and register any streaming
  * async-generator with the per-request streaming-SSR registry. This module is
@@ -37,7 +43,8 @@ import type { ServerStreamRest } from './loader-runner.js';
  * take the first chunk for the Suspense render. With `rest: 'inline'` the
  * remainder is registered with the per-request streaming-ssr registry so
  * renderPage can flush further chunks; with `rest: 'close'` the generator ends
- * there.
+ * there. With `rest: 'refuse'` the generator is ended before its first chunk
+ * and `StreamingLoaderResult` is thrown, with no observer notified.
  */
 export async function runLoaderServer<T>(
   loaderRef: LoaderRef<T, boolean>,
@@ -163,6 +170,10 @@ export async function runLoaderServer<T>(
       },
     });
     if (isAsyncGenerator(result)) {
+      if (rest === 'refuse') {
+        await result.return(undefined);
+        throw new StreamingLoaderResult();
+      }
       if (observers.length > 0) {
         fanStart(observers, serverCtx);
       }

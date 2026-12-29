@@ -710,7 +710,7 @@ A page is a file pair: a `.server.ts` module that collects loaders in `serverLoa
 
 **At runtime:**
 
-1. **SSR:** each loader in `serverLoaders` runs directly during `prerender`. Its return value is JSON-serialized and embedded in the page's HTML.
+1. **SSR:** before the page renders, the server runs the matched route's page middleware, outermost layout first. Once every one passes, each single-value loader in the `serverLoaders` of the route's `.server` modules (its layouts' and the page's own) runs, in parallel, whether or not the page reads it. The page then renders in one pass, and each loader's return value is JSON-serialized and embedded in the page's HTML. A streaming loader runs during the render instead.
 2. **Hydration (first load):** the client reads that embedded data. No fetch fires.
 3. **Client-side navigation:** the Vite plugin replaces `.server.*` imports with Proxy stubs. Accessing `serverLoaders.name` returns a `LoaderRef` whose RPC stub POSTs `{ module, loader, location }` to `POST /__loaders`. The server runs the real function and returns JSON.
 

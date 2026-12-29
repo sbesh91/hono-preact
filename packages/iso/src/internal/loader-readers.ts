@@ -12,6 +12,7 @@ import {
   type LoaderSession,
 } from './loader-session.js';
 import { isStreamingMode, type LoaderMode } from './loader-mode.js';
+import { findPreResolvedLoader, type SettledLoader } from './pre-resolved.js';
 
 /**
  * The write surface onto a loader's rendering state. Everything that can move
@@ -72,6 +73,7 @@ export type ReaderMode<T> =
   | { kind: 'bakedDeny'; message: string }
   | { kind: 'liveServer' }
   | { kind: 'streaming' }
+  | { kind: 'preResolved'; settled: SettledLoader<T> }
   | { kind: 'preload'; preloaded: Extract<SyncValue<T>, { present: true }> }
   | { kind: 'cache' }
   | { kind: 'cold' };
@@ -79,7 +81,8 @@ export type ReaderMode<T> =
 /**
  * The precedence rule this module exists to own, as one readable sequence:
  *
- *   baked deny > streaming > SSR preload > browser cache > cold fetch
+ *   baked deny > streaming > pre-resolved > SSR preload > browser cache >
+ *   cold fetch
  *
  * PURE: it reads the session, the SSR envelope and the cache, and returns which
  * reader is called for. Nothing is adopted or subscribed here (the factories own
@@ -121,6 +124,15 @@ export function selectReaderMode<T>(
     return loaderRef.live && !isBrowser()
       ? { kind: 'liveServer' }
       : { kind: 'streaming' };
+  }
+
+  // Server only: the request settled this loader before the render started.
+  if (
+    !isBrowser() &&
+    (typeof import.meta.env === 'undefined' || import.meta.env.SSR)
+  ) {
+    const settled = findPreResolvedLoader(loaderRef, locKey);
+    if (settled) return { kind: 'preResolved', settled };
   }
 
   const preloaded: SyncValue<T> = isFirstRender
@@ -199,6 +211,22 @@ function buildStreamingReader<T>(ctx: ReaderCtx<T>): { read: () => T } {
         throw err;
       })
   );
+}
+
+/**
+ * A loader the server settled before the render: hand the value back, or
+ * rethrow the failure, on the first read. Nothing is fetched and nothing
+ * suspends, so the server render bakes it in one synchronous pass.
+ */
+function buildPreResolvedReader<T>(settled: SettledLoader<T>): {
+  read: () => T;
+} {
+  return {
+    read: () => {
+      if (settled.kind === 'error') throw settled.error;
+      return settled.value;
+    },
+  };
 }
 
 /**
@@ -331,6 +359,8 @@ export function buildLoaderReader<T>(args: BuildReaderArgs<T>): {
       return buildLiveServerReader(ctx);
     case 'streaming':
       return buildStreamingReader(ctx);
+    case 'preResolved':
+      return buildPreResolvedReader(selected.settled);
     case 'preload':
       return buildPreloadReader(ctx, selected.preloaded);
     case 'cache':

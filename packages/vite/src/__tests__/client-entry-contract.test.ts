@@ -48,29 +48,50 @@ describe('clientEntryContractPlugin', () => {
       `import { hydrate } from 'preact';\nhydrate(null, document.body);\n`,
       entryId
     );
-    expect(warnings).toHaveLength(1);
+    expect(warnings).toHaveLength(2);
     expect(warnings[0]).toContain('bootClient');
+    expect(warnings[1]).toContain('preloadRoutes');
     // The scan only inspects the entry module itself; the message says so, so
     // a reader who delegates booting to an imported module knows to ignore it.
     expect(warnings[0]).toContain('only inspects the entry module itself');
     // An HMR re-transform must not warn again.
     transform(`import { hydrate } from 'preact';\n`, entryId);
-    expect(warnings).toHaveLength(1);
+    expect(warnings).toHaveLength(2);
   });
 
   it('matches the entry id with a query suffix', () => {
     const { warnings, transform } = drive('src/main.tsx');
     transform(`export {};\n`, path.resolve('/proj', 'src/main.tsx') + '?v=1');
-    expect(warnings).toHaveLength(1);
+    expect(warnings).toHaveLength(2);
   });
 
-  it('does not warn when the entry references bootClient', () => {
+  it('does not warn when the entry references both calls', () => {
+    const { warnings, transform } = drive('src/main.tsx');
+    transform(
+      `import { bootClient, preloadRoutes } from 'hono-preact';\n` +
+        `bootClient();\npreloadRoutes(routes).then(() => hydrate());\n`,
+      path.resolve('/proj', 'src/main.tsx')
+    );
+    expect(warnings).toHaveLength(0);
+  });
+
+  it('warns when the entry boots but never loads the matched route', () => {
     const { warnings, transform } = drive('src/main.tsx');
     transform(
       `import { bootClient } from 'hono-preact';\nbootClient();\n`,
       path.resolve('/proj', 'src/main.tsx')
     );
-    expect(warnings).toHaveLength(0);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('preloadRoutes');
+  });
+
+  it('warns when the entry imports both and calls neither', () => {
+    const { warnings, transform } = drive('src/main.tsx');
+    transform(
+      `import { bootClient, preloadRoutes } from 'hono-preact';\n`,
+      path.resolve('/proj', 'src/main.tsx')
+    );
+    expect(warnings).toHaveLength(2);
   });
 
   it('does not warn for other modules', () => {

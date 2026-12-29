@@ -1,18 +1,21 @@
 import { h } from 'preact';
-import { useMemo } from 'preact/hooks';
+import { useContext, useMemo } from 'preact/hooks';
 import type {
   AnyComponent,
   ComponentChildren,
   ComponentType,
   VNode,
 } from 'preact';
-import { lazy, Route, Router, useLocation } from 'preact-iso';
+import { exec, lazy, Route, Router, useLocation } from 'preact-iso';
 import { joinRoutePath } from './internal/contract.js';
 import type { RouteHook } from 'preact-iso';
 import { RouteLocationsProvider } from './internal/route-locations.js';
 import { RouteManifestContext } from './internal/route-manifest.js';
 import { makeRouterLoadTracker } from './internal/route-change.js';
 import { PageMiddlewareHost } from './internal/page-middleware-host.js';
+import { HonoRequestContext } from './internal/contexts.js';
+import { isBrowser } from './is-browser.js';
+import { needsPreResolve } from './internal/pre-resolved.js';
 import type { PageUse } from './internal/use-types.js';
 import {
   guardReadableParamSlots,
@@ -176,6 +179,80 @@ const asRouteComponent = (c: ComponentType<any>): AnyComponent<any> =>
 const asViewComponent = (c: ComponentType<any>): ComponentType<ViewProps> =>
   c as ComponentType<ViewProps>;
 
+/** The props preact-iso's Router builds for a candidate route. */
+export type RouterProps = RouteHook & { rest: string };
+
+// preact-iso's published `MatchProps` still names the fields `query` and
+// `params`, while its Router passes (and `exec` fills in) `searchParams`,
+// `pathParams` and `rest`. This is the one place that states the real shape.
+export const matchPattern = exec as unknown as (
+  url: string,
+  pattern: string,
+  props: RouterProps
+) => RouterProps | undefined;
+
+// How to load a built route component's modules ahead of its render, given
+// the part of the URL its Router matches against. A layout group loads its
+// own module, then whichever child its inner Router will match.
+const preloaders = new WeakMap<
+  object,
+  (rest: string) => Promise<unknown> | undefined
+>();
+
+type RouterEntry = { path: string; component: object };
+
+// Load the entry a Router holding `entries` renders for `url`: the first one
+// preact-iso's matcher accepts, as in the Router itself.
+function preloadLevel(
+  entries: ReadonlyArray<RouterEntry>,
+  url: string
+): Promise<unknown> | undefined {
+  for (const entry of entries) {
+    const props: RouterProps = {
+      path: url,
+      searchParams: {},
+      pathParams: {},
+      rest: '',
+    };
+    if (matchPattern(url, entry.path, props)) {
+      return preloaders.get(entry.component)?.(props.rest);
+    }
+  }
+  return undefined;
+}
+
+// preact-iso's `lazy`, registered for preloading. `inside` continues into the
+// Router the loaded component renders, when it renders one.
+function lazyRoute(
+  load: () => Promise<{ default: ComponentType<any> }>,
+  inside?: (rest: string) => Promise<unknown> | undefined
+): ComponentType<ViewProps> {
+  const loaded = lazy(load);
+  const component = asViewComponent(loaded);
+  // Once loaded there is nothing to wait for, so a warm route preloads
+  // synchronously (a server settles every request through here).
+  let ready = false;
+  preloaders.set(component, (rest) =>
+    ready
+      ? inside?.(rest)
+      : loaded.preload().then(() => {
+          ready = true;
+          return inside?.(rest);
+        })
+  );
+  return component;
+}
+
+// A wrapper around a route component loads what the component loads.
+function wrapping(
+  wrapper: ComponentType<ViewProps>,
+  component: ComponentType<ViewProps>
+): ComponentType<ViewProps> {
+  const preload = preloaders.get(component);
+  if (preload) preloaders.set(wrapper, preload);
+  return wrapper;
+}
+
 // Join a parent route path with a child segment, mirroring the tree walk:
 // a root parent ('') yields the child as-is; an empty child segment (a
 // layout-group wildcard leaf or index child) contributes nothing; a '/'
@@ -192,7 +269,7 @@ const asViewComponent = (c: ComponentType<any>): ComponentType<ViewProps> =>
 // `use`. Returns `base` unchanged when the node declares none, so the common
 // no-own-use path allocates nothing. Shared by the tree walkers that thread the
 // composed `use` down the tree (previously duplicated verbatim in three).
-function composeUse(base: PageUse, own: PageUse | undefined): PageUse {
+export function composeUse(base: PageUse, own: PageUse | undefined): PageUse {
   return own ? [...base, ...own] : base;
 }
 
@@ -421,7 +498,7 @@ function withLeafGuard(
       children: h(component, location),
     });
   Guarded.displayName = `Guarded(${component.displayName ?? component.name ?? 'View'})`;
-  return Guarded;
+  return wrapping(Guarded, component);
 }
 
 // A view whose own `path` is exactly `*` is the route table's answer for a URL
@@ -446,7 +523,7 @@ function withNotFoundStatus(
     return h(component, location);
   };
   NotFound.displayName = `NotFound(${component.displayName ?? component.name ?? 'View'})`;
-  return NotFound;
+  return wrapping(NotFound, component);
 }
 
 /**
@@ -467,58 +544,54 @@ function getOrCreateLazyView(
   let component = cache.get(view);
   if (!component) {
     if (!server) {
-      component = asViewComponent(
-        lazy(async () => {
-          const mod = await view();
-          if (
-            typeof import.meta.env === 'undefined' ||
-            import.meta.env.SSR ||
-            import.meta.env.DEV
-          ) {
-            warnBareLeafView(mod.default);
-          }
-          return mod;
-        })
-      );
+      component = lazyRoute(async () => {
+        const mod = await view();
+        if (
+          typeof import.meta.env === 'undefined' ||
+          import.meta.env.SSR ||
+          import.meta.env.DEV
+        ) {
+          warnBareLeafView(mod.default);
+        }
+        return mod;
+      });
     } else {
-      component = asViewComponent(
-        lazy(async () => {
-          const [{ default: View }, serverMod] = await Promise.all([
-            view(),
-            server(),
-          ]);
-          if (
-            typeof import.meta.env === 'undefined' ||
-            import.meta.env.SSR ||
-            import.meta.env.DEV
-          ) {
-            warnBareLeafView(View);
-          }
-          // `location` from the inner Router has a relative path (e.g. `/123`
-          // when the route is nested inside a layout at `/movies/*`). Use
-          // `useLocation()` to get the full window path and searchParams so the
-          // stored location reflects the actual URL the loader runs against.
-          const Wrapped: ComponentType<ViewProps> = (location) => {
-            const { path, searchParams } = useLocation();
-            // Keyed on the route's own props, not on the window URL. While
-            // the next route loads, the Router keeps this one mounted with
-            // its props untouched, yet `useLocation()` already reports the
-            // next URL. Following it would re-run this page's loaders
-            // against a URL the page is leaving. Returning the same vnode
-            // also lets Preact skip re-diffing the outgoing page.
-            return useMemo(
-              () =>
-                wrapWithRouteLocations(
-                  serverMod,
-                  { ...location, path, searchParams },
-                  h(asViewComponent(View), location)
-                ),
-              [location]
-            );
-          };
-          return { default: Wrapped };
-        })
-      );
+      component = lazyRoute(async () => {
+        const [{ default: View }, serverMod] = await Promise.all([
+          view(),
+          server(),
+        ]);
+        if (
+          typeof import.meta.env === 'undefined' ||
+          import.meta.env.SSR ||
+          import.meta.env.DEV
+        ) {
+          warnBareLeafView(View);
+        }
+        // `location` from the inner Router has a relative path (e.g. `/123`
+        // when the route is nested inside a layout at `/movies/*`). Use
+        // `useLocation()` to get the full window path and searchParams so the
+        // stored location reflects the actual URL the loader runs against.
+        const Wrapped: ComponentType<ViewProps> = (location) => {
+          const { path, searchParams } = useLocation();
+          // Keyed on the route's own props, not on the window URL. While
+          // the next route loads, the Router keeps this one mounted with
+          // its props untouched, yet `useLocation()` already reports the
+          // next URL. Following it would re-run this page's loaders
+          // against a URL the page is leaving. Returning the same vnode
+          // also lets Preact skip re-diffing the outgoing page.
+          return useMemo(
+            () =>
+              wrapWithRouteLocations(
+                serverMod,
+                { ...location, path, searchParams },
+                h(asViewComponent(View), location)
+              ),
+            [location]
+          );
+        };
+        return { default: Wrapped };
+      });
     }
     cache.set(view, component);
   }
@@ -544,8 +617,10 @@ function makeLayoutGroupComponent(
   viewCache: Map<unknown, ComponentType<ViewProps>>,
   guardUse: PageUse
 ): ComponentType<ViewProps> {
-  return asViewComponent(
-    lazy(async () => {
+  // The inner Router's routes, known once the layout module has loaded.
+  let innerRoutes: ReadonlyArray<VNode<RouterEntry>> = [];
+  return lazyRoute(
+    async () => {
       const [{ default: Layout }, serverMod] = await Promise.all([
         layoutImport(),
         server ? server() : Promise.resolve(undefined),
@@ -559,6 +634,7 @@ function makeLayoutGroupComponent(
         [],
         layoutAbsolutePattern
       );
+      innerRoutes = inner;
       const Wrapper: ComponentType<ViewProps> = (location) => {
         // One load tracker per mounted inner Router instance (stable across
         // renders) so the cold-flush coordinator can tell this layout's leaf
@@ -599,7 +675,12 @@ function makeLayoutGroupComponent(
             });
       };
       return { default: Wrapper };
-    })
+    },
+    (rest) =>
+      preloadLevel(
+        innerRoutes.map((route) => route.props),
+        rest
+      )
   );
 }
 
@@ -611,7 +692,7 @@ function makeLayoutGroupComponent(
  * segments, with the wildcard stripped, and its params are exactly the slots
  * the layout's own pattern declares.
  */
-function deriveLayoutLocation(
+export function deriveLayoutLocation(
   active: ViewProps,
   layoutAbsolutePattern: string
 ): ViewProps {
@@ -844,6 +925,25 @@ export const Routes: ComponentType<RoutesProps> = ({ routes }) => {
   // One load tracker for this top-level Router instance (stable across renders);
   // see makeRouterLoadTracker. Nested layout Routers each get their own.
   const loadTracker = useMemo(makeRouterLoadTracker, []);
+  // Server: the render below is one synchronous pass over a route whose
+  // modules are loaded and whose page middleware and loaders are settled.
+  // `renderPage` does that before the render once it knows the manifest; a
+  // request it did not settle against this manifest is settled now, before
+  // anything under the Router renders. Only a server build carries
+  // this branch, hooks included: on the client, subscribing `<Routes>` to the
+  // location would re-render the outgoing page on every navigation.
+  if (
+    !isBrowser() &&
+    (typeof import.meta.env === 'undefined' || import.meta.env.SSR)
+  ) {
+    const c = useContext(HonoRequestContext).context;
+    const { path, searchParams } = useLocation();
+    if (c && needsPreResolve(routes)) {
+      throw import('./internal/pre-resolve-route.js').then((m) =>
+        m.preResolveRoute({ routes, path, searchParams, c })
+      );
+    }
+  }
   return h(
     RouteManifestContext.Provider,
     { value: routes.serverRoutes },
@@ -863,3 +963,36 @@ export const Routes: ComponentType<RoutesProps> = ({ routes }) => {
     )
   );
 };
+
+/**
+ * Load the layout and page modules the route tree renders for `path`, so the
+ * first render of `<Routes>` does not wait on them. The client entry calls
+ * `hydrate()` once this resolves: hydration then runs in one pass, in the same
+ * order the server rendered in, which is what keeps `useId` values (and the
+ * loader data keyed by them) matched between the two.
+ *
+ * Hydrate in `.then()`, not after a top-level `await`: in a built app the
+ * route chunks import from the entry chunk, so an entry module that awaits
+ * them at the top level never finishes evaluating.
+ *
+ * Resolves once the modules are loaded. It never rejects: a module that fails
+ * to load fails again in the render, where the route's error handling sees it.
+ */
+export function preloadRoutes(
+  routes: RoutesManifest,
+  path: string = location.pathname
+): Promise<void> {
+  const settle = () => {};
+  return Promise.resolve(loadingRoutes(routes, path)).then(settle, settle);
+}
+
+/**
+ * The same load as {@link preloadRoutes}, as the pending work itself:
+ * `undefined` when every module on the matched branch is already loaded.
+ */
+export function loadingRoutes(
+  routes: RoutesManifest,
+  path: string
+): Promise<unknown> | undefined {
+  return preloadLevel(routes.flat, path.replace(/\/+$/g, '') || '/');
+}

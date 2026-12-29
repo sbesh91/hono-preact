@@ -14,6 +14,7 @@ import '@preact/signals';
 import {
   isOutcome,
   type AppConfig,
+  type RoutesManifest,
   type Outcome,
   type ServerMiddleware,
   type ServerPageCtx,
@@ -34,6 +35,8 @@ import {
   partitionUse,
   getActionResultSlot,
   DevModeContext,
+  preResolveRoute,
+  settledRoutes,
 } from '@hono-preact/iso/internal';
 import type {
   ServerDenyRecord,
@@ -84,6 +87,11 @@ function buildActionResultContext(): ActionResultContextValue {
   }
   return null;
 }
+
+// The route manifest each page root renders, learned from its first render.
+// `renderPage` is handed a vnode, not a manifest; the root component is the
+// one stable thing about that vnode from request to request.
+const routesByRoot = new WeakMap<object, RoutesManifest>();
 
 export async function renderPage(
   c: Context,
@@ -180,6 +188,24 @@ export async function renderPage(
             middleware: serverMw,
             ctx,
             inner: async (): Promise<RootValue> => {
+              // Settle the matched route before the render starts, so the
+              // render is one synchronous pass. Until this root has rendered
+              // once (and whenever its `<Routes>` holds another manifest),
+              // `<Routes>` settles the route itself. So does every dev
+              // request: a hot-reloaded routes module can sit under a root
+              // that kept its identity, and the manifest learned here would
+              // run the previous version's guards and loaders.
+              const root = typeof node.type === 'function' ? node.type : null;
+              const routes = !options?.dev && root && routesByRoot.get(root);
+              if (routes) {
+                await preResolveRoute({
+                  routes,
+                  // The pathname as `LocationProvider` normalizes it.
+                  path: reqUrl.pathname.replace(/\/+$/g, '') || '/',
+                  searchParams: location.searchParams,
+                  c,
+                });
+              }
               // preact-iso's `LocationProvider` reads `globalThis.location`
               // once, synchronously, when it mounts. Set it on the same
               // microtask as the `prerender` call so no other request can
@@ -207,6 +233,8 @@ export async function renderPage(
                   </HonoRequestContext.Provider>
                 </ActionResultContext.Provider>
               );
+              const settled = settledRoutes();
+              if (root && settled) routesByRoot.set(root, settled);
               const loaders = takeServerStreamingLoaders();
               // A loader that denied during SSR rendered its errorFallback
               // in-tree (see iso's DataReader / RouteBoundary) and recorded

@@ -160,21 +160,25 @@ honoPreact({
 
 `clientEntry` is the single source of truth for both the rollup `input` and the `clientShimPlugin` transform target, so you only set it in one place.
 
-A custom entry takes over the virtual entry's responsibilities. Before hydrating, call `bootClient()` (exported from `hono-preact`). It installs the client runtime services the framework relies on: the history shim (back/forward direction tracking) and the navigation transition scheduler (view transitions on route changes). Skipping the call silently disables both, so the dev server warns when the configured `clientEntry` module never references `bootClient`.
+A custom entry takes over the virtual entry's responsibilities. Before hydrating, call `bootClient()` (exported from `hono-preact`). It installs the client runtime services the framework relies on: the history shim (back/forward direction tracking) and the navigation transition scheduler (view transitions on route changes). Skipping the call silently disables both. Then call `preloadRoutes(routes)` and hydrate when its promise resolves. It loads the layout and page modules the current URL renders, so hydration runs in one pass, in the order the server rendered in. That shared order is what keeps `useId` values, and the loader data the server hands over under them, matched between server and client. The dev server warns when the configured `clientEntry` module never calls `bootClient` or `preloadRoutes`.
+
+Hydrate inside `.then()`. A top-level `await preloadRoutes(routes)` never resolves in a built app: the route chunks import shared code from the entry chunk, so they wait for the entry module to finish evaluating while it waits for them.
 
 ```tsx
 // src/main.tsx
 import { hydrate } from 'preact';
 import { LocationProvider } from 'preact-iso';
-import { Routes, bootClient } from 'hono-preact';
+import { Routes, bootClient, preloadRoutes } from 'hono-preact';
 import routes from './routes.js';
 
 bootClient();
 
-hydrate(
-  <LocationProvider>
-    <Routes routes={routes} />
-  </LocationProvider>,
-  document.getElementById('app')
+preloadRoutes(routes).then(() =>
+  hydrate(
+    <LocationProvider>
+      <Routes routes={routes} />
+    </LocationProvider>,
+    document.getElementById('app')
+  )
 );
 ```

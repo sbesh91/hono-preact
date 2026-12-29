@@ -34,7 +34,9 @@ describe('generateClientEntrySource', () => {
 
     expect(src).toContain(`import { h, hydrate } from 'preact';`);
     expect(src).toContain(`import { LocationProvider } from 'preact-iso';`);
-    expect(src).toContain(`import { Routes, bootClient } from 'hono-preact';`);
+    expect(src).toContain(
+      `import { Routes, bootClient, preloadRoutes } from 'hono-preact';`
+    );
     expect(src).toContain(`import routes from '/proj/src/routes.ts';`);
     // The boot contract is the public one a custom clientEntry follows too;
     // the internal runtime door must not leak into the emitted entry.
@@ -57,6 +59,13 @@ describe('generateClientEntrySource', () => {
     expect(bootIdx).toBeGreaterThan(-1);
     expect(hydrateIdx).toBeGreaterThan(-1);
     expect(bootIdx).toBeLessThan(hydrateIdx);
+  });
+
+  it('hydrates only once the matched route has loaded', () => {
+    const src = generateClientEntrySource({
+      routesAbsPath: '/proj/src/routes.ts',
+    });
+    expect(src).toMatch(/preloadRoutes\(routes\)\.then\(\(\) =>\s+hydrate\(/);
   });
 });
 

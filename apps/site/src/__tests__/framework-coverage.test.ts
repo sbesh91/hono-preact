@@ -31,6 +31,8 @@ const ALLOWLIST: Record<string, string> = {
   // honest in both directions, so don't add an entry without a reason or
   // leave one behind once the demo starts covering it.
   bootClient: 'custom client entries only; the demo uses the generated entry',
+  preloadRoutes:
+    'custom client entries only; the demo uses the generated entry',
   ClientScript: 'document plumbing emitted by the framework layout',
   Head: 'document plumbing used by the site root Layout.tsx, not demo code',
   Router: 'low-level preact-iso re-export; demo uses the route tree',
