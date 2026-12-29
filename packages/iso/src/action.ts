@@ -110,10 +110,11 @@ export type InternalActionOptions<
   /** The action name the client-side `useAction` hook will reference. */
   __action?: string;
   /**
-   * Set by `serverRoute(r).action(fn)` via `_defineRouteAction`. Threads the action's owning route pattern so the page-actions
-   * handler resolves its page-level `use` chain by that EXACT pattern rather
-   * than fuzzy-matching the request URL. Read server-side off the function in
-   * `extractActions` (`packages/server/src/page-action-resolvers.ts`).
+   * Set by `serverRoute(r).action(fn)` via `_defineRouteAction`. Threads the
+   * action's owning route pattern so the page-actions handler resolves its
+   * page-level `use` chain by that EXACT pattern rather than fuzzy-matching the
+   * request URL. Read server-side off the function in `extractActions`
+   * (`packages/server/src/page-action-resolvers.ts`).
    */
   __routeId?: string;
 };
