@@ -71,8 +71,8 @@ Notes rules:
   item.
 - Read the shipped source for every claim. Commit messages get superseded by
   later commits in the same PR.
-- Check for changes the export diff cannot show:
-  `git diff <tag>..HEAD -- 'packages/*/src/index.ts'` and
+- Read the public API diff, then check for changes it cannot show:
+  `git diff <tag>..HEAD -- 'packages/*/api.md'` and
   `git log <tag>..HEAD --format=%B | grep -i breaking`. A changed status code,
   output file or default is a behavior change and leads the notes.
 

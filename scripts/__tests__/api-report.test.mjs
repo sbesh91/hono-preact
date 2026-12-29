@@ -68,6 +68,16 @@ describe('generateReport', () => {
     rmSync(noDist, { recursive: true });
   });
 
+  it('sorts exports by name, whatever order the barrel lists them in', () => {
+    const [entry] = report.split('## Reachable, not exported');
+    expect(entry.match(/^### .*/gm)).toEqual([
+      '### dep',
+      '### limit',
+      '### openDialog',
+      '### parse',
+    ]);
+  });
+
   it('prints each overload', () => {
     expect(report.match(/function parse\(/g)).toHaveLength(2);
   });
