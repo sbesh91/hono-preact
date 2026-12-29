@@ -103,9 +103,9 @@ What apps use in place of the removed members:
 | `loader.cache.set(...)` to warm a location | `prefetch(loader, { url, route })` |
 | `loader.cache` in server code or a test | `createCache()` passed as the `cache` option |
 
-Browser code has no public way to read a loader's cache directly or write its
-own value into it. The `cache` option is not an answer there: the client stub
-does not carry it.
+`prefetch` also reads the cache, and fetches when it is empty. Browser code has
+no public way to write its own value into a loader's cache: the `cache` option
+is not an answer there, because the client stub does not carry it.
 
 The other members are configuration the author already wrote at the definition.
 
