@@ -15,10 +15,12 @@ button. It ships unstyled: style it through the `data-sortable` and
 `data-sort-direction` contract.
 
 Table lives in its own entry, `hono-preact-ui/table`, because it is the only
-part of the package that needs `@tanstack/preact-table`. Install it alongside:
+part of the package that needs `@tanstack/preact-table` and
+`@tanstack/virtual-core`. The entry imports both, so install both alongside,
+even for a table that is not [virtualized](#virtualization):
 
 ```sh
-npm install hono-preact-ui @tanstack/preact-table
+npm install hono-preact-ui @tanstack/preact-table @tanstack/virtual-core
 ```
 
 The two packages split along one line: `useTable`, `tableFeatures`, the
@@ -201,12 +203,7 @@ page from the `pageIndex` and `pageSize` you are handed.
 
 A table with thousands of rows is slow to render and slow to scroll.
 `useVirtualRows` keeps only the rows near the viewport in the DOM. It is built
-on [TanStack Virtual](https://tanstack.com/virtual), so install the core
-package to use it:
-
-```sh
-npm install @tanstack/virtual-core
-```
+on [TanStack Virtual](https://tanstack.com/virtual).
 
 This table holds 5,000 rows and renders about a dozen. Scroll it, or sort a
 column: the window follows the sorted order.

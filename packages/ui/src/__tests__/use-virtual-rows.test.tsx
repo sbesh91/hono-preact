@@ -39,7 +39,7 @@ function VirtualTable({
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const table = useTable({ features, columns, data });
-  const { rows, before, after } = useVirtualRows({
+  const { rows, before, after, virtualizer } = useVirtualRows({
     rows: table.getRowModel().rows,
     scrollRef,
     estimateSize: ROW,
@@ -62,7 +62,11 @@ function VirtualTable({
             ))}
           </Table.Row>
         </Table.Head>
-        <Table.Body data-before={before} data-after={after}>
+        <Table.Body
+          data-before={before}
+          data-after={after}
+          data-first-key={virtualizer.getVirtualItems()[0]?.key}
+        >
           {rows.map(({ row, index }) => (
             <Table.Row key={row.id} aria-rowindex={index + 2}>
               {row.getAllCells().map((cell) => (
@@ -119,6 +123,11 @@ describe('useVirtualRows', () => {
     // Numbers sort descending first.
     await act(async () => void fireEvent.click(sort));
     expect(cells(container)).toEqual([999, 998, 997, 996, 995, 994, 993]);
+    // Items are keyed by row id, not position, so a measured height follows
+    // its row. Row ids are the data index, and row 999 is now first.
+    expect(
+      container.querySelector('tbody')?.getAttribute('data-first-key')
+    ).toBe('999');
   });
 
   it('picks up a row model that shrinks under the window', async () => {
