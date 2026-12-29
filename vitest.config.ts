@@ -104,6 +104,12 @@ export default defineConfig({
         __dirname,
         'packages/hono-preact/src/index.ts'
       ),
+      // Before `hono-preact-ui/table`, which would otherwise match it as a
+      // prefix.
+      'hono-preact-ui/table/virtual': path.resolve(
+        __dirname,
+        'packages/ui/src/table/use-virtual-rows.ts'
+      ),
       'hono-preact-ui/table': path.resolve(
         __dirname,
         'packages/ui/src/table/index.ts'

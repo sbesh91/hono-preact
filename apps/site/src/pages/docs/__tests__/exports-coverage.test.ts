@@ -10,6 +10,7 @@ import * as cloudflare from 'hono-preact/adapter-cloudflare';
 import * as node from 'hono-preact/adapter-node';
 import * as ui from 'hono-preact-ui';
 import * as uiTable from 'hono-preact-ui/table';
+import * as uiTableVirtual from 'hono-preact-ui/table/virtual';
 import {
   codeSpansOf,
   isCitedInCode,
@@ -90,6 +91,7 @@ const UI_SHARED_PAGE = new Map<string, string>([
   ['placementFor', 'use-position.mdx'],
   ['sideAlignFromPlacement', 'use-position.mdx'],
   ['normalizeSelectionProps', 'use-listbox-selection.mdx'],
+  ['useVirtualRows', 'table.mdx'],
 ]);
 
 // The `components/<file>.mdx` page that OWNS a UI export's documentation: an
@@ -166,7 +168,11 @@ describe('public runtime exports are documented', () => {
 });
 
 const uiExports = [
-  ...new Set([...runtimeNames(ui), ...runtimeNames(uiTable)]),
+  ...new Set([
+    ...runtimeNames(ui),
+    ...runtimeNames(uiTable),
+    ...runtimeNames(uiTableVirtual),
+  ]),
 ].sort();
 const uiRoots = namespaceRoots(uiExports);
 

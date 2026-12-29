@@ -2,6 +2,8 @@ import { Example } from '../../../components/docs/Example.js';
 import { CodeTabs } from '../../../components/docs/CodeTabs.js';
 import { TableDemo } from '../../../components/docs/TableDemo.js';
 import tableCode from '../../../components/docs/TableDemo.tsx?highlighted';
+import { TableVirtualDemo } from '../../../components/docs/TableVirtualDemo.js';
+import tableVirtualCode from '../../../components/docs/TableVirtualDemo.tsx?highlighted';
 
 # Table
 
@@ -195,6 +197,129 @@ When the server pages the data, set `manualPagination: true`, pass `rowCount`,
 and own the state with `state.pagination` and `onPaginationChange`; load each
 page from the `pageIndex` and `pageSize` you are handed.
 
+## Virtualization
+
+A table with thousands of rows is slow to render and slow to scroll.
+`useVirtualRows` keeps only the rows near the viewport in the DOM. It is built
+on [TanStack Virtual](https://tanstack.com/virtual) and lives in its own entry,
+`hono-preact-ui/table/virtual`, so only a table that uses it needs the extra
+package:
+
+```sh
+npm install @tanstack/virtual-core
+```
+
+This table holds 5,000 rows and renders about a dozen. Scroll it, or sort a
+column: the window follows the sorted order.
+
+<Example code={tableVirtualCode}>
+  <TableVirtualDemo />
+</Example>
+
+Put the table in an element with a fixed height and `overflow-y: auto`, and
+hand the hook that element's ref and the final row model:
+
+```tsx
+import { useRef } from 'preact/hooks';
+import { Table } from 'hono-preact-ui/table';
+import { useVirtualRows } from 'hono-preact-ui/table/virtual';
+
+const scrollRef = useRef<HTMLDivElement>(null);
+const allRows = table.getRowModel().rows;
+const { rows, before, after } = useVirtualRows({
+  rows: allRows,
+  scrollRef,
+  estimateSize: 36,
+});
+
+<div ref={scrollRef} style={{ height: 400, overflowY: 'auto' }}>
+  <Table.Root aria-rowcount={allRows.length + 1}>
+    <Table.Head>{/* header rows, as before */}</Table.Head>
+    <Table.Body>
+      {before > 0 && (
+        <tr aria-hidden="true">
+          <td colSpan={columns.length} style={{ height: before, padding: 0 }} />
+        </tr>
+      )}
+      {rows.map(({ row, index }) => (
+        <Table.Row key={row.id} aria-rowindex={index + 2}>
+          {row.getAllCells().map((cell) => (
+            <Table.Cell key={cell.id} cell={cell} />
+          ))}
+        </Table.Row>
+      ))}
+      {after > 0 && (
+        <tr aria-hidden="true">
+          <td colSpan={columns.length} style={{ height: after, padding: 0 }} />
+        </tr>
+      )}
+    </Table.Body>
+  </Table.Root>
+</div>;
+```
+
+The rows stay real `<tr>` elements in table flow. The two spacer rows take the
+height of everything outside the window (`before` and `after`, in pixels), so
+the scrollbar reflects the whole list.
+
+The hook reads whatever row model you give it, so sorting and filtering need
+nothing extra. Virtualization replaces pagination: leave `rowPaginationFeature`
+out, or the row model is a single page.
+
+### Row height
+
+`estimateSize` is the row height in pixels. When every row has that height,
+nothing more is needed. When heights vary, or depend on the font size, measure
+the rows: give each one the `measureElement` ref and a `data-index`. The
+estimate then only places rows that have not been on screen yet.
+
+```tsx
+const { rows, before, after, measureElement } = useVirtualRows({
+  rows: allRows,
+  scrollRef,
+  estimateSize: 36,
+});
+
+<Table.Row
+  key={row.id}
+  aria-rowindex={index + 2}
+  render={<tr ref={measureElement} data-index={index} />}
+/>;
+```
+
+### Server rendering
+
+The server cannot measure the scroll element, so it renders no rows unless you
+pass `initialHeight`: the height in pixels you expect the scroll element to
+have. The server markup and the first browser render then both hold the rows
+that fit that height, and the hook corrects the window once it has measured.
+
+### Sticky header
+
+The header scrolls away with the rows unless you pin it. Make the header cells
+sticky and give them a background so rows do not show through:
+
+<CodeTabs labels={['CSS', 'Tailwind']}>
+
+```css
+.people th {
+  position: sticky;
+  top: 0;
+  background: white;
+}
+```
+
+```tsx
+<Table.HeaderCell header={header} class="sticky top-0 bg-white" />
+```
+
+</CodeTabs>
+
+### Scrolling to a row
+
+The hook returns the TanStack Virtual instance as `virtualizer`. Call
+`virtualizer.scrollToIndex(index)` to bring a row into view.
+
 ## Custom content
 
 Children replace the column's content. On a sortable header they still go
@@ -284,6 +409,13 @@ Filter boxes and pagers are your own elements, so their semantics are yours
 too: label the filter input, disable a pager button that has nowhere to go, and
 put the page readout in a `role="status"` element so a change is announced.
 
+A virtualized table holds only some of its rows, so tell assistive technology
+the real size: set `aria-rowcount` on `Table.Root` to the full number of rows,
+header rows included, and `aria-rowindex` on every row, counting from 1 at the
+first header row. Hide the spacer rows with `aria-hidden="true"`. Make the
+scroll element focusable (`tabIndex={0}`, with a `role="region"` and a label)
+so it scrolls from the keyboard.
+
 Give the table an accessible name with a `<caption>` child of `Table.Root`, or
 with `aria-label`.
 
@@ -360,6 +492,43 @@ A body cell. Default element `<td>`.
 | `render`   | `RenderProp`                               | -                   | Compose or replace the element.    |
 | `children` | `ComponentChildren`                        | the column's `cell` | Replaces the content.              |
 | `...props` | `JSX.HTMLAttributes<HTMLTableCellElement>` | -                   | Forwarded to the element.          |
+
+### useVirtualRows
+
+```ts
+import { useVirtualRows } from 'hono-preact-ui/table/virtual';
+
+function useVirtualRows<TRow extends { id: string }>(
+  options: UseVirtualRowsOptions<TRow>
+): VirtualRows<TRow>;
+```
+
+`UseVirtualRowsOptions`:
+
+| Option          | Type                 | Default  | Description                                                                  |
+| --------------- | -------------------- | -------- | ---------------------------------------------------------------------------- |
+| `rows`          | `TRow[]`             | required | The final row model, `table.getRowModel().rows`.                             |
+| `scrollRef`     | `RefObject<Element>` | required | The element that scrolls, with the table inside it.                          |
+| `estimateSize`  | `number`             | required | Row height in pixels, used until a row is measured.                          |
+| `overscan`      | `number`             | `5`      | Rows rendered beyond each edge of the viewport.                              |
+| `initialHeight` | `number`             | `0`      | Height in pixels to assume for the scroll element before it can be measured. |
+
+`VirtualRows`:
+
+| Member           | Type                                 | Description                                                               |
+| ---------------- | ------------------------------------ | ------------------------------------------------------------------------- |
+| `rows`           | `VirtualRow<TRow>[]`                 | The rows to render: the visible window plus overscan.                     |
+| `before`         | `number`                             | Height in pixels of the rows above the window.                            |
+| `after`          | `number`                             | Height in pixels of the rows below the window.                            |
+| `measureElement` | `(element: Element \| null) => void` | Ref that measures a rendered row. The row also needs `data-index`.        |
+| `virtualizer`    | `Virtualizer<Element, Element>`      | The TanStack Virtual instance, for `scrollToIndex` and its other methods. |
+
+`VirtualRow`:
+
+| Member  | Type     | Description                                           |
+| ------- | -------- | ----------------------------------------------------- |
+| `row`   | `TRow`   | The row from the row model.                           |
+| `index` | `number` | Zero-based position of the row in the full row model. |
 
 ### Flat exports
 
