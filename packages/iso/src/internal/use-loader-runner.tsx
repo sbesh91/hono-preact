@@ -1,4 +1,4 @@
-import type { RouteHook } from 'preact-iso';
+import type { RouteHook } from './router.js';
 import {
   useCallback,
   useEffect,

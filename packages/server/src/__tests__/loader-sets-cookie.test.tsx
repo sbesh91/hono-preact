@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
 import { setCookie } from 'hono/cookie';
 import type { Context } from 'hono';
-import type { RouteHook } from 'preact-iso';
+import type { RouteHook } from '@hono-preact/iso/internal/router';
 import { defineLoader } from '@hono-preact/iso';
 import { Loader } from '@hono-preact/iso/internal';
 import { loadersHandler } from '../loaders-handler.js';

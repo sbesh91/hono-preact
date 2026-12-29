@@ -16,7 +16,9 @@ describe('nodeAdapter', () => {
 
   it('wrapEntry composes an outer app: static assets and the core app', () => {
     const tail = nodeAdapter().wrapEntry(ctx);
-    expect(tail).toContain("from '@hono/node-server/serve-static'");
+    expect(tail).toContain("from 'hono-preact/server/internal/node'");
+    // An app under a strict package manager cannot resolve these by name.
+    expect(tail).not.toContain('@hono/node-');
     expect(tail).toContain('serveStatic');
     expect(tail).toContain(ctx.coreAppModuleId);
   });
@@ -66,7 +68,6 @@ describe('nodeAdapter', () => {
 
   it('wrapEntry uses createNodeWebSocket and installWebSocketUpgrader', () => {
     const tail = nodeAdapter().wrapEntry(ctx);
-    expect(tail).toContain("from '@hono/node-ws'");
     expect(tail).toContain('createNodeWebSocket');
     expect(tail).toContain('installWebSocketUpgrader');
     expect(tail).toContain("from 'hono-preact/internal/runtime'");

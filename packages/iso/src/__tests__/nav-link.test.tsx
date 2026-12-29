@@ -2,7 +2,7 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { cleanup, render, fireEvent } from '@testing-library/preact';
 import { h, options } from 'preact';
-import { LocationProvider } from 'preact-iso';
+import { LocationProvider } from '@hono-preact/iso/internal/router';
 import { NavLink } from '../nav-link.js';
 import * as routeChange from '../internal/route-change.js';
 

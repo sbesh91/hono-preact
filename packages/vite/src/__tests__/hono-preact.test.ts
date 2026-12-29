@@ -144,7 +144,6 @@ describe('honoPreact config plugin', () => {
       { command: 'build', mode: 'production' }
     );
     expect(result.resolve?.dedupe).toContain('preact');
-    expect(result.resolve?.dedupe).toContain('preact-iso');
     expect(result.resolve?.dedupe).not.toContain('preact/compat');
     // Signals is always-on, patches `preact.options` and `Signal.prototype` at
     // import, and fails SILENTLY if duplicated (a computed in one copy never
@@ -235,7 +234,7 @@ describe('honoPreact config plugin', () => {
 
   // Regression: a scaffolded app's first dev page load crashed hydration with
   // `reading '__$f'`. The browser graph starts at virtual modules (the client
-  // entry imports preact-iso and hono-preact) and reaches
+  // entry imports hono-preact) and reaches
   // hono-preact/internal/runtime only through the loader-stub transform, so an
   // unseeded client optimizer discovered all of them mid-request, re-optimized
   // while the page ran the previous bundle, and left two @preact/signals copies.
@@ -254,7 +253,6 @@ describe('honoPreact config plugin', () => {
     const scan = readFileSync(entries[1], 'utf8');
     for (const id of [
       'preact',
-      'preact-iso',
       'hono-preact',
       'hono-preact/internal/runtime',
     ]) {

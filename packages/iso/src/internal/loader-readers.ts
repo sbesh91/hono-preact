@@ -1,4 +1,4 @@
-import type { RouteHook } from 'preact-iso';
+import type { RouteHook } from './router.js';
 import type { LoaderRef } from '../define-loader.js';
 import { isBrowser } from '../is-browser.js';
 import { getPreloadedData, getPreloadedDeny } from './preload.js';

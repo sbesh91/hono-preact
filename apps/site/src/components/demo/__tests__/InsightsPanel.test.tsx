@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, screen, cleanup, act } from '@testing-library/preact';
-import { LocationProvider } from 'preact-iso';
+import { LocationProvider } from 'hono-preact/internal/runtime';
 import type { ComponentChildren } from 'preact';
 import { signal, type LoaderState } from 'hono-preact';
 import type { ProjectInsights } from '../../../pages/demo/board-insights.js';

@@ -44,7 +44,6 @@ export default defineConfig({
     dedupe: [
       'preact',
       'preact/hooks',
-      'preact-iso',
       '@preact/signals',
       '@preact/signals-core',
     ],

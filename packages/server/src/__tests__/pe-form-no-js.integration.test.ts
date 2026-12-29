@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { h, type ComponentChildren } from 'preact';
 import { Hono } from 'hono';
-import { LocationProvider } from 'preact-iso';
+import { LocationProvider } from '@hono-preact/iso/internal/router';
 import { renderPage } from '../render.js';
 import { pageActionsHandler } from '../page-actions-handler.js';
 import { makePageActionResolvers } from '../page-action-resolvers.js';

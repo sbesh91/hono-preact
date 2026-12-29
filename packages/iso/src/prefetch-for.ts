@@ -1,4 +1,4 @@
-import type { RouteHook } from 'preact-iso';
+import type { RouteHook } from './internal/router.js';
 import type { AnyLoaderRef } from './define-loader.js';
 import type { ServerRoute } from './define-routes.js';
 import { matchPath } from './route-active.js';

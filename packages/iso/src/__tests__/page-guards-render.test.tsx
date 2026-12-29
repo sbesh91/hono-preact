@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import type { VNode } from 'preact';
 import { h } from 'preact';
 import { render, waitFor } from '@testing-library/preact';
-import { LocationProvider } from 'preact-iso';
+import { LocationProvider } from '@hono-preact/iso/internal/router';
 import { defineRoutes, Routes } from '../define-routes.js';
 import { defineClientMiddleware } from '../define-middleware.js';
 import { redirect } from '../outcomes.js';

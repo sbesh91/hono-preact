@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
 import { defineLoader, deny, redirect, Page } from '@hono-preact/iso';
 import { Loader } from '@hono-preact/iso/internal';
-import type { RouteHook } from 'preact-iso';
+import type { RouteHook } from '@hono-preact/iso/internal/router';
 import { renderPage } from '../render.js';
 
 const board = defineLoader(async () => {

@@ -43,6 +43,10 @@ export default defineConfig({
         __dirname,
         'packages/iso/src/internal/contract.ts'
       ),
+      '@hono-preact/iso/internal/router': path.resolve(
+        __dirname,
+        'packages/iso/src/internal/router.ts'
+      ),
       '@hono-preact/iso/internal': path.resolve(
         __dirname,
         'packages/iso/src/internal.ts'

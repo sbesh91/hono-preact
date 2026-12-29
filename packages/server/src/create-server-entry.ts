@@ -1,6 +1,5 @@
 import { Hono } from 'hono';
 import { h, type ComponentType, type ComponentChildren } from 'preact';
-import { LocationProvider } from 'preact-iso';
 import { Routes, type AppConfig, type RoutesManifest } from '@hono-preact/iso';
 import {
   env,
@@ -217,8 +216,7 @@ export function createServerEntry(opts: CreateServerEntryOptions): Hono {
   // Build the routed tree lazily: only the SSR (GET) and action-rerender paths
   // need it, and constructing per call keeps the two call sites from sharing a
   // mutable vnode.
-  const pageTree = () =>
-    h(Layout, null, h(LocationProvider, null, h(Routes, { routes })));
+  const pageTree = () => h(Layout, null, h(Routes, { routes }));
 
   // Construct the route-bound handlers once (their internal registry caches must
   // persist across requests); the binding guard wraps the two that dispatch

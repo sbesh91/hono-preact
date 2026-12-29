@@ -1,5 +1,5 @@
 import type { Context } from 'hono';
-import type { RouteHook } from 'preact-iso';
+import type { RouteHook } from './router.js';
 import type { LoaderRef } from '../define-loader.js';
 import { getRequestHonoContext } from '../cache.js';
 import { registerServerStreamingLoader } from './streaming-ssr.js';

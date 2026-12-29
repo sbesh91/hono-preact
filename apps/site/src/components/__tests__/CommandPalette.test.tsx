@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, fireEvent, cleanup, waitFor } from '@testing-library/preact';
-import { LocationProvider } from 'preact-iso';
+import { LocationProvider } from 'hono-preact/internal/runtime';
 import { CommandPalette } from '../CommandPalette.js';
 import type { DocPage } from '../../llms/generate-docs-index.js';
 

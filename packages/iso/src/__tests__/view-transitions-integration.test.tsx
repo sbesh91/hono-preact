@@ -2,7 +2,10 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { h } from 'preact';
 import { render, fireEvent, cleanup, waitFor } from '@testing-library/preact';
-import { LocationProvider, useLocation } from 'preact-iso';
+import {
+  LocationProvider,
+  useLocation,
+} from '@hono-preact/iso/internal/router';
 import { defineRoutes, Routes } from '../define-routes.js';
 import {
   __dispatchRouteChange,

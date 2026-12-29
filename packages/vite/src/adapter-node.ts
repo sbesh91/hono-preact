@@ -77,9 +77,8 @@ export function nodeAdapter(
       // (via the installed upgrader) and any raw api.ts WS routes (via the public
       // upgradeWebSocket, which reads the same installed upgrader).
       return (
-        `import { serveStatic } from '@hono/node-server/serve-static';\n` +
         `import { Hono } from 'hono';\n` +
-        `import { createNodeWebSocket } from '@hono/node-ws';\n` +
+        `import { createNodeWebSocket, serveStatic } from 'hono-preact/server/internal/node';\n` +
         `import { installWebSocketUpgrader } from 'hono-preact/internal/runtime';\n` +
         `import { installPreloadModules } from 'hono-preact/server/internal/runtime';\n` +
         `import { readFileSync } from 'node:fs';\n` +

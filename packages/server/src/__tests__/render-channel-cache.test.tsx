@@ -12,7 +12,7 @@ import {
   publishToChannel,
   CHANNEL_HEADER,
 } from '@hono-preact/iso/internal';
-import type { RouteHook } from 'preact-iso';
+import type { RouteHook } from '@hono-preact/iso/internal/router';
 import { renderPage } from '../render.js';
 
 /**

@@ -14,7 +14,7 @@ import { render, cleanup, waitFor } from '@testing-library/preact';
 import { defineLoader } from '../define-loader.js';
 import { useLoaderRunner } from '../internal/use-loader-runner.js';
 import { resolveLoaderMode } from '../internal/loader-mode.js';
-import type { RouteHook } from 'preact-iso';
+import type { RouteHook } from '@hono-preact/iso/internal/router';
 
 afterEach(cleanup);
 

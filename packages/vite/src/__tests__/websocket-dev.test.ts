@@ -70,7 +70,7 @@ describe('Node adapter: WebSocket in dev', () => {
 
   beforeAll(async () => {
     // honoPreact() writes its generated server-entry files relative to
-    // process.cwd(), and the entry wrapper's bare imports (@hono/node-server)
+    // process.cwd(), and the entry wrapper's bare imports (hono-preact)
     // resolve through the app's own node_modules. The app is normally run
     // from its own directory (pnpm --filter example-node dev); mirror that so
     // the generated files land under apps/example-node, not the repo root.

@@ -37,7 +37,6 @@ export function generateClientEntrySource(
       ? `import ${JSON.stringify(toPosixSpecifier(opts.cssGlobalAbsPath))};\n`
       : '') +
     `import { h, hydrate } from 'preact';\n` +
-    `import { LocationProvider } from 'preact-iso';\n` +
     `import { Routes, bootClient, preloadRoutes } from 'hono-preact';\n` +
     `import routes from '${opts.routesAbsPath}';\n` +
     `\n` +
@@ -54,9 +53,7 @@ export function generateClientEntrySource(
     // by them, matched between the two. Also part of the clientEntry contract.
     `preloadRoutes(routes).then(() =>\n` +
     `  hydrate(\n` +
-    `    h(LocationProvider, null,\n` +
-    `      h(Routes, { routes })\n` +
-    `    ),\n` +
+    `    h(Routes, { routes }),\n` +
     `    document.getElementById('app')\n` +
     `  )\n` +
     `);\n`
@@ -80,7 +77,6 @@ export function writeClientScanEntry(root: string): string {
   const file = path.resolve(root, GENERATED_CLIENT_SCAN_RELATIVE);
   const source =
     `import 'preact';\n` +
-    `import 'preact-iso';\n` +
     `import 'hono-preact';\n` +
     `import 'hono-preact/internal/runtime';\n`;
   fs.mkdirSync(path.dirname(file), { recursive: true });
