@@ -102,6 +102,7 @@ export const nav: NavArea[] = [
           { title: 'Vite Config', route: '/docs/vite-config' },
           { title: 'Project Structure', route: '/docs/structure' },
           { title: 'Styling', route: '/docs/styling' },
+          { title: 'Testing', route: '/docs/testing' },
           {
             title: 'Composing Hono Middleware',
             route: '/docs/hono-middleware',

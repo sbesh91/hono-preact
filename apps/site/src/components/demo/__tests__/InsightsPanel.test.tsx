@@ -1,9 +1,8 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, screen, cleanup, act } from '@testing-library/preact';
-import { LocationProvider } from 'hono-preact/internal/runtime';
 import type { ComponentChildren } from 'preact';
-import { signal, type LoaderState } from 'hono-preact';
+import { defineRoutes, Routes, signal, type LoaderState } from 'hono-preact';
 import type { ProjectInsights } from '../../../pages/demo/board-insights.js';
 import {
   renderInsightsBody,
@@ -11,10 +10,17 @@ import {
   type InsightsProbe,
 } from '../InsightsPanel.js';
 
-// The mode links render as NavLink, which reads useLocation() from
-// preact-iso's routing context; wrap every render the same way the app does.
-function renderWithLocation(children: ComponentChildren) {
-  return render(<LocationProvider>{children}</LocationProvider>);
+// The mode links render as NavLink, which reads the location, so render inside
+// a route. The view resolves asynchronously; wait for it before asserting.
+async function renderWithLocation(children: ComponentChildren) {
+  const View = () => <div data-testid="view">{children}</div>;
+  const routes = defineRoutes([
+    { path: '/', view: async () => ({ default: View }) },
+  ]);
+  history.replaceState(null, '', '/');
+  const view = render(<Routes routes={routes} />);
+  await screen.findByTestId('view');
+  return view;
 }
 
 const stats: ProjectInsights = {
@@ -27,12 +33,12 @@ const stats: ProjectInsights = {
 afterEach(() => cleanup());
 
 describe('renderInsightsBody', () => {
-  it('renders the stats with no error text on a clean success state', () => {
+  it('renders the stats with no error text on a clean success state', async () => {
     const state = signal<LoaderState<ProjectInsights>>({
       status: 'success',
       data: stats,
     });
-    renderWithLocation(renderInsightsBody(state, null, 'inf', {}));
+    await renderWithLocation(renderInsightsBody(state, null, 'inf', {}));
 
     expect(screen.getByText('7')).toBeTruthy();
     expect(screen.getByText(/Backlog:/)).toBeTruthy();
@@ -44,23 +50,23 @@ describe('renderInsightsBody', () => {
   // Regression pin for d45dcee9: a stale error (a refresh that failed over
   // already-loaded stats) must keep the stats mounted AND surface the inline
   // failure text, rather than unmounting the panel's content.
-  it('keeps the stats mounted and shows the inline failure on a stale error', () => {
+  it('keeps the stats mounted and shows the inline failure on a stale error', async () => {
     const boom = new Error('boom');
     const state = signal<LoaderState<ProjectInsights>>({
       status: 'error',
       error: boom,
       data: stats,
     });
-    renderWithLocation(renderInsightsBody(state, boom, 'inf', {}));
+    await renderWithLocation(renderInsightsBody(state, boom, 'inf', {}));
 
     expect(screen.getByText('7')).toBeTruthy();
     expect(screen.getByText('5d')).toBeTruthy();
     expect(screen.getByText(/refresh failed: boom/)).toBeTruthy();
   });
 
-  it('renders the computing line while loading', () => {
+  it('renders the computing line while loading', async () => {
     const state = signal<LoaderState<ProjectInsights>>({ status: 'loading' });
-    renderWithLocation(renderInsightsBody(state, null, 'inf', {}));
+    await renderWithLocation(renderInsightsBody(state, null, 'inf', {}));
 
     expect(screen.getByText(/Computing insights/)).toBeTruthy();
   });
@@ -68,12 +74,12 @@ describe('renderInsightsBody', () => {
   // Pin for the query-knob composition in boardHref: the deep-analysis link
   // must carry the current ?priority= filter forward alongside ?insights=deep,
   // not drop it.
-  it('threads the current priority filter into the deep-analysis link', () => {
+  it('threads the current priority filter into the deep-analysis link', async () => {
     const state = signal<LoaderState<ProjectInsights>>({
       status: 'success',
       data: stats,
     });
-    renderWithLocation(
+    await renderWithLocation(
       renderInsightsBody(state, null, 'inf', { priority: 'high' })
     );
 
@@ -85,12 +91,12 @@ describe('renderInsightsBody', () => {
 
   // Pin for the same composition on the way back: the "back to quick
   // insights" link must keep the priority filter and drop only ?insights=.
-  it('threads the current priority filter into the back-to-quick link', () => {
+  it('threads the current priority filter into the back-to-quick link', async () => {
     const state = signal<LoaderState<ProjectInsights>>({
       status: 'success',
       data: { ...stats, mode: 'deep' },
     });
-    renderWithLocation(
+    await renderWithLocation(
       renderInsightsBody(state, null, 'inf', { priority: 'high' })
     );
 
@@ -110,7 +116,7 @@ describe('renderInsightsBody', () => {
 // which is the trap the umbrella review found across this branch's own suite:
 // "granularity" tests that measured the parent, which subscribes to nothing.
 describe('per-stat granularity', () => {
-  function mount(initial: ProjectInsights) {
+  async function mount(initial: ProjectInsights) {
     const state = signal<LoaderState<ProjectInsights>>({
       status: 'success',
       data: initial,
@@ -123,7 +129,7 @@ describe('per-stat granularity', () => {
       modeLink: () => (modeLink += 1),
       strip: () => (strip += 1),
     };
-    renderWithLocation(renderInsightsBody(state, null, 'inf', {}, probe));
+    await renderWithLocation(renderInsightsBody(state, null, 'inf', {}, probe));
     const counts = (): Record<string, number> => ({
       ...cells,
       __strip: strip,
@@ -133,7 +139,7 @@ describe('per-stat granularity', () => {
   }
 
   it('re-renders only the stats whose numbers changed', async () => {
-    const { state, counts } = mount(stats);
+    const { state, counts } = await mount(stats);
     const before = counts();
 
     // One task moves backlog -> done. `total`, `in_progress`, `in_review`,
@@ -167,7 +173,7 @@ describe('per-stat granularity', () => {
   });
 
   it('re-renders nothing on a reload that returns identical numbers', async () => {
-    const { state, counts } = mount(stats);
+    const { state, counts } = await mount(stats);
     const before = counts();
 
     // The stale-while-revalidate churn a reload actually produces: the status

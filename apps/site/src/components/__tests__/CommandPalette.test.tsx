@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
-import { describe, it, expect, afterEach } from 'vitest';
+import { useEffect } from 'preact/hooks';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, fireEvent, cleanup, waitFor } from '@testing-library/preact';
-import { LocationProvider } from 'hono-preact/internal/runtime';
+import { defineRoutes, Routes } from 'hono-preact';
 import { CommandPalette } from '../CommandPalette.js';
 import type { DocPage } from '../../llms/generate-docs-index.js';
 
@@ -16,12 +17,22 @@ const pages: DocPage[] = [
   { title: 'Streaming', route: '/docs/streaming', headings: [] },
 ];
 
-function setup() {
-  return render(
-    <LocationProvider>
-      <CommandPalette pages={pages} />
-    </LocationProvider>
-  );
+// Runs after the palette's own effects, so its Cmd+K listener is in place.
+const mounted = vi.fn();
+const View = () => {
+  useEffect(() => mounted(), []);
+  return <CommandPalette pages={pages} />;
+};
+const routes = defineRoutes([
+  { path: '*', view: async () => ({ default: View }) },
+]);
+
+async function setup() {
+  mounted.mockClear();
+  history.replaceState(null, '', '/docs');
+  const view = render(<Routes routes={routes} />);
+  await waitFor(() => expect(mounted).toHaveBeenCalled());
+  return view;
 }
 
 // The Dialog keeps its <dialog> (and content) mounted when closed and toggles
@@ -32,14 +43,14 @@ const dialogState = () =>
 
 describe('CommandPalette', () => {
   it('opens on Cmd+K', async () => {
-    setup();
+    await setup();
     expect(dialogState()).toBe('closed');
     fireEvent.keyDown(window, { key: 'k', metaKey: true });
     await waitFor(() => expect(dialogState()).toBe('open'));
   });
 
   it('opens from the trigger button and filters by query', async () => {
-    const { getByRole, getByLabelText, findByText } = setup();
+    const { getByRole, getByLabelText, findByText } = await setup();
     fireEvent.click(getByRole('button', { name: /search/i }));
     const input = getByLabelText('Search documentation') as HTMLInputElement;
     fireEvent.input(input, { target: { value: 'stream' } });
@@ -47,7 +58,7 @@ describe('CommandPalette', () => {
   });
 
   it('closes the whole palette on a single Escape', async () => {
-    const { getByLabelText } = setup();
+    const { getByLabelText } = await setup();
     fireEvent.keyDown(window, { key: 'k', metaKey: true });
     await waitFor(() => expect(dialogState()).toBe('open'));
     fireEvent.keyDown(getByLabelText('Search documentation'), {
@@ -57,7 +68,7 @@ describe('CommandPalette', () => {
   });
 
   it('navigates and closes when a result row is clicked (mouse path)', async () => {
-    const { getByRole, getByText } = setup();
+    const { getByRole, getByText } = await setup();
     fireEvent.click(getByRole('button', { name: /search/i }));
     await waitFor(() => expect(dialogState()).toBe('open'));
     // Empty query lists every page; click one with the mouse.
@@ -66,7 +77,7 @@ describe('CommandPalette', () => {
   });
 
   it('does not let list-typeahead capture printable keys from the input', async () => {
-    const { getByLabelText } = setup();
+    const { getByLabelText } = await setup();
     fireEvent.keyDown(window, { key: 'k', metaKey: true });
     const input = await waitFor(() => getByLabelText('Search documentation'));
     // 's' matches the list rows ("Server Loaders"/"Streaming"); with
@@ -77,7 +88,7 @@ describe('CommandPalette', () => {
   });
 
   it('moves the highlight with ArrowDown and selects it with Enter', async () => {
-    const { getByLabelText, getByText } = setup();
+    const { getByLabelText, getByText } = await setup();
     fireEvent.keyDown(window, { key: 'k', metaKey: true });
     const input = await waitFor(() => getByLabelText('Search documentation'));
     // Empty query lists [Server Loaders, Streaming]; the first is active.
@@ -91,7 +102,7 @@ describe('CommandPalette', () => {
   });
 
   it('shows the empty state for a query with no matches', async () => {
-    const { getByRole, getByLabelText, findByText } = setup();
+    const { getByRole, getByLabelText, findByText } = await setup();
     fireEvent.click(getByRole('button', { name: /search/i }));
     const input = getByLabelText('Search documentation') as HTMLInputElement;
     fireEvent.input(input, { target: { value: 'zzzzz' } });

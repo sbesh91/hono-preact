@@ -91,6 +91,8 @@ it('returns the movie', async () => {
 
 `createCaller(c)` reuses an already-open request scope if one exists, and otherwise opens a fresh scope bound to `c`. In a test there is normally no active scope, so it runs standalone; inside a live handler `ctx.call` goes through the same mechanism and reuses the request's active scope automatically.
 
+To test the page or component that uses the data, see [Testing](/docs/testing).
+
 ## Streaming loaders and actions
 
 Streaming refs are first-class through the same `call` surface. Calling a streaming loader runs its middleware and schema coercion up front, then resolves to the loader's async generator; iterate it to run the loader body. Pass `signal` to end the stream from the caller's side:
