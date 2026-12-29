@@ -4,19 +4,19 @@ import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const agentsDir = resolve(here, '..', 'templates', 'agents');
+const agentsDir = resolve(here, '..', 'agents');
 
 const skillsDir = resolve(agentsDir, 'skills');
-const agentsMd = readFileSync(resolve(agentsDir, 'AGENTS.md'), 'utf8');
+const guide = readFileSync(resolve(agentsDir, 'guide.md'), 'utf8');
 const skillFiles = readdirSync(skillsDir).filter((f) => f.endsWith('.md'));
-const linked = [...agentsMd.matchAll(/agents\/skills\/([a-z0-9-]+\.md)/g)].map(
+const linked = [...guide.matchAll(/`skills\/([a-z0-9-]+\.md)`/g)].map(
   (m) => m[1]
 );
 
-describe('AGENTS.md recipe index', () => {
+describe('guide.md recipe index', () => {
   it('links every recipe file', () => {
     for (const f of skillFiles) {
-      expect(linked, `recipe ${f} is not linked from AGENTS.md`).toContain(f);
+      expect(linked, `recipe ${f} is not linked from guide.md`).toContain(f);
     }
   });
   it('every recipe link resolves to a real file', () => {
@@ -51,15 +51,15 @@ describe('recipes teach current idioms', () => {
   });
 
   // redirect/deny are exported from the hono-preact root (the recipes import
-  // them there); AGENTS.md must not imply they live only on hono-preact/page.
-  it('AGENTS.md lists redirect and deny on the root entry point', () => {
+  // them there); guide.md must not imply they live only on hono-preact/page.
+  it('guide.md lists redirect and deny on the root entry point', () => {
     // The root bullet wraps across lines; slice from its start to the
     // hono-preact/page bullet and assert within that span.
-    const start = agentsMd.indexOf('- `hono-preact` -');
-    const end = agentsMd.indexOf('- `hono-preact/page`');
+    const start = guide.indexOf('- `hono-preact` -');
+    const end = guide.indexOf('- `hono-preact/page`');
     expect(start).toBeGreaterThanOrEqual(0);
     expect(end).toBeGreaterThan(start);
-    const rootBullet = agentsMd.slice(start, end);
+    const rootBullet = guide.slice(start, end);
     expect(rootBullet).toContain('`redirect`');
     expect(rootBullet).toContain('`deny`');
   });

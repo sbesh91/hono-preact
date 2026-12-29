@@ -82,4 +82,4 @@
 ## Reference
 
 - Routing in depth: see "Adding Pages" and "The Route Table" in `../llms-full.txt`.
-- Framework conventions: `../../AGENTS.md`.
+- Framework conventions: `../guide.md`.

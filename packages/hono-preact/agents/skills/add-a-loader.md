@@ -106,4 +106,4 @@
 ## Reference
 
 - Loaders in depth: see "Server Loaders" and "Loading States" in `../llms-full.txt`.
-- Framework conventions: `../../AGENTS.md`.
+- Framework conventions: `../guide.md`.

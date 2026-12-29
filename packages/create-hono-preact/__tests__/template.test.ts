@@ -4,6 +4,7 @@ import {
   rmSync,
   readFileSync,
   existsSync,
+  readdirSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -84,24 +85,31 @@ describe('substituteName', () => {
 });
 
 describe('copyAgentGuidance', () => {
-  it('creates root files and agents/ subtree when absent', async () => {
+  it('creates only AGENTS.md and CLAUDE.md when absent', async () => {
     const agentsDir = resolve(here, '..', 'templates', 'agents');
     const results = await copyAgentGuidance(agentsDir, target, {
       force: false,
     });
-    expect(existsSync(join(target, 'AGENTS.md'))).toBe(true);
-    expect(existsSync(join(target, 'CLAUDE.md'))).toBe(true);
-    expect(existsSync(join(target, 'agents', 'llms-full.txt'))).toBe(true);
-    expect(existsSync(join(target, 'agents', 'skills', 'add-a-page.md'))).toBe(
-      true
-    );
-    const createdFiles = results
-      .filter((r) => r.action === 'created')
-      .map((r) => r.file);
-    expect(createdFiles).toContain('AGENTS.md');
-    expect(createdFiles).toContain('CLAUDE.md');
-    expect(createdFiles).toContain(join('agents', 'llms-full.txt'));
+    expect(readdirSync(target).sort()).toEqual(['AGENTS.md', 'CLAUDE.md']);
+    expect(results).toEqual([
+      { file: 'AGENTS.md', action: 'created' },
+      { file: 'CLAUDE.md', action: 'created' },
+    ]);
   });
+
+  // Generated apps keep this path for good, so it must exist in the package.
+  it.each(['AGENTS.md', 'CLAUDE.md'])(
+    '%s names a guide that hono-preact ships',
+    (file) => {
+      const text = readFileSync(
+        resolve(here, '..', 'templates', 'agents', file),
+        'utf8'
+      );
+      const path = /node_modules\/(hono-preact\/[\w./-]+\.md)/.exec(text)?.[1];
+      expect(path).toBe('hono-preact/agents/guide.md');
+      expect(existsSync(resolve(here, '../..', path ?? ''))).toBe(true);
+    }
+  );
 
   it('skips an existing file without force', async () => {
     const agentsDir = resolve(here, '..', 'templates', 'agents');

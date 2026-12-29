@@ -340,7 +340,7 @@ function printHelp() {
 Scaffold a new hono-preact app.
 
 Commands:
-  add-agents [--force]          Add AGENTS.md, CLAUDE.md, and agent recipes to an existing project
+  add-agents [--force]          Add AGENTS.md and CLAUDE.md to an existing project
 
 Options:
   --adapter <cloudflare|node>   pick the deployment target (default: cloudflare)

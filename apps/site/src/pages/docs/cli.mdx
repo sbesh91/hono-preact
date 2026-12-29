@@ -55,10 +55,23 @@ If you added hono-preact to a project you did not scaffold (for example with
 npx create-hono-preact add-agents
 ```
 
-It writes `AGENTS.md` (framework conventions for any AI coding agent), a one-line `CLAUDE.md` pointer, an `agents/skills/` directory of step-by-step recipes (add a page, a loader, an action, a guard), and `agents/llms-full.txt` (the full documentation bundled for offline reference). Existing files are left untouched unless you pass `--force`.
+It writes two short files that point to the guide inside the installed
+`hono-preact` package:
 
-| Flag      | Default | Description                                                                                 |
-| --------- | ------- | ------------------------------------------------------------------------------------------- |
-| `--force` | off     | Overwrite existing files (AGENTS.md, CLAUDE.md, agents/skills/\*.md, agents/llms-full.txt). |
+- `AGENTS.md` tells any AI coding agent to read
+  `node_modules/hono-preact/agents/guide.md`.
+- `CLAUDE.md` loads `AGENTS.md` and the guide into Claude Code.
+
+The guide covers the framework's conventions. Next to it are step-by-step
+recipes (add a page, a loader, an action, a guard) and `llms-full.txt`, the full
+documentation for offline reference. All of it matches the version of
+`hono-preact` you have installed, so upgrading the package upgrades the guidance.
+
+Add your own project's instructions to either file. Existing files are left
+untouched unless you pass `--force`.
+
+| Flag      | Default | Description                            |
+| --------- | ------- | -------------------------------------- |
+| `--force` | off     | Overwrite `AGENTS.md` and `CLAUDE.md`. |
 
 See [Quick Start](./quick-start) for the full walkthrough.

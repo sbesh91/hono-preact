@@ -188,8 +188,8 @@ These ride on top of the six lenses and have each blocked a merge before.
   symbol must update `apps/site/src/pages/docs/` in the same PR (the
   `keep-docs-fresh` hook warns on this). Regenerate the bundled docs corpus
   (`pnpm gen:agents-corpus`). Note the appendix-sync gate checks subpaths, not
-  export names, so a stale `AGENTS.md` export list can pass CI green; check it by
-  hand.
+  export names, so a stale export list in
+  `packages/hono-preact/agents/guide.md` can pass CI green; check it by hand.
 
 ## Pre-merge gate: CI parity
 
