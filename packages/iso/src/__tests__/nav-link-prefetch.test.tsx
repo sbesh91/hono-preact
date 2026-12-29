@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, fireEvent, cleanup } from '@testing-library/preact';
-import { LocationProvider } from 'preact-iso';
+import { LocationProvider } from '@hono-preact/iso/internal/router';
 import { NavLink } from '../nav-link.js';
 import type { AnyLoaderRef } from '../define-loader.js';
 

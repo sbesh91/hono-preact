@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, it, expect } from 'vitest';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/preact';
-import { LocationProvider } from 'preact-iso';
+import { LocationProvider } from '@hono-preact/iso/internal/router';
 import { matchPath, useRouteMatch, useRouteActive } from '../route-active.js';
 
 describe('matchPath', () => {

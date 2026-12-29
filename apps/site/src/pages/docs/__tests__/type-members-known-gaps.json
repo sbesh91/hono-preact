@@ -187,6 +187,9 @@
     "UseSocketResult.status",
     "ValidationIssue.message",
     "ValidationIssue.path",
+    "ViewProps.path",
+    "ViewProps.pathParams",
+    "ViewProps.searchParams",
     "WrapperProps.children",
     "WrapperProps.id"
   ],

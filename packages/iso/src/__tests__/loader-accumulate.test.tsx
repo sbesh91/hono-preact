@@ -7,9 +7,9 @@
 // streaming union, i.e. a hydration mismatch rather than a visible failure.
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, cleanup, waitFor } from '@testing-library/preact';
-import type { RouteHook } from 'preact-iso';
-import { LocationProvider } from 'preact-iso';
-import { prerender } from 'preact-iso/prerender';
+import type { RouteHook } from '@hono-preact/iso/internal/router';
+import { LocationProvider } from '@hono-preact/iso/internal/router';
+import prerender from 'preact-iso/prerender';
 import { defineLoader, makeLoaderRef } from '../define-loader.js';
 import { useLoaderRunner } from '../internal/use-loader-runner.js';
 import { resolveLoaderMode } from '../internal/loader-mode.js';

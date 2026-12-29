@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
-import { LocationProvider } from 'preact-iso';
+import { LocationProvider } from '@hono-preact/iso/internal/router';
 import { defineRoutes, Routes } from '@hono-preact/iso';
 import { renderPage } from '../render.js';
 

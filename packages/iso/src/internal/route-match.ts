@@ -1,10 +1,8 @@
-import type { RouteHook } from 'preact-iso';
+import { exec, type RouteHook, type RouterProps } from './router.js';
 import {
   composeUse,
   deriveLayoutLocation,
-  matchPattern,
   subtreePatternOf,
-  type RouterProps,
   type LazyServerImport,
   type RouteDef,
 } from '../define-routes.js';
@@ -93,7 +91,7 @@ export function matchRouteBranch(
         pathParams: { ...pathParams },
         rest: '',
       };
-      if (!matchPattern(rest, entry.path, props)) continue;
+      if (!exec(rest, entry.path, props)) continue;
       const server = entry.def.server || undefined;
       if (entry.def.view) {
         branch.push({

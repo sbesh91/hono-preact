@@ -669,7 +669,9 @@ export interface RoomRef<Incoming, Outgoing, State, Params> {
 
 ### Route
 
-Route (re-export from 'preact-iso')
+```ts
+export declare function Route<P>(props: RouteProps<P> & Partial<P>): VNode;
+```
 
 ### RouteBinder
 
@@ -737,7 +739,19 @@ export type RouteUseElement = ServerMiddleware<Scope> | ClientMiddleware | Strea
 
 ### Router
 
-Router (re-export from 'preact-iso')
+```ts
+export declare function Router({ children, ...props }: {
+    onRouteChange?: (url: string) => void;
+    onLoadEnd?: (url: string) => void;
+    onLoadStart?: (url: string) => void;
+    children?: ComponentChildren;
+}): VNode<import("preact").Attributes & {
+    children: VNode<any>[];
+    onRouteChange?: (url: string) => void;
+    onLoadEnd?: (url: string) => void;
+    onLoadStart?: (url: string) => void;
+}>;
+```
 
 ### Routes
 
@@ -1170,7 +1184,11 @@ export type ValidationIssue = {
 ### ViewProps
 
 ```ts
-export type ViewProps = RouteHook;
+export interface ViewProps {
+    path: string;
+    searchParams: Params;
+    pathParams: Params;
+}
 ```
 
 ### ViewTransitionEvent (type only)
@@ -1451,7 +1469,7 @@ export declare function isTimeout(value: unknown): value is TimeoutOutcome;
 
 ### lazy
 
-lazy (re-export from 'preact-iso')
+lazy (re-export from 'preact-iso/lazy')
 
 ### liveStream
 
@@ -1586,7 +1604,9 @@ useLink (re-export from 'hoofd/preact')
 
 ### useLocation
 
-useLocation (re-export from 'preact-iso')
+```ts
+export declare const useLocation: () => LocationHook;
+```
 
 ### useMeta
 
@@ -1639,7 +1659,9 @@ export declare function useRoom<R extends AnyRoomRefShape>(ref: R, ...args: UseR
 
 ### useRoute
 
-useRoute (re-export from 'preact-iso')
+```ts
+export declare const useRoute: () => RouteHook;
+```
 
 ### useRouteActive
 
@@ -2352,6 +2374,17 @@ export type LoaderSchemaOptions = {
 export type LoaderUse<T, Streaming extends boolean> = Use<'loader', Streaming, T, void>;
 ```
 
+### LocationHook
+
+```ts
+export interface LocationHook {
+    url: string;
+    path: string;
+    searchParams: Params;
+    route: (url: string, replace?: boolean) => void;
+}
+```
+
 ### NodeDevServerOptions
 
 ```ts
@@ -2440,6 +2473,12 @@ type ParamFrom<Seg extends string> = StripModifier<Seg> extends {
 
 ```ts
 type ParamNameChar = 'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'h' | 'i' | 'j' | 'k' | 'l' | 'm' | 'n' | 'o' | 'p' | 'q' | 'r' | 's' | 't' | 'u' | 'v' | 'w' | 'x' | 'y' | 'z' | 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H' | 'I' | 'J' | 'K' | 'L' | 'M' | 'N' | 'O' | 'P' | 'Q' | 'R' | 'S' | 'T' | 'U' | 'V' | 'W' | 'X' | 'Y' | 'Z' | '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | '_';
+```
+
+### Params
+
+```ts
+type Params = Record<string, string>;
 ```
 
 ### Params
@@ -2557,6 +2596,12 @@ type RoomRefShape<Incoming, Outgoing, State, Params> = {
     readonly __state?: State;
     readonly __params?: Params;
 };
+```
+
+### RouteHook
+
+```ts
+export type RouteHook = ViewProps;
 ```
 
 ### RoutePattern

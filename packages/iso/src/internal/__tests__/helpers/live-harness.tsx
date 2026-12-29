@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { vi } from 'vitest';
-import { LocationProvider } from 'preact-iso';
+import { LocationProvider } from '@hono-preact/iso/internal/router';
 import { makeLoaderRef } from '../../../define-loader.js';
 import { Loader } from '../../loader.js';
 import { useReload } from '../../../reload-context.js';

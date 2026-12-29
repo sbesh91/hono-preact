@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, waitFor, cleanup, act } from '@testing-library/preact';
 import { useEffect, useRef } from 'preact/hooks';
-import { LocationProvider } from 'preact-iso';
+import { LocationProvider } from '@hono-preact/iso/internal/router';
 import { makeLoaderRef } from '../define-loader.js';
 import { useReload } from '../reload-context.js';
 import { RouteLocationsProvider } from '../internal/route-locations.js';

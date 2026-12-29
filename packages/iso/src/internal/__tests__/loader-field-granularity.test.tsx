@@ -6,7 +6,7 @@ import type { JSX } from 'preact';
 import { defineLoader } from '../../define-loader.js';
 import { Loader } from '../loader.js';
 import { useReload } from '../../reload-context.js';
-import type { RouteHook } from 'preact-iso';
+import type { RouteHook } from '@hono-preact/iso/internal/router';
 
 const loc = {
   path: '/',

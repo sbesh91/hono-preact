@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, cleanup, waitFor } from '@testing-library/preact';
-import { LocationProvider } from 'preact-iso';
+import { LocationProvider } from 'hono-preact/internal/runtime';
 import { useTitle } from 'hono-preact';
 import DemoLayout from '../demo-layout.js';
 

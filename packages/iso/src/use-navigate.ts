@@ -1,5 +1,5 @@
 import { useCallback } from 'preact/hooks';
-import { useLocation } from 'preact-iso';
+import { useLocation } from './internal/router.js';
 import { skipNextNavTransition } from './internal/route-change.js';
 
 export interface NavigateOptions {

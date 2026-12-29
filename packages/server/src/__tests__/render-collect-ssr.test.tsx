@@ -24,7 +24,7 @@ import {
   LoaderDataContext,
 } from '@hono-preact/iso/internal';
 import { useContext } from 'preact/hooks';
-import type { RouteHook } from 'preact-iso';
+import type { RouteHook } from '@hono-preact/iso/internal/router';
 
 async function readBody(res: Response): Promise<string> {
   if (!res.body) return await res.text();

@@ -15,7 +15,7 @@ import {
   Route,
   useLocation,
   type RouteHook,
-} from 'preact-iso';
+} from '@hono-preact/iso/internal/router';
 import { h } from 'preact';
 import { useEffect } from 'preact/hooks';
 import { defineClientMiddleware } from '../../define-middleware.js';

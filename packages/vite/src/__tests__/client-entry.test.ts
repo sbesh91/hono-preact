@@ -33,7 +33,7 @@ describe('generateClientEntrySource', () => {
     });
 
     expect(src).toContain(`import { h, hydrate } from 'preact';`);
-    expect(src).toContain(`import { LocationProvider } from 'preact-iso';`);
+    expect(src).not.toContain('preact-iso');
     expect(src).toContain(
       `import { Routes, bootClient, preloadRoutes } from 'hono-preact';`
     );

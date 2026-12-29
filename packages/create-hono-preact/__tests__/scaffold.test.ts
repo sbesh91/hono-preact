@@ -49,9 +49,6 @@ describe('scaffold', () => {
     expect(pkg.devDependencies).not.toHaveProperty('@hono/node-server');
     expect(pkg.scripts).toHaveProperty('deploy');
     expect(pkg.dependencies).not.toHaveProperty('hono-preact-ui');
-    // hoofd is a required peer of hono-preact; it must be a direct dep so
-    // package managers that do not auto-install peers still resolve it.
-    expect(pkg.dependencies).toHaveProperty('hoofd');
     expect(pkg.name).toBe('cf');
     // The bundled agent recipes verify with `pnpm typecheck`.
     expect(pkg.scripts.typecheck).toBe('tsc --noEmit');
@@ -62,9 +59,24 @@ describe('scaffold', () => {
     await scaffold(target, { adapter: 'node', ui: false }, templatesRoot);
     expect(existsSync(join(target, 'wrangler.jsonc'))).toBe(false);
     const pkg = readPkg(target);
-    expect(pkg.devDependencies).toHaveProperty('@hono/node-server');
     expect(pkg.devDependencies).not.toHaveProperty('wrangler');
     expect(pkg.scripts).toHaveProperty('start');
+  });
+
+  // An app's manifest is the app's own: it lists what the app uses, and
+  // hono-preact owns the libraries it integrates.
+  it.each([
+    ['node', []],
+    ['cloudflare', ['@cloudflare/vite-plugin', 'wrangler']],
+  ] as const)('%s: lists only what the app uses', async (adapter, extra) => {
+    const target = join(workDir, `deps-${adapter}`);
+    await scaffold(target, { adapter, ui: false }, templatesRoot);
+    const pkg = readPkg(target);
+    expect(
+      Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).sort()
+    ).toEqual(
+      [...extra, 'hono', 'hono-preact', 'preact', 'typescript', 'vite'].sort()
+    );
   });
 
   it('ui on: adds hono-preact-ui and a Dialog import in home.tsx', async () => {

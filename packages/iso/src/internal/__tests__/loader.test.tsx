@@ -2,7 +2,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, act, cleanup, waitFor } from '@testing-library/preact';
 import { useState } from 'preact/hooks';
-import { LocationProvider, type RouteHook } from 'preact-iso';
+import {
+  LocationProvider,
+  type RouteHook,
+} from '@hono-preact/iso/internal/router';
 import {
   defineLoader,
   _defineRouteLoader,

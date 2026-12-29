@@ -1,6 +1,6 @@
 import { it, expect } from 'vitest';
 import { Hono } from 'hono';
-import type { RouteHook } from 'preact-iso';
+import type { RouteHook } from '@hono-preact/iso/internal/router';
 import { defineLoader } from '@hono-preact/iso';
 import { Loader } from '@hono-preact/iso/internal';
 import { renderPage } from '../render.js';

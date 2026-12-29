@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import type { JSX } from 'preact';
 import { defineApp, defineLoader } from '@hono-preact/iso';
 import { Loader } from '@hono-preact/iso/internal';
-import type { RouteHook } from 'preact-iso';
+import type { RouteHook } from '@hono-preact/iso/internal/router';
 import { renderPage } from '../render.js';
 import { SPECULATION_RULES_TAG } from '../speculation-rules.js';
 

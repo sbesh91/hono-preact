@@ -39,33 +39,28 @@ const EXTERNAL_COUNTING_SIGNALS = EXTERNAL.filter(
   (e) => !e.startsWith('@preact/signals')
 );
 
-// Budget, gzip bytes. Measured at 5,495 B when this was written, with
-// @preact/signals reachable from no core module. The headroom (~700 B) absorbs
-// ordinary churn in the eight core modules; the ~3,300 B that @preact/signals
-// would add blows straight through it.
+// Budget, gzip bytes. Measured at 7,564 B, with @preact/signals reachable from
+// no core module and the router counted, since hono-preact brings it. The
+// headroom (~640 B) absorbs ordinary churn in the eight core modules; the
+// ~3,600 B that @preact/signals would add blows straight through it.
 //
 // Raising this is a deliberate act, not a rebase chore: put the new measured
 // number and the reason in the commit message. If it is being raised because
 // signals reached core, the fix is the import, not the budget.
-const CORE_BUDGET_BYTES = 6_200;
+const CORE_BUDGET_BYTES = 8_200;
 // core + `FEATURE_MODULES.runtime`, the real always-loaded floor. Measured at
-// 8,249 B with the session-channel client store gated behind an actual
-// `defineSessionChannel()` call (#400): the always-loaded RPC paths now reach
-// the store through an inert seam (`internal/channel-sink.js`), so an app that
-// declares no channel ships neither the store, the wire decoder, nor the
-// document hydrate. That reverts the 8,400 -> 8,600 raise #399 needed.
-//
-// 8,249 B is the same number a pre-#398 build measures under today's probe, so
-// the store's cost is gone rather than moved. It does not match the 7,961 B
-// #399 recorded because the probe itself changed in #383 (eager/deferred split
-// rather than concatenating every chunk); only measurements from one probe
-// version are comparable to each other.
+// 10,163 B with the router counted and the session-channel client store gated
+// behind an actual `defineSessionChannel()` call (#400): the always-loaded RPC
+// paths reach the store through an inert seam (`internal/channel-sink.js`), so
+// an app that declares no channel ships neither the store, the wire decoder,
+// nor the document hydrate. Only measurements from one probe version are
+// comparable to each other.
 //
 // The headroom here matches CORE_BUDGET's (a few hundred bytes for ordinary
-// growth, far under the ~3,300 B a signals import would add). If this is ever
+// growth, far under the ~3,600 B a signals import would add). If this is ever
 // being raised because signals reached the runtime bucket, the fix is the
 // import, not the budget.
-const FLOOR_BUDGET_BYTES = 8_500;
+const FLOOR_BUDGET_BYTES = 10_400;
 
 describe('always-loaded core size floor', () => {
   it('has a built dist to measure', () => {

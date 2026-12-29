@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, afterEach } from 'vitest';
 import { Fragment, h, type ComponentChildren } from 'preact';
-import { useLocation } from 'preact-iso';
+import { useLocation } from '@hono-preact/iso/internal/router';
 import { act, render, cleanup } from '@testing-library/preact';
-import { LocationProvider } from 'preact-iso';
+import { LocationProvider } from '@hono-preact/iso/internal/router';
 import { defineRoutes, Routes } from '../define-routes.js';
 import { contentRoutes } from '../content-routes.js';
 

@@ -11,6 +11,8 @@ export default defineConfig({
     alias: [
       { find: 'hono-preact/internal/runtime', replacement: resolve(__dirname, '../../packages/hono-preact/src/internal-runtime.ts') },
       { find: 'hono-preact/internal', replacement: resolve(__dirname, '../../packages/hono-preact/src/internal.ts') },
+      { find: 'hono-preact/server/internal/node', replacement: resolve(__dirname, '../../packages/hono-preact/src/server-internal-node.ts') },
+      { find: '@hono-preact/server/internal/node', replacement: resolve(__dirname, '../../packages/server/src/internal-node.ts') },
       { find: 'hono-preact/server/internal/runtime', replacement: resolve(__dirname, '../../packages/hono-preact/src/server-internal-runtime.ts') },
       { find: 'hono-preact/server', replacement: resolve(__dirname, '../../packages/hono-preact/src/server.ts') },
       { find: 'hono-preact/vite', replacement: resolve(__dirname, '../../packages/hono-preact/src/vite.ts') },

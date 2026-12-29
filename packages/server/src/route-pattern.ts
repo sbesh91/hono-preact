@@ -1,3 +1,5 @@
+import { toUrlPattern } from '@hono-preact/iso/internal/runtime';
+
 function segmentsOf(path: string): string[] {
   return path.split('/').filter((s) => s !== '');
 }
@@ -7,7 +9,7 @@ function segmentsOf(path: string): string[] {
  * params substituted) matches `pattern`. Mirrors preact-iso's `exec` route
  * grammar so the server resolver agrees with the client router:
  *
- *   literal   segment must equal the URL segment
+ *   literal   segment, as a URL encodes it, must equal the URL segment
  *   :param    required single segment (needs a value)
  *   :param?   optional single segment (matches with or without a value)
  *   :param*   rest, zero-or-more trailing segments (matches an empty remainder)
@@ -23,7 +25,7 @@ export function urlPathMatchesPattern(
   urlPath: string,
   pattern: string
 ): boolean {
-  const ps = segmentsOf(pattern);
+  const ps = segmentsOf(toUrlPattern(pattern));
   const us = segmentsOf(urlPath);
   const len = Math.max(ps.length, us.length);
   for (let i = 0; i < len; i++) {

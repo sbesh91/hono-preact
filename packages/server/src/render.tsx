@@ -1,7 +1,8 @@
 import type { Context } from 'hono';
 import type { VNode } from 'preact';
 import { createDispatcher, HoofdProvider } from 'hoofd/preact';
-import { prerender, locationStub } from 'preact-iso/prerender';
+import { locationStub } from 'preact-iso/prerender';
+import { renderToStringAsync } from 'preact-render-to-string';
 // Side-effect import, and it must stay one. `@preact/signals`' Preact adapter
 // installs its `options.__r` hook when this module is EVALUATED, and that hook
 // is what sets the adapter's `currentComponent` for `useSignal`/`useComputed`.
@@ -222,7 +223,7 @@ export async function renderPage(
               // plus a stranded second one, and the preload scanner never sees
               // late head tags. Any design that streams the shell must await
               // the data feeding the head before the first byte (#379).
-              const rendered = await prerender(
+              const html = await renderToStringAsync(
                 <ActionResultContext.Provider
                   value={buildActionResultContext()}
                 >
@@ -244,7 +245,7 @@ export async function renderPage(
               const serverDeny = takeServerDeny();
               return {
                 kind: 'value',
-                html: rendered.html,
+                html,
                 streamingLoaders: loaders,
                 serverDeny,
               };
