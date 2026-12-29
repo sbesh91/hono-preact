@@ -33,6 +33,10 @@ import { foldStream } from './internal/loader-signal.js';
 import { useComputed } from '@preact/signals';
 import type { ReadonlySignal } from '@preact/signals';
 export type { StreamStatus, LoaderState, StreamState } from './loader-state.js';
+export {
+  isInternalLoaderRef,
+  toInternalLoaderRef,
+} from './internal/loader-ref.js';
 
 /**
  * The marker that selects the STANDALONE shape of `LoaderCtx`. It is the
@@ -340,34 +344,6 @@ export interface InternalLoaderRef<
    * advertised at the consumer rather than hidden behind `unknown`.
    */
   readonly use: ReadonlyArray<Middleware | StreamObserver<unknown, never>>;
-}
-
-export function isInternalLoaderRef<T, Live extends boolean>(
-  value: LoaderRef<T, Live>
-): value is InternalLoaderRef<T, Live>;
-export function isInternalLoaderRef(
-  value: unknown
-): value is InternalLoaderRef<unknown, boolean>;
-export function isInternalLoaderRef(value: unknown): boolean {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'fn' in value &&
-    '__id' in value
-  );
-}
-
-/** The framework's view of a public ref. Call it once, where the ref enters. */
-export function toInternalLoaderRef<T, Live extends boolean>(
-  ref: LoaderRef<T, Live>
-): InternalLoaderRef<T, Live> {
-  if (!isInternalLoaderRef(ref)) {
-    throw new Error(
-      'hono-preact: expected a loader created by defineLoader() or ' +
-        'serverRoute().loader(), but got a value that is not a loader.'
-    );
-  }
-  return ref;
 }
 
 /**

@@ -1,9 +1,7 @@
 import type { Context } from 'hono';
 import { loadingRoutes, type RoutesManifest } from '../define-routes.js';
-import {
-  isInternalLoaderRef,
-  type InternalLoaderRef,
-} from '../define-loader.js';
+import type { InternalLoaderRef } from '../define-loader.js';
+import { isInternalLoaderRef } from './loader-ref.js';
 import { serializeLocationForCache } from './cache-key.js';
 import {
   runLoaderServer,

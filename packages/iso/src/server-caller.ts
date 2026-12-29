@@ -1,10 +1,7 @@
 import type { Context } from 'hono';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
-import {
-  isInternalLoaderRef,
-  type InternalLoaderRef,
-  type LoaderRef,
-} from './define-loader.js';
+import type { InternalLoaderRef, LoaderRef } from './define-loader.js';
+import { isInternalLoaderRef } from './internal/loader-ref.js';
 import type { ActionRef } from './action.js';
 import { isOutcome, type Outcome } from './outcomes.js';
 import {

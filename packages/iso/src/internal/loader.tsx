@@ -13,7 +13,8 @@ import {
   type LoaderStreamValue,
 } from './contexts.js';
 import { LoaderDataProvider } from './loader-data-provider.js';
-import { toInternalLoaderRef, type LoaderRef } from '../define-loader.js';
+import type { LoaderRef } from '../define-loader.js';
+import { toInternalLoaderRef } from './loader-ref.js';
 import { RouteLocationsContext } from './route-locations.js';
 import { ErrorBoundary } from './route-boundary.js';
 import { Envelope } from './envelope.js';
