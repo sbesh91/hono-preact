@@ -5,10 +5,14 @@ import type { ComponentChildren } from 'preact';
 import { useInvalidate } from '../use-invalidate.js';
 import { ReloadContext } from '../reload-context.js';
 import { ActiveLoaderIdContext } from '../internal/contexts.js';
-import type { AnyLoaderRef } from '../define-loader.js';
+import { makeLoaderRef } from '../define-loader.js';
 
-function makeRef(id: symbol): AnyLoaderRef {
-  return { __id: id, invalidate: vi.fn() } as unknown as AnyLoaderRef;
+function makeRef(id: symbol) {
+  return {
+    ...makeLoaderRef(async () => null),
+    __id: id,
+    invalidate: vi.fn(),
+  };
 }
 
 // ReloadContextValue is `{ reload: () => void; reloading: boolean }` (see

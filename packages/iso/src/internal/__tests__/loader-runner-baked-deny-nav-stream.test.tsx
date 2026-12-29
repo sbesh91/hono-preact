@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, act, cleanup, waitFor } from '@testing-library/preact';
 import type { RouteHook } from '@hono-preact/iso/internal/router';
-import { defineLoader } from '../../define-loader.js';
+import { makeLoaderRef } from '../../define-loader.js';
 import { useLoaderRunner } from '../use-loader-runner.js';
 import { resolveLoaderMode, type AccumulateOptions } from '../loader-mode.js';
 
@@ -76,7 +76,7 @@ describe('Finding 1: baked deny seed cleared on client navigation', () => {
   it('a location change that resolves fresh data supersedes the baked deny (view becomes render, not stuck on coldError)', async () => {
     seedDenyMarker('gone');
     const fn = vi.fn(() => Promise.resolve({ ok: true }));
-    const ref = defineLoader<Data>(fn);
+    const ref = makeLoaderRef<Data>(fn);
 
     const { rerender } = render(<Harness loaderRef={ref} location={loc} />);
     expect(captured.view.kind).toBe('coldError');
@@ -108,7 +108,7 @@ describe('Finding 3: streaming/accumulate loaders honor the baked deny marker', 
   it('an accumulate loader seeded with a baked deny renders coldError with fromBakedDeny and never subscribes/fetches', () => {
     seedDenyMarker('gone');
     const fn = vi.fn(() => Promise.resolve({ ok: true }));
-    const ref = defineLoader<Data>(fn);
+    const ref = makeLoaderRef<Data>(fn);
     const accumulate: AccumulateOptions = {
       initial: [] as unknown,
       reduce: (acc, chunk) => (acc as unknown[]).concat(chunk),

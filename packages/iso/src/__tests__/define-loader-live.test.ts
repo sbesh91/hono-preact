@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, it, expect } from 'vitest';
-import { defineLoader } from '../define-loader.js';
+import { defineLoader, toInternalLoaderRef } from '../define-loader.js';
 
 async function* gen() {
   yield 1;
@@ -9,12 +9,12 @@ async function* gen() {
 describe('defineLoader({ live })', () => {
   it('defaults timeoutMs to false for live loaders', () => {
     const ref = defineLoader<number>(gen, { live: true });
-    expect(ref.timeoutMs).toBe(false);
+    expect(toInternalLoaderRef(ref).timeoutMs).toBe(false);
   });
 
   it('keeps an explicit timeoutMs over the live default', () => {
     const ref = defineLoader<number>(gen, { live: true, timeoutMs: 5000 });
-    expect(ref.timeoutMs).toBe(5000);
+    expect(toInternalLoaderRef(ref).timeoutMs).toBe(5000);
   });
 
   it('defaults timeoutMs to false for streaming loaders (live or not)', () => {
@@ -23,7 +23,7 @@ describe('defineLoader({ live })', () => {
     // keyed on streaming (isStreaming), not the `live` SSR flag: a finite,
     // non-live streaming loader is exempt from the cap too.
     const ref = defineLoader<number>(gen);
-    expect(ref.timeoutMs).toBe(false);
+    expect(toInternalLoaderRef(ref).timeoutMs).toBe(false);
   });
 
   it('requires the accumulating View form for a streaming (generator) loader', () => {

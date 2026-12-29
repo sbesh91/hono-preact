@@ -10,7 +10,7 @@ import {
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 import { Form } from '../form.js';
 import { FieldError, useFieldErrorProps } from '../use-field-errors.js';
-import { defineAction } from '../action.js';
+import { makeActionRef } from '../action.js';
 import { clearLastActionResult } from '../internal/action-result-store.js';
 import { VALIDATION_ISSUES_KEY } from '../internal/contract.js';
 import { ActionResultContext } from '../action-result-context.js';
@@ -55,7 +55,7 @@ const crossFieldSchema: StandardSchemaV1<
   },
 };
 
-const crossFieldAction = defineAction(async () => ({ ok: true }), {
+const crossFieldAction = makeActionRef(async () => ({ ok: true }), {
   input: crossFieldSchema,
   __module: 'pages/test.server',
   __action: 'crossField',
@@ -75,14 +75,14 @@ const schema: StandardSchemaV1<unknown, { title: string }> = {
   },
 };
 
-const create = defineAction(async () => ({ id: 1 }), {
+const create = makeActionRef(async () => ({ id: 1 }), {
   input: schema,
   __module: 'pages/test.server',
   __action: 'create',
 });
 
 // A dedicated action for server-deny tests.
-const serverDenyAction = defineAction(async () => ({ ok: true }), {
+const serverDenyAction = makeActionRef(async () => ({ ok: true }), {
   input: schema,
   __module: 'pages/test.server',
   __action: 'serverDeny',
@@ -438,7 +438,7 @@ describe('Form client pre-validation', () => {
         },
       },
     };
-    const throwingAction = defineAction(async () => ({ id: 1 }), {
+    const throwingAction = makeActionRef(async () => ({ id: 1 }), {
       input: throwingSchema,
       __module: 'pages/test.server',
       __action: 'throwing',
@@ -480,7 +480,7 @@ describe('Form client pre-validation', () => {
           Promise.reject(new Error('async schema error')) as never,
       },
     };
-    const rejectingAction = defineAction(async () => ({ id: 1 }), {
+    const rejectingAction = makeActionRef(async () => ({ id: 1 }), {
       input: rejectingSchema,
       __module: 'pages/test.server',
       __action: 'throwing',
@@ -556,7 +556,7 @@ describe('Form client pre-validation', () => {
         }),
       },
     };
-    const racyAction = defineAction(async () => ({ id: 1 }), {
+    const racyAction = makeActionRef(async () => ({ id: 1 }), {
       input: primingSchema,
       __module: 'pages/test.server',
       __action: 'create',

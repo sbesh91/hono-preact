@@ -2,7 +2,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, act, cleanup, waitFor } from '@testing-library/preact';
 import type { RouteHook } from '@hono-preact/iso/internal/router';
-import { defineLoader, type LoaderRef } from '../../define-loader.js';
+import {
+  defineLoader,
+  type LoaderRef,
+  toInternalLoaderRef,
+  makeLoaderRef,
+} from '../../define-loader.js';
+import { prefetch } from '../../prefetch.js';
 import { useLoaderRunner } from '../use-loader-runner.js';
 import * as preload from '../preload.js';
 import { env } from '../../is-browser.js';
@@ -83,9 +89,14 @@ describe('useLoaderRunner exposes data/loading state without throwing', () => {
     loaderRef: LoaderRef<T, boolean>;
     location?: RouteHook;
   }) {
-    captured = useLoaderRunner<T>(loaderRef, location, 'probe-id', {
-      kind: 'single',
-    });
+    captured = useLoaderRunner<T>(
+      toInternalLoaderRef(loaderRef),
+      location,
+      'probe-id',
+      {
+        kind: 'single',
+      }
+    );
     if (viewError(captured) !== null) everErrored = true;
     return null;
   }
@@ -183,7 +194,7 @@ describe('useLoaderRunner exposes data/loading state without throwing', () => {
 
   it('browser-cache hit renders immediately, then revalidates in the background', async () => {
     const fn = vi.fn(() => Promise.resolve({ msg: 'fetched' }));
-    const ref = defineLoader<Data>(fn);
+    const ref = makeLoaderRef<Data>(fn);
     // Seed the loader cache under the key the runner derives for stateLoc
     // (serializeLocationForCache: `${path}?${sortedSearch}`, no params here).
     ref.cache.set({ msg: 'cached' }, '/state?');
@@ -194,6 +205,18 @@ describe('useLoaderRunner exposes data/loading state without throwing', () => {
     await waitFor(() => expect(viewData(captured)).toEqual({ msg: 'fetched' }));
     expect(fn).toHaveBeenCalledTimes(1);
     expect(viewLoading(captured)).toBe(false);
+  });
+
+  it('data given to prefetch renders at once, then is revalidated', async () => {
+    const fn = vi.fn(() => Promise.resolve({ msg: 'fetched' }));
+    const ref = defineLoader<Data>(fn);
+    void prefetch(ref, { url: '/state', data: { msg: 'from the list' } });
+
+    render(<Probe loaderRef={ref} />);
+
+    expect(viewData(captured)).toEqual({ msg: 'from the list' });
+    await waitFor(() => expect(viewData(captured)).toEqual({ msg: 'fetched' }));
+    expect(fn).toHaveBeenCalledTimes(1);
   });
 
   // #360: a param change reuses the mounted session, and going back to a key
@@ -245,7 +268,7 @@ describe('useLoaderRunner exposes data/loading state without throwing', () => {
           resolvers.push(r);
         })
     );
-    const ref = defineLoader<Data>(fn);
+    const ref = makeLoaderRef<Data>(fn);
     ref.cache.set({ msg: 'one, cached' }, '/movies/1?');
 
     const view = render(<Probe loaderRef={ref} location={loc('2')} />);
@@ -328,7 +351,7 @@ describe('useLoaderRunner exposes data/loading state without throwing', () => {
 
     it('revalidates a cache hit that interrupts a reload, then reloads on request', async () => {
       const { fn, resolvers, ref } = deferredLoader();
-      ref.cache.set({ msg: 'two, cached' }, '/movies/2?');
+      toInternalLoaderRef(ref).cache.set({ msg: 'two, cached' }, '/movies/2?');
       const view = render(<Probe loaderRef={ref} location={loc('1')} />);
       await waitFor(() => expect(fn).toHaveBeenCalledTimes(1));
       await act(async () => resolvers[0]({ msg: 'one' }));
@@ -346,7 +369,9 @@ describe('useLoaderRunner exposes data/loading state without throwing', () => {
         await new Promise((r) => setTimeout(r, 20));
       });
       expect(viewData(captured)).toEqual({ msg: 'two, cached' });
-      expect(ref.cache.get('/movies/2?')).toEqual({ msg: 'two, cached' });
+      expect(toInternalLoaderRef(ref).cache.get('/movies/2?')).toEqual({
+        msg: 'two, cached',
+      });
       await act(async () => resolvers[2]({ msg: 'two, fresh' }));
       await waitFor(() =>
         expect(viewData(captured)).toEqual({ msg: 'two, fresh' })

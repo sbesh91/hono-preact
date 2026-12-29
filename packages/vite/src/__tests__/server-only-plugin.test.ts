@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { serverOnlyPlugin, VITE_ROOT_ACCESSOR } from '../index.js';
+import { serverOnlyPlugin, VITE_ROOT_ACCESSOR } from '../server-only.js';
 import type { Plugin } from 'vite';
 
 type TransformFn = (

@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, cleanup, fireEvent } from '@testing-library/preact';
 import { RouteManifestContext } from '../internal/route-manifest.js';
 import { usePrefetch } from '../use-prefetch.js';
-import { defineLoader } from '../define-loader.js';
+import { makeLoaderRef } from '../define-loader.js';
 import { defineRoutes } from '../define-routes.js';
 import type { AnyLoaderRef } from '../define-loader.js';
 
@@ -35,7 +35,7 @@ const manifest = defineRoutes([
   },
 ]);
 
-const ref = defineLoader(async () => ({ ok: true }), { __moduleKey: 'pf' });
+const ref = makeLoaderRef(async () => ({ ok: true }), { __moduleKey: 'pf' });
 
 function Harness({
   href,

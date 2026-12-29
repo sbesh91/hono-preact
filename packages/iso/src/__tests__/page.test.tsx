@@ -6,7 +6,7 @@ import {
   type RouteHook,
 } from '@hono-preact/iso/internal/router';
 import { Page } from '../page.js';
-import { defineLoader } from '../define-loader.js';
+import { makeLoaderRef, toInternalLoaderRef } from '../define-loader.js';
 import type { LoaderRef } from '../define-loader.js';
 import { RouteLocationsContext } from '../internal/route-locations.js';
 import type { Context } from 'hono';
@@ -36,7 +36,7 @@ vi.mock('../internal/loader-runner.js', () => ({
     _id: string,
     signal: AbortSignal
   ): Promise<T> => {
-    const invoke = loaderRef.fn as unknown as (arg: {
+    const invoke = toInternalLoaderRef(loaderRef).fn as unknown as (arg: {
       signal: AbortSignal;
       location: RouteHook;
     }) => Promise<T>;
@@ -92,7 +92,7 @@ describe('Page errorFallback catches loader errors', () => {
     // loader failure surfaces by LoaderHost re-throwing up to the page-level
     // errorFallback (the framework RouteBoundary), since the loader.Boundary
     // here carries no local errorFallback.
-    const failing = defineLoader<{ msg: string }>(
+    const failing = makeLoaderRef<{ msg: string }>(
       async () => {
         throw new Error('boom');
       },
@@ -136,7 +136,7 @@ describe('Page errorFallback catches loader errors', () => {
 
 describe('Page renders loader content', () => {
   it('renders a resolving loader through Page', async () => {
-    const ok = defineLoader<{ msg: string }>(async () => ({ msg: 'loaded' }), {
+    const ok = makeLoaderRef<{ msg: string }>(async () => ({ msg: 'loaded' }), {
       __moduleKey: 'test/page-content',
     });
 

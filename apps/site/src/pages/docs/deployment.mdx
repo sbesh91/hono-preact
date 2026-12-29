@@ -49,9 +49,9 @@ npm run build
 ```
 
 A single `vite build`. Vite's Environment API builds the browser bundle and the
-Worker bundle together; there is no separate client pass. The `serverOnlyPlugin`
-still replaces every `*.server.*` import with a no-op stub so server code never
-enters the browser bundle.
+Worker bundle together; there is no separate client pass. `honoPreact()`
+replaces every `*.server.*` import in the browser bundle with a no-op stub, so
+server code never reaches it.
 
 Output is split into two directories so worker source can never be served as a
 static asset:

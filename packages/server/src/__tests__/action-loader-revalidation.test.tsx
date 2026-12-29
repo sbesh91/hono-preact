@@ -12,14 +12,9 @@ import {
   LocationProvider,
   type RouteHook,
 } from '@hono-preact/iso/internal/router';
-import {
-  defineLoader,
-  defineAction,
-  useAction,
-  type ActionRef,
-} from '@hono-preact/iso';
+import { defineAction, useAction, type ActionRef } from '@hono-preact/iso';
 import { env } from '@hono-preact/iso/internal/runtime';
-import { Loader } from '@hono-preact/iso/internal';
+import { Loader, makeLoaderRef } from '@hono-preact/iso/internal';
 import { loadersHandler } from '../loaders-handler.js';
 import { pageActionsHandler } from '../page-actions-handler.js';
 import { makePageActionResolvers } from '../page-action-resolvers.js';
@@ -51,7 +46,7 @@ describe('action -> loader revalidation (end-to-end through real handlers)', () 
     // against the same backing state after the action settles.
     let serverCount = 1;
 
-    const countLoader = defineLoader<{ count: number }>(
+    const countLoader = makeLoaderRef<{ count: number }>(
       async () => ({ count: serverCount }),
       { __moduleKey: 'pages/items', __loaderName: 'default' }
     );

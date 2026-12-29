@@ -9,13 +9,16 @@ import { expectTypeOf } from 'vitest';
 import { h } from 'preact';
 import {
   defineLoader,
+  prefetch,
   serverRoute,
   type LoaderRef,
   type LoaderCtx,
   type LoaderFn,
   type RouteParams,
+  type InferLoaderData,
 } from '../index.js';
 import type { DefineLoaderOptions } from '../define-loader.js';
+import type { DefineActionOptions } from '../action.js';
 
 // 0. The unified `LoaderCtx` surface: ONE exported ctx type, two shapes chosen
 // by its generic. There is no separate exported standalone/route ctx type.
@@ -201,6 +204,31 @@ function _loaderFnComposesWithServerRoute(
   >();
 }
 
+// The public ref and options carry no framework-private fields, and the data
+// type stays inferable as authored (a `Date`, not its wire string).
+function _publicSurfaceHasNoPrivateFields() {
+  type Row = { at: Date; n: number };
+  const single = defineLoader(
+    async (): Promise<Row> => ({ at: new Date(), n: 1 })
+  );
+  const stream = defineLoader(async function* (): AsyncGenerator<
+    Row,
+    void,
+    unknown
+  > {});
+  expectTypeOf<InferLoaderData<typeof single>>().toEqualTypeOf<Row>();
+  expectTypeOf<InferLoaderData<typeof stream>>().toEqualTypeOf<Row>();
+  expectTypeOf<Extract<keyof typeof single, string>>().toEqualTypeOf<
+    'useData' | 'useError' | 'invalidate' | 'Boundary' | 'View'
+  >();
+  expectTypeOf<
+    Extract<keyof DefineLoaderOptions<Row>, `__${string}`>
+  >().toBeNever();
+  expectTypeOf<Extract<keyof DefineActionOptions, `__${string}`>>().toBeNever();
+}
+
+void _publicSurfaceHasNoPrivateFields;
+void _prefetchDataIsTheWireShape;
 void _unifiedLoaderCtxSurface;
 void _standaloneCtxHasNoLocation;
 void _generatorBodyDrivesStreamingRef;
@@ -218,3 +246,17 @@ void _loaderFnComposesUnnarrowed;
 void _streamingLoaderFnComposes;
 void _loaderFnCtxShapes;
 void _loaderFnComposesWithServerRoute;
+
+// `prefetch({ data })` takes the wire shape `useData()` reads, inferred from the
+// loader alone.
+function _prefetchDataIsTheWireShape() {
+  const movie = defineLoader(async () => ({ id: 1, released: new Date() }));
+  prefetch(movie, {
+    url: '/movies/1',
+    data: { id: 1, released: '2026-01-01' },
+  });
+  // @ts-expect-error a Date is a string once it has crossed the wire
+  prefetch(movie, { url: '/movies/1', data: { id: 1, released: new Date() } });
+  // @ts-expect-error a partial value is not the loader's data
+  prefetch(movie, { url: '/movies/1', data: { id: 1 } });
+}

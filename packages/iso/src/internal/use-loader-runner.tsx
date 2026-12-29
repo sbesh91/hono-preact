@@ -6,7 +6,7 @@ import {
   useRef,
   useState,
 } from 'preact/hooks';
-import type { LoaderRef } from '../define-loader.js';
+import type { InternalLoaderRef } from '../define-loader.js';
 import { deletePreloadedData, deletePreloadedDeny } from './preload.js';
 import { createLoaderSession, type LoaderSession } from './loader-session.js';
 import { buildLoaderReader, type LoaderPhaseOps } from './loader-readers.js';
@@ -177,7 +177,7 @@ export type LoaderRunnerState<T> = {
 };
 
 export function useLoaderRunner<T>(
-  loaderRef: LoaderRef<T, boolean>,
+  loaderRef: InternalLoaderRef<T, boolean>,
   location: RouteHook,
   id: string,
   /**

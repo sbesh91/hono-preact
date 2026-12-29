@@ -122,7 +122,13 @@ export {
 // Route-binding helper: exported here (not from the main surface) for tests
 // and framework internals that need to create route-bound refs directly
 // without going through the `serverRoute(r).loader/.socket/.room(fn)` public APIs.
-export { _defineRouteLoader } from './define-loader.js';
+export {
+  _defineRouteLoader,
+  makeLoaderRef,
+  toInternalLoaderRef,
+  type InternalLoaderRef,
+} from './define-loader.js';
+export { makeActionRef } from './action.js';
 export { _defineRouteSocket } from './define-socket.js';
 export { _defineRouteRoom } from './define-room.js';
 

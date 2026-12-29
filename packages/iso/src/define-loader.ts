@@ -33,6 +33,10 @@ import { foldStream } from './internal/loader-signal.js';
 import { useComputed } from '@preact/signals';
 import type { ReadonlySignal } from '@preact/signals';
 export type { StreamStatus, LoaderState, StreamState } from './loader-state.js';
+export {
+  isInternalLoaderRef,
+  toInternalLoaderRef,
+} from './internal/loader-ref.js';
 
 /**
  * The marker that selects the STANDALONE shape of `LoaderCtx`. It is the
@@ -176,6 +180,8 @@ type SingleValueView<T> = <P extends Record<string, unknown> = {}>(
   }
 ) => FunctionComponent<P>;
 
+declare const LOADER_DATA: unique symbol;
+
 /**
  * A reference to a defined loader. `Live` (the streaming discriminant, fixed by
  * the fn return type: `AsyncGenerator` -> `true`, `Promise` -> `false`) selects
@@ -198,46 +204,8 @@ type SingleValueView<T> = <P extends Record<string, unknown> = {}>(
  * directly callable; such code never calls `.View`, it only holds/forwards the ref).
  */
 export interface LoaderRef<T, Live extends boolean = false> {
-  readonly __id: symbol;
-  readonly __moduleKey?: string;
-  readonly __loaderName?: string;
-  /** The route pattern this loader is bound to (e.g. `/movies/:id`), set by
-   * `serverRoute(r).loader(fn)`. `undefined` for route-independent loaders
-   * created with bare `defineLoader(fn)`. Consumed by the server dispatcher
-   * to select the route-matched loader set. */
-  readonly __routeId?: string;
-  /** Whether this loader is bound to a route (created via `serverRoute().loader`).
-   * Derived from `__routeId` on the server ref; threaded explicitly onto the
-   * client stub by the Vite plugin (which has no route string to set
-   * `__routeId`). `LoaderHost` reads it to refuse a route-bound loader consumed
-   * with no resolvable location on either side. */
-  readonly __routeBound: boolean;
-  readonly fn: Loader<T>;
-  readonly cache: LoaderCache<T>;
-  readonly cacheKeyParams: string[] | '*';
-  /** Search-params schema, as authored on `serverRoute(r).loader(fn, { searchSchema })`. */
-  readonly searchSchema?: StandardSchemaV1;
-  /** Path-params schema, as authored on `serverRoute(r).loader(fn, { paramsSchema })`. */
-  readonly paramsSchema?: StandardSchemaV1;
-  /** True when this loader opts out of SSR (client-only subscription). Set via
-   * `{ live: true }` in opts; runtime flag only (the streaming discriminant
-   * `Live` is driven by the fn return type). */
-  readonly live: boolean;
-  /**
-   * Raw value as authored on `defineLoader({ timeoutMs })`. `undefined`
-   * means "use the handler's configured default"; `false` means "no
-   * timeout, only the request signal aborts".
-   */
-  readonly timeoutMs?: number | false;
-  /**
-   * Per-loader middleware and (for streaming loaders) stream observers,
-   * exactly as authored on `defineLoader({ use })`. The handler-side
-   * dispatcher calls `partitionUse(ref.use)` to split middleware from
-   * observers; both partitions flow through the SSR/RPC streaming pump.
-   * Typed as the union the partitioner accepts so the contract is
-   * advertised at the consumer rather than hidden behind `unknown`.
-   */
-  readonly use: ReadonlyArray<Middleware | StreamObserver<unknown, never>>;
+  /** Carries `T` for inference (`InferLoaderData`); never present at runtime. */
+  readonly [LOADER_DATA]?: T;
   /**
    * Read the loader's data as a reactive signal, adaptive on `Live`:
    *
@@ -328,6 +296,57 @@ export interface LoaderRef<T, Live extends boolean = false> {
 }
 
 /**
+ * Every field the object behind a `LoaderRef` really has. Not exported from
+ * `index.ts`: framework code gets one from a public ref with
+ * `toInternalLoaderRef`.
+ */
+export interface InternalLoaderRef<
+  T,
+  Live extends boolean = false,
+> extends LoaderRef<T, Live> {
+  readonly __id: symbol;
+  readonly __moduleKey?: string;
+  readonly __loaderName?: string;
+  /** The route pattern this loader is bound to (e.g. `/movies/:id`), set by
+   * `serverRoute(r).loader(fn)`. `undefined` for route-independent loaders
+   * created with bare `defineLoader(fn)`. Consumed by the server dispatcher
+   * to select the route-matched loader set. */
+  readonly __routeId?: string;
+  /** Whether this loader is bound to a route (created via `serverRoute().loader`).
+   * Derived from `__routeId` on the server ref; threaded explicitly onto the
+   * client stub by the Vite plugin (which has no route string to set
+   * `__routeId`). `LoaderHost` reads it to refuse a route-bound loader consumed
+   * with no resolvable location on either side. */
+  readonly __routeBound: boolean;
+  readonly fn: Loader<T>;
+  readonly cache: LoaderCache<T>;
+  readonly cacheKeyParams: string[] | '*';
+  /** Search-params schema, as authored on `serverRoute(r).loader(fn, { searchSchema })`. */
+  readonly searchSchema?: StandardSchemaV1;
+  /** Path-params schema, as authored on `serverRoute(r).loader(fn, { paramsSchema })`. */
+  readonly paramsSchema?: StandardSchemaV1;
+  /** True when this loader opts out of SSR (client-only subscription). Set via
+   * `{ live: true }` in opts; runtime flag only (the streaming discriminant
+   * `Live` is driven by the fn return type). */
+  readonly live: boolean;
+  /**
+   * Raw value as authored on `defineLoader({ timeoutMs })`. `undefined`
+   * means "use the handler's configured default"; `false` means "no
+   * timeout, only the request signal aborts".
+   */
+  readonly timeoutMs?: number | false;
+  /**
+   * Per-loader middleware and (for streaming loaders) stream observers,
+   * exactly as authored on `defineLoader({ use })`. The handler-side
+   * dispatcher calls `partitionUse(ref.use)` to split middleware from
+   * observers; both partitions flow through the SSR/RPC streaming pump.
+   * Typed as the union the partitioner accepts so the contract is
+   * advertised at the consumer rather than hidden behind `unknown`.
+   */
+  readonly use: ReadonlyArray<Middleware | StreamObserver<unknown, never>>;
+}
+
+/**
  * A loader reference with its data type erased: for APIs that operate ON a
  * loader (invalidate, prefetch) without reading its data shape.
  *
@@ -368,11 +387,8 @@ export type SearchFromOptions<O> = O extends {
   : Record<string, string>;
 
 /**
- * Full internal opts shared by `makeLoaderRef` and `_defineRouteLoader`.
- * Plugin-emitted opts for `defineLoader`. The `__moduleKey` field is threaded
- * in by the `moduleKeyPlugin` Vite transform; user code does not set it.
- * `cache` is an opt-in for sharing a cache instance across multiple loaders;
- * when omitted, `makeLoaderRef` creates a fresh one.
+ * The options a loader author can set. `cache` is an opt-in for sharing a cache
+ * instance across multiple loaders; when omitted, the loader gets its own.
  * Route-specific fields (`paramsSchema`, `searchSchema`, `cacheKeyParams`) are
  * present here but absent from `StandaloneOpts` (which is derived via `Omit`).
  */
@@ -400,14 +416,6 @@ export type DefineLoaderOptions<T> = {
    * Per-loader middleware and (for streaming loaders) stream observers.
    */
   use?: LoaderUse<T, boolean>;
-  /** Set by the module-key Vite plugin; not intended for user code. */
-  __moduleKey?: string;
-  __loaderName?: string;
-  /** Set by `_defineRouteLoader`; not intended for user code. */
-  __routeId?: string;
-  /** Set by the Vite plugin's client loader stub to mark a route-bound loader
-   * when no `__routeId` string is available client-side; not for user code. */
-  __routeBound?: boolean;
   cacheKeyParams?: string[] | '*';
   /**
    * Standard Schema validating + coercing `ctx.location.searchParams`. NOTE:
@@ -421,6 +429,22 @@ export type DefineLoaderOptions<T> = {
    * the loader RPC responds 404. Non-live loaders only.
    */
   paramsSchema?: StandardSchemaV1;
+};
+
+/**
+ * `DefineLoaderOptions` plus the fields the framework sets: the Vite plugin
+ * injects them into `defineLoader(...)` and `route.loader(...)` calls after
+ * typechecking, and `_defineRouteLoader` adds the route.
+ */
+export type InternalLoaderOptions<T> = DefineLoaderOptions<T> & {
+  /** Set by the module-key Vite plugin. */
+  __moduleKey?: string;
+  __loaderName?: string;
+  /** Set by `_defineRouteLoader`. */
+  __routeId?: string;
+  /** Set by the Vite plugin's client loader stub to mark a route-bound loader
+   * when no `__routeId` string is available client-side. */
+  __routeBound?: boolean;
 };
 
 /**
@@ -573,7 +597,7 @@ export function defineLoader<T>(
 ): LoaderRef<T, false>;
 export function defineLoader(
   fn: Loader<unknown>,
-  opts?: StandaloneOpts<unknown>
+  opts?: InternalLoaderOptions<unknown>
 ): LoaderRef<unknown, boolean> {
   return makeLoaderRef(fn, opts);
 }
@@ -596,25 +620,25 @@ export function _defineRouteLoader<T>(
   fn: (
     ctx: LoaderCtx<Record<string, string>>
   ) => AsyncGenerator<T, void, unknown>,
-  opts?: DefineLoaderOptions<T>
-): LoaderRef<T, true>;
+  opts?: InternalLoaderOptions<T>
+): InternalLoaderRef<T, true>;
 /** Single-value route-bound loader: fn returns a Promise. */
 export function _defineRouteLoader<T>(
   routeId: string,
   fn: (ctx: LoaderCtx<Record<string, string>>) => Promise<T>,
-  opts?: DefineLoaderOptions<T>
-): LoaderRef<T, false>;
+  opts?: InternalLoaderOptions<T>
+): InternalLoaderRef<T, false>;
 /** Internal shim: accepts the `Loader<unknown>` union forwarded by `serverRoute`. */
 export function _defineRouteLoader(
   routeId: string,
   fn: Loader<unknown>,
-  opts?: DefineLoaderOptions<unknown>
-): LoaderRef<unknown, boolean>;
+  opts?: InternalLoaderOptions<unknown>
+): InternalLoaderRef<unknown, boolean>;
 export function _defineRouteLoader(
   routeId: string,
   fn: Loader<unknown>,
-  opts?: DefineLoaderOptions<unknown>
-): LoaderRef<unknown, boolean> {
+  opts?: InternalLoaderOptions<unknown>
+): InternalLoaderRef<unknown, boolean> {
   return makeLoaderRef(fn, { ...opts, __routeId: routeId });
 }
 
@@ -627,19 +651,37 @@ export function _defineRouteLoader(
  */
 export function _defineLoaderStub<T>(
   fn: (ctx: LoaderCtx<Record<string, string>>) => Promise<T>,
-  opts?: DefineLoaderOptions<T>
-): LoaderRef<T, false>;
+  opts?: InternalLoaderOptions<T>
+): InternalLoaderRef<T, false>;
 export function _defineLoaderStub(
   fn: Loader<unknown>,
-  opts?: DefineLoaderOptions<unknown>
-): LoaderRef<unknown, boolean> {
+  opts?: InternalLoaderOptions<unknown>
+): InternalLoaderRef<unknown, boolean> {
   return makeLoaderRef(fn, opts);
 }
 
-function makeLoaderRef(
+/**
+ * Builds every loader ref. Overloads mirror `defineLoader`, over the options
+ * the framework may set; the third takes the `Loader<unknown>` union the
+ * constructors above forward. Tests use it to build a keyed or route-bound
+ * loader by hand.
+ */
+export function makeLoaderRef<T>(
+  fn: (ctx: LoaderCtx) => AsyncGenerator<T, void, unknown>,
+  opts?: InternalLoaderOptions<T>
+): InternalLoaderRef<T, true>;
+export function makeLoaderRef<T>(
+  fn: (ctx: LoaderCtx) => Promise<T>,
+  opts?: InternalLoaderOptions<T>
+): InternalLoaderRef<T, false>;
+export function makeLoaderRef(
   fn: Loader<unknown>,
-  opts?: DefineLoaderOptions<unknown>
-): LoaderRef<unknown, boolean> {
+  opts?: InternalLoaderOptions<unknown>
+): InternalLoaderRef<unknown, boolean>;
+export function makeLoaderRef(
+  fn: Loader<unknown>,
+  opts?: InternalLoaderOptions<unknown>
+): InternalLoaderRef<unknown, boolean> {
   // liveStream-tagged fns are inherently unbounded; always live regardless of
   // opts. Honouring an explicit { live: false } on a liveStream fn would
   // SSR-pump a never-completing generator, so the marker wins unconditionally.
@@ -777,7 +819,7 @@ function makeLoaderRef(
     return readDataSignal();
   }
 
-  const ref: LoaderRef<unknown> = {
+  const ref: InternalLoaderRef<unknown> = {
     __id,
     __moduleKey: opts?.__moduleKey,
     __loaderName: opts?.__loaderName,

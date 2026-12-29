@@ -264,8 +264,10 @@ export function serverRoute<
     );
   }
   return {
-    loader: (fn: Loader<unknown>, opts?: DefineLoaderOptions<unknown>) =>
-      _defineRouteLoader(route, fn, opts),
+    loader: (
+      fn: Loader<unknown>,
+      opts?: DefineLoaderOptions<unknown>
+    ): LoaderRef<unknown, boolean> => _defineRouteLoader(route, fn, opts),
     action: (
       fn: ActionFn<unknown, unknown, unknown>,
       opts?: DefineActionOptions<unknown, unknown>

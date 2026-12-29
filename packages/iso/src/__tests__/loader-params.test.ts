@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { defineLoader } from '../define-loader.js';
+import { makeLoaderRef, toInternalLoaderRef } from '../define-loader.js';
 import { serverRoute } from '../server-route.js';
 
 describe('defineLoader: cacheKeyParams opt', () => {
   it('defaults cacheKeyParams to []', () => {
-    const ref = defineLoader(async () => ({}));
+    const ref = makeLoaderRef(async () => ({}));
     expect(ref.cacheKeyParams).toEqual([]);
   });
 
@@ -12,25 +12,25 @@ describe('defineLoader: cacheKeyParams opt', () => {
     const ref = serverRoute('/x').loader(async () => ({}), {
       cacheKeyParams: ['genre', 'page'],
     });
-    expect(ref.cacheKeyParams).toEqual(['genre', 'page']);
+    expect(toInternalLoaderRef(ref).cacheKeyParams).toEqual(['genre', 'page']);
   });
 
   it('persists cacheKeyParams: "*"', () => {
     const ref = serverRoute('/x').loader(async () => ({}), {
       cacheKeyParams: '*',
     });
-    expect(ref.cacheKeyParams).toBe('*');
+    expect(toInternalLoaderRef(ref).cacheKeyParams).toBe('*');
   });
 });
 
 describe('defineLoader: __loaderName opt', () => {
   it('defaults __loaderName to undefined when not provided', () => {
-    const ref = defineLoader(async () => ({}));
+    const ref = makeLoaderRef(async () => ({}));
     expect(ref.__loaderName).toBeUndefined();
   });
 
   it('persists __loaderName from opts', () => {
-    const ref = defineLoader(async () => ({}), {
+    const ref = makeLoaderRef(async () => ({}), {
       __moduleKey: 'pages/movie',
       __loaderName: 'summary',
     });
@@ -38,7 +38,7 @@ describe('defineLoader: __loaderName opt', () => {
   });
 
   it('__id symbol incorporates __loaderName when both __moduleKey and __loaderName are set', () => {
-    const ref = defineLoader(async () => ({}), {
+    const ref = makeLoaderRef(async () => ({}), {
       __moduleKey: 'pages/movie',
       __loaderName: 'summary',
     });
@@ -48,11 +48,11 @@ describe('defineLoader: __loaderName opt', () => {
   });
 
   it('two loaders with same moduleKey but different loaderName have different __id', () => {
-    const a = defineLoader(async () => ({}), {
+    const a = makeLoaderRef(async () => ({}), {
       __moduleKey: 'pages/movie',
       __loaderName: 'summary',
     });
-    const b = defineLoader(async () => ({}), {
+    const b = makeLoaderRef(async () => ({}), {
       __moduleKey: 'pages/movie',
       __loaderName: 'cast',
     });
@@ -60,8 +60,8 @@ describe('defineLoader: __loaderName opt', () => {
   });
 
   it('two loaders with same moduleKey but no loaderName collapse (back-compat)', () => {
-    const a = defineLoader(async () => ({}), { __moduleKey: 'pages/foo' });
-    const b = defineLoader(async () => ({}), { __moduleKey: 'pages/foo' });
+    const a = makeLoaderRef(async () => ({}), { __moduleKey: 'pages/foo' });
+    const b = makeLoaderRef(async () => ({}), { __moduleKey: 'pages/foo' });
     expect(a.__id).toBe(b.__id);
   });
 });

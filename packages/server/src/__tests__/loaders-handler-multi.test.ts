@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
 import { loadersHandler } from '../loaders-handler.js';
-import { defineLoader } from '@hono-preact/iso';
+import { makeLoaderRef } from '@hono-preact/iso/internal';
 
 // The handler hands a route-bound loader ctx; these fixtures are plain
 // functions rather than `defineLoader` refs, so they name the one field they
@@ -134,7 +134,7 @@ describe('loadersHandler: serverLoaders dispatch', () => {
     const module = {
       __moduleKey: 'pages/watched',
       serverLoaders: {
-        default: defineLoader(async () => ({ entries: [{ id: 1 }] }), {
+        default: makeLoaderRef(async () => ({ entries: [{ id: 1 }] }), {
           __moduleKey: 'pages/watched',
           __loaderName: 'default',
         }),

@@ -2,8 +2,11 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { render } from 'preact';
 import { LocationProvider } from 'hono-preact/internal/runtime';
-import { defineLoader } from 'hono-preact';
-import { RouteLocationsProvider } from 'hono-preact/internal';
+import {
+  RouteLocationsProvider,
+  makeLoaderRef,
+  toInternalLoaderRef,
+} from 'hono-preact/internal';
 import { env } from 'hono-preact/internal/runtime';
 import { renderActivityBar, accumulateActivity } from '../ActivityBar.js';
 import type { ActivityEvent } from '../../../demo/activity-stream.js';
@@ -33,7 +36,7 @@ async function* activityStream(): AsyncGenerator<ActivityEvent, void, unknown> {
   return;
 }
 
-const activityLoader = defineLoader<ActivityEvent>(activityStream, {
+const activityLoader = makeLoaderRef<ActivityEvent>(activityStream, {
   live: true,
   __moduleKey: MODULE_KEY,
 });
@@ -87,11 +90,13 @@ describe('ActivityBar SSR (real .View path, connecting arm)', () => {
 // and { live: true } keeps the stream off the SSR path.
 describe('ActivityBar: activity loader route-binding contract', () => {
   it('is bound to the projects layout subtree', () => {
-    expect(serverLoaders.activity.__routeId).toBe('/demo/projects/*');
-    expect(serverLoaders.activity.__routeBound).toBe(true);
+    expect(toInternalLoaderRef(serverLoaders.activity).__routeId).toBe(
+      '/demo/projects/*'
+    );
+    expect(toInternalLoaderRef(serverLoaders.activity).__routeBound).toBe(true);
   });
 
   it('carries live: true so it is never SSR-pumped', () => {
-    expect(serverLoaders.activity.live).toBe(true);
+    expect(toInternalLoaderRef(serverLoaders.activity).live).toBe(true);
   });
 });
