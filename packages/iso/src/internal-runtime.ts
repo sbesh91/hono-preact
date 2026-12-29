@@ -50,6 +50,10 @@ export type {
 // and loader/action handlers, which branch stream-vs-JSON on it.
 export { isAsyncGenerator } from './internal/async-generator.js';
 export { __$createLoaderStub_hpiso } from './internal/loader-stub.js';
+// The route-import indirection the vite import-table transform emits into
+// route table modules on the client.
+export { routeImports } from './internal/route-imports.js';
+export type { RouteImportTable } from './internal/route-imports.js';
 // Subtree-pattern key construction shared with @hono-preact/server's boot
 // validator (route-binding-guard.ts); users spell the pattern as a literal
 // '<path>/*' string, so it has no public-barrel story.

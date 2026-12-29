@@ -11,7 +11,9 @@ import type { Targets } from 'lightningcss';
 import {
   PRELOAD_MANIFEST_FILE,
   type PreloadArtifact,
+  type RouteImportKeys,
 } from '@hono-preact/iso/internal/contract';
+import { collectRouteImportKeys } from './route-import-table.js';
 import {
   chunkCloser,
   extractRouteChains,
@@ -101,12 +103,14 @@ export interface PreloadManifestPluginOptions {
 export function preloadManifestPlugin(
   opts: PreloadManifestPluginOptions
 ): Plugin {
+  let root = '';
   let routesAbsPath = '';
   let layoutAbsPath = '';
   let targets: Targets | undefined;
   return {
     name: 'hono-preact:preload-manifest',
     configResolved(config) {
+      root = config.root;
       routesAbsPath = path.isAbsolute(opts.routes)
         ? opts.routes
         : path.resolve(config.root, opts.routes);
@@ -167,9 +171,15 @@ export function preloadManifestPlugin(
       // could ship dropped or duplicated), so it stays a hard build failure.
       let routes: RoutePreloadMap = {};
       let routeCss: RouteCssMap = {};
+      let routeImportKeys: RouteImportKeys = {};
       try {
         routes = resolvePreloadMap(chains, bundle, chunksOf);
         routeCss = resolveRouteCssMap(chains, bundle, chunksOf);
+        routeImportKeys = collectRouteImportKeys(
+          bundle,
+          root,
+          (id) => this.getModuleInfo(id)?.dynamicImporters ?? []
+        );
       } catch (e) {
         warn(
           `route map generation failed: ${e instanceof Error ? e.message : String(e)}`
@@ -180,6 +190,7 @@ export function preloadManifestPlugin(
         routes,
         routeCss,
         globalCss,
+        routeImportKeys,
       };
       this.emitFile({
         type: 'asset',

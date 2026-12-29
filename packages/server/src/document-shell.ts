@@ -1,5 +1,6 @@
 import type { AppConfig } from '@hono-preact/iso';
 import type { ChannelSnapshot } from '@hono-preact/iso/internal';
+import { ROUTE_MODULE_ATTR } from '@hono-preact/iso/internal/runtime';
 import { fontMimeType } from './font-preload.js';
 import { speculationRulesTag } from './speculation-rules.js';
 
@@ -89,6 +90,12 @@ export function assembleDocument(opts: {
    */
   preloadModules?: string[];
   /**
+   * Route import key per route chunk URL. A hinted chunk with a key carries it
+   * as `ROUTE_MODULE_ATTR`, which is how the client finds the served page's
+   * route modules without loading the import table.
+   */
+  routeImportKeys?: Record<string, string>;
+  /**
    * The matched route's own chunk URLs (`selectRoutePreload` output), injected
    * as `<link rel="modulepreload">` hints alongside the closure ones and with
    * the same `fetchpriority="low"`, since they are hydration-only like the
@@ -125,6 +132,7 @@ export function assembleDocument(opts: {
     appConfig,
     preloadModules = [],
     routePreloadModules = [],
+    routeImportKeys = {},
     routeStyleSheets = [],
     globalStyleSheets = [],
     channels,
@@ -168,7 +176,12 @@ export function assembleDocument(opts: {
   // above) and both count as framework-injected preloads that must not trigger
   // the missing-</head> warning below.
   const preloadTag = (href: string): string =>
-    `<link ${toAttrs({ rel: 'modulepreload', href, fetchpriority: 'low' })} />`;
+    `<link ${toAttrs({
+      rel: 'modulepreload',
+      href,
+      fetchpriority: 'low',
+      [ROUTE_MODULE_ATTR]: routeImportKeys[href],
+    })} />`;
   const preloadTags = [
     ...preloadModules.map(preloadTag),
     ...routePreloadModules.map(preloadTag),

@@ -5,8 +5,9 @@ import { parse } from '@babel/parser';
 import traverse from '@babel/traverse';
 import MagicString from 'magic-string';
 import type { Plugin, ViteDevServer } from 'vite';
-import type { ObjectExpression, ObjectProperty } from '@babel/types';
+import type { ObjectProperty } from '@babel/types';
 import { BABEL_PARSER_PLUGINS } from './parser-options.js';
+import { importThunkSpecifier, propKeyName } from './route-node-ast.js';
 
 // Server-module extensions probed on disk, in precedence order. Source authors
 // import the `.js` specifier (TS NodeNext convention) even though the file is
@@ -106,30 +107,6 @@ export interface RouteServerAutodiscoveryOptions {
    * defaults to a recursive filesystem scan.
    */
   listServerModules?: (root: string) => string[];
-}
-
-// Reads the static string name of an object property key, or undefined for
-// computed / spread / method keys we don't recognize.
-function propKeyName(
-  prop: ObjectExpression['properties'][number]
-): string | undefined {
-  if (prop.type !== 'ObjectProperty' || prop.computed) return undefined;
-  if (prop.key.type === 'Identifier') return prop.key.name;
-  if (prop.key.type === 'StringLiteral') return prop.key.value;
-  return undefined;
-}
-
-// A route's `view`/`layout` is authored as a lazy thunk `() => import('...')`.
-// Recover the literal specifier string, or undefined when the value is not a
-// bare-import arrow (e.g. `() => import('x').then(wrap)` from contentRoutes,
-// which we deliberately skip: those routes carry no colocated server module).
-function bareImportSpecifier(prop: ObjectProperty): string | undefined {
-  const value = prop.value;
-  if (value.type !== 'ArrowFunctionExpression') return undefined;
-  const body = value.body;
-  if (body.type !== 'ImportExpression') return undefined;
-  if (body.source.type !== 'StringLiteral') return undefined;
-  return body.source.value;
 }
 
 /**
@@ -263,7 +240,9 @@ export function routeServerAutodiscoveryPlugin(
               (p): p is ObjectProperty => propKeyName(p) === key
             );
             if (!prop) continue;
-            const spec = bareImportSpecifier(prop);
+            // A non-bare thunk (`() => import('x').then(wrap)`, as contentRoutes
+            // builds) is skipped: those routes carry no colocated server module.
+            const spec = importThunkSpecifier(prop.value);
             if (spec) {
               anchor = prop;
               specifier = spec;

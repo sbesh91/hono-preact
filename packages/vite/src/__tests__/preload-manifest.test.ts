@@ -89,6 +89,7 @@ describe('preloadManifestPlugin', () => {
       routes: {},
       routeCss: {},
       globalCss: [],
+      routeImportKeys: {},
     });
   });
 

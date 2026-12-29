@@ -17,13 +17,15 @@ import * as path from 'node:path';
 import * as fs from 'node:fs';
 import { parse } from '@babel/parser';
 import { isExpression } from '@babel/types';
-import type {
-  ArrayExpression,
-  Expression,
-  Node,
-  ObjectExpression,
-} from '@babel/types';
+import type { ArrayExpression, Expression } from '@babel/types';
 import { BABEL_PARSER_PLUGINS } from './parser-options.js';
+import {
+  contentRoutesCall,
+  getProperty,
+  importThunkSpecifier,
+  isObjectExpression,
+  stringLiteralValue,
+} from './route-node-ast.js';
 import {
   joinRoutePath,
   commonDirPrefix,
@@ -63,85 +65,6 @@ export interface RouteBundleChunkLike {
 
 /** Glob expander: returns module keys (with leading `./`) relative to fromDir. */
 export type GlobExpander = (globPattern: string, fromDir: string) => string[];
-
-function isObjectExpression(n: Node | null | undefined): n is ObjectExpression {
-  return !!n && n.type === 'ObjectExpression';
-}
-
-function getProperty(
-  obj: ObjectExpression,
-  name: string
-): Expression | undefined {
-  for (const p of obj.properties) {
-    if (
-      p.type === 'ObjectProperty' &&
-      !p.computed &&
-      ((p.key.type === 'Identifier' && p.key.name === name) ||
-        (p.key.type === 'StringLiteral' && p.key.value === name)) &&
-      // ObjectProperty.value unions Expression | PatternLike (the latter only
-      // in destructuring patterns). In a route object literal it is always an
-      // Expression; narrow with the predicate rather than casting.
-      isExpression(p.value)
-    ) {
-      return p.value;
-    }
-  }
-  return undefined;
-}
-
-function stringLiteralValue(n: Node | null | undefined): string | undefined {
-  return n && n.type === 'StringLiteral' ? n.value : undefined;
-}
-
-/** Extract the specifier from a `() => import('spec')` thunk. */
-function importThunkSpecifier(n: Node | null | undefined): string | undefined {
-  if (!n || n.type !== 'ArrowFunctionExpression') return undefined;
-  const body = n.body;
-  if (
-    body.type === 'ImportExpression' &&
-    body.source.type === 'StringLiteral'
-  ) {
-    return body.source.value;
-  }
-  return undefined;
-}
-
-/** Match `import.meta.glob('lit')` and return the literal pattern. */
-function importMetaGlobPattern(n: Node): string | undefined {
-  if (n.type !== 'CallExpression') return undefined;
-  const callee = n.callee;
-  if (
-    callee.type !== 'MemberExpression' ||
-    callee.property.type !== 'Identifier' ||
-    callee.property.name !== 'glob' ||
-    callee.object.type !== 'MetaProperty'
-  ) {
-    return undefined;
-  }
-  return stringLiteralValue(n.arguments[0]);
-}
-
-/** Match `contentRoutes(import.meta.glob('lit'), { base?: 'lit' })`. */
-function contentRoutesCall(
-  n: Node
-): { globPattern: string; base?: string; hasCustomSlug: boolean } | undefined {
-  if (n.type !== 'CallExpression') return undefined;
-  if (n.callee.type !== 'Identifier' || n.callee.name !== 'contentRoutes') {
-    return undefined;
-  }
-  const first = n.arguments[0];
-  if (!first) return undefined;
-  const globPattern = importMetaGlobPattern(first);
-  if (globPattern == null) return undefined;
-  let base: string | undefined;
-  let hasCustomSlug = false;
-  const opts = n.arguments[1];
-  if (opts && opts.type === 'ObjectExpression') {
-    base = stringLiteralValue(getProperty(opts, 'base'));
-    hasCustomSlug = getProperty(opts, 'slug') !== undefined;
-  }
-  return { globPattern, base, hasCustomSlug };
-}
 
 /** Resolve the `defineRoutes(ARG)` argument to its array literal. */
 function findRouteArray(ast: ReturnType<typeof parse>): ArrayExpression | null {

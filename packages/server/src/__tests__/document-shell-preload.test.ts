@@ -24,6 +24,22 @@ describe('assembleDocument: modulepreload hints', () => {
     expect(out.indexOf('/static/a.js')).toBeLessThan(out.indexOf('</head>'));
   });
 
+  it("stamps a route chunk's hint with its route module key", () => {
+    const out = assembleDocument({
+      html: shell,
+      head: {},
+      preloadModules: ['/static/a.js'],
+      routePreloadModules: ['/static/home.js'],
+      routeImportKeys: { '/static/home.js': 'src/pages/home.tsx' },
+    });
+    expect(out).toContain(
+      '<link rel="modulepreload" href="/static/home.js" fetchpriority="low" data-hp-route-module="src/pages/home.tsx" />'
+    );
+    expect(out).toContain(
+      '<link rel="modulepreload" href="/static/a.js" fetchpriority="low" />'
+    );
+  });
+
   it('injects no modulepreload markup when the closure is empty', () => {
     const out = assembleDocument({ html: shell, head: {}, preloadModules: [] });
     expect(out).not.toContain('modulepreload');

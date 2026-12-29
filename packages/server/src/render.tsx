@@ -291,6 +291,7 @@ export async function renderPage(
   const {
     preloadModules,
     routePreloadModules,
+    routeImportKeys,
     routeStyleSheets,
     globalStyleSheets,
     linkHeader,
@@ -311,6 +312,7 @@ export async function renderPage(
     appConfig: options?.appConfig,
     preloadModules,
     routePreloadModules,
+    routeImportKeys,
     routeStyleSheets,
     globalStyleSheets,
     channels,

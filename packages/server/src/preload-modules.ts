@@ -38,6 +38,7 @@ const EMPTY: PreloadManifest = {
   routes: {},
   routeCss: {},
   globalCss: [],
+  routeImportKeys: {},
 };
 
 /** Install the platform reader (see {@link PreloadModulesReader}). */
@@ -64,6 +65,15 @@ function normalizeRoutes(raw: unknown): RoutePreloadMap {
 }
 
 /** Coerce the raw artifact into a {@link PreloadManifest}, defaulting each part. */
+function normalizeRouteImportKeys(raw: unknown): Record<string, string> {
+  if (typeof raw !== 'object' || raw === null) return {};
+  return Object.fromEntries(
+    Object.entries(raw).filter(
+      (e): e is [string, string] => typeof e[1] === 'string'
+    )
+  );
+}
+
 function normalizeManifest(raw: unknown): PreloadManifest {
   const obj =
     typeof raw === 'object' && raw !== null
@@ -72,6 +82,7 @@ function normalizeManifest(raw: unknown): PreloadManifest {
           routes?: unknown;
           routeCss?: unknown;
           globalCss?: unknown;
+          routeImportKeys?: unknown;
         })
       : {};
   const closure = Array.isArray(obj.closure)
@@ -84,6 +95,7 @@ function normalizeManifest(raw: unknown): PreloadManifest {
     globalCss: Array.isArray(obj.globalCss)
       ? obj.globalCss.filter(isString)
       : [],
+    routeImportKeys: normalizeRouteImportKeys(obj.routeImportKeys),
   };
 }
 

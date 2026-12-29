@@ -61,6 +61,7 @@ describe('iso /internal/runtime door', () => {
       // Subtree-pattern key construction shared with @hono-preact/server's
       // boot validator; moved off the public barrel (users spell the pattern
       // as a literal '<path>/*' string).
+      'routeImports',
       'subtreePatternOf',
       // Required-param-slot extraction shared with @hono-preact/server's
       // room-key resolver, socket param resolver, and boot route/channel

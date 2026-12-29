@@ -174,6 +174,29 @@ export type RoutePreloadMap = Record<string, string[]>;
 export type RouteCssMap = Record<string, string[]>;
 
 /**
+ * Query that derives a route table module's import table from the same file:
+ * `routes.ts?hp-route-table` holds the lazy imports `routes.ts` declares, so
+ * they ship in their own chunk and the client entry keeps only route paths.
+ * Written and read by vite `route-import-table.ts`.
+ */
+export const ROUTE_TABLE_QUERY = '?hp-route-table';
+
+/**
+ * Attribute the server stamps on a route chunk's `modulepreload` hint, carrying
+ * the chunk's route import key (the module's root-relative path). The client
+ * (iso `route-imports.ts`) imports a hinted chunk by its URL, so hydrating the
+ * served page never waits on the import table.
+ */
+export const ROUTE_MODULE_ATTR = 'data-hp-route-module';
+
+/**
+ * Map from a route chunk's URL to its route import key. Covers only chunks
+ * that are exactly one route module (a dynamic-entry facade), since importing
+ * a chunk by URL yields that chunk's exports and nothing narrower.
+ */
+export type RouteImportKeys = Record<string, string>;
+
+/**
  * The client build artifact: written by vite `preloadManifestPlugin` into the
  * client output under {@link PRELOAD_MANIFEST_FILE}, read back at runtime by
  * the adapter closure readers (Node `fs` at boot, Cloudflare `ASSETS` at first
@@ -183,13 +206,15 @@ export type RouteCssMap = Record<string, string[]>;
  * each route pattern to the chunks its matched layout/view need (#249);
  * `routeCss` is the render-critical stylesheet sibling; `globalCss` holds the
  * residual global stylesheet URLs the SSR head injects render-blocking before
- * route sheets (`[]` unless the app configured `css.global`).
+ * route sheets (`[]` unless the app configured `css.global`);
+ * `routeImportKeys` names the route import each route chunk serves.
  */
 export interface PreloadArtifact {
   closure: string[];
   routes: RoutePreloadMap;
   routeCss: RouteCssMap;
   globalCss: string[];
+  routeImportKeys: RouteImportKeys;
 }
 
 // ---------------------------------------------------------------------------

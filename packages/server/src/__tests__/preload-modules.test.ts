@@ -13,7 +13,13 @@ import {
 
 afterEach(() => __resetPreloadModulesForTests());
 
-const EMPTY = { closure: [], routes: {}, routeCss: {}, globalCss: [] };
+const EMPTY = {
+  closure: [],
+  routes: {},
+  routeCss: {},
+  globalCss: [],
+  routeImportKeys: {},
+};
 
 describe('installPreloadModules / resolvePreloadManifest', () => {
   it('resolves to an empty manifest when no reader is installed', async () => {
@@ -30,6 +36,7 @@ describe('installPreloadModules / resolvePreloadManifest', () => {
       routes: { '/': ['/static/home.js'] },
       routeCss: {},
       globalCss: [],
+      routeImportKeys: {},
     });
   });
 
@@ -43,6 +50,7 @@ describe('installPreloadModules / resolvePreloadManifest', () => {
       routes: {},
       routeCss: {},
       globalCss: [],
+      routeImportKeys: {},
     });
   });
 
@@ -82,6 +90,7 @@ describe('installPreloadModules / resolvePreloadManifest', () => {
       routes: { '/ok': ['/static/l.js', '/static/v.js'], '/empty': [] },
       routeCss: {},
       globalCss: [],
+      routeImportKeys: {},
     });
   });
 
@@ -100,6 +109,7 @@ describe('installPreloadModules / resolvePreloadManifest', () => {
       routes: {},
       routeCss: { '/': ['/static/home.css'], '/empty': [] },
       globalCss: [],
+      routeImportKeys: {},
     });
   });
 
@@ -118,6 +128,7 @@ describe('installPreloadModules / resolvePreloadManifest', () => {
       routes: {},
       routeCss: {},
       globalCss: [],
+      routeImportKeys: {},
     });
   });
 

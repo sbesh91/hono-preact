@@ -25,6 +25,8 @@ export interface AssetHints {
   preloadModules: string[];
   /** The matched route's own chunks, hinted at low priority. */
   routePreloadModules: string[];
+  /** Route import key per route chunk URL, stamped on that chunk's hint. */
+  routeImportKeys: Record<string, string>;
   /** Render-critical stylesheets for the matched route. */
   routeStyleSheets: string[];
   /** Render-critical stylesheets that every route carries. */
@@ -61,7 +63,7 @@ export async function resolveAssetHints(options: {
   // The client entry's static-import closure plus the matched route's own
   // chunks, hinted as `modulepreload` in the document head. Resolving is
   // memoized, so the platform reader runs at most once per isolate.
-  const { closure, routes, routeCss, globalCss } =
+  const { closure, routes, routeCss, globalCss, routeImportKeys } =
     await resolvePreloadManifest();
   const routePath = decodeRoutePath(options.requestUrl);
   const routePreloadModules = selectRoutePreload(routes, routePath) ?? [];
@@ -105,6 +107,7 @@ export async function resolveAssetHints(options: {
   return {
     preloadModules: closure,
     routePreloadModules,
+    routeImportKeys,
     routeStyleSheets,
     globalStyleSheets,
     linkHeader,
