@@ -110,7 +110,7 @@ An action a shared shell or layout fires from many pages therefore belongs in th
 
 ## Calling from a form: `<Form action={stub}>`
 
-`<Form action={stub}>` is the primary way to invoke an action. Pass the action stub directly to the `action` prop. On the client, `<Form>` intercepts the submit event, serializes the form fields, and fires a JSON POST to the page URL. Without JS, the form falls back to a native POST to the same URL and the page re-renders with the action result available via `useActionResult()`.
+`<Form action={stub}>` is the primary way to invoke an action. Pass the action stub directly to the `action` prop. On the client, `<Form>` intercepts the submit event and posts the form's fields to the page URL. Without JS, the form falls back to a native POST to the same URL and the page re-renders with the action result available via `useActionResult()`.
 
 ```tsx
 import { definePage, Form } from 'hono-preact';
@@ -142,7 +142,7 @@ const MoviesView = dataLoader.View(({ data }) => {
 export default definePage(MoviesView);
 ```
 
-`<Form>` accepts any HTML `<form>` attribute (except `onSubmit`, which it owns), plus `action` (required). The wrapping `<fieldset>` is disabled while the submission is in flight.
+`<Form>` accepts any HTML `<form>` attribute (except `onSubmit`, `method` and `enctype`, which it owns), plus `action` (required) and `reset`. The wrapping `<fieldset>` is disabled while this form's submission is in flight. Another form for the same action stays usable.
 
 ### FormData serialization
 
@@ -154,33 +154,31 @@ defineAction<{ title: string; tags: string[]; photos: File[] }, ...>
 
 String values are passed as strings; coerce them in the action body if you need numbers or booleans. File inputs are handled automatically; see [File uploads](#file-uploads).
 
-### Form lifecycle
+### Callbacks, refetching and reset
 
-`<Form>` accepts optional callbacks that fire after a submission resolves, plus
-declarative cache invalidation and form reset:
-
-| Prop         | Type                        | Notes                                                                                                                                                                                           |
-| ------------ | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `onSuccess`  | `(data, { reset }) => void` | Fires on a successful action. `reset()` clears the form; `reset(names)` clears specific fields.                                                                                                 |
-| `onError`    | `(err: Error) => void`      | Fires on an error, timeout, or unknown outcome. A `deny` is not an error; read it via `useActionResult`.                                                                                        |
-| `invalidate` | `InvalidateInput`           | Same semantics as `useAction`'s `invalidate`: `{ refetchActive: true }` re-runs the active loader; `{ clear: [...] }` clears each ref (and re-runs the active loader if it appears in `clear`). |
-| `reset`      | `boolean`                   | Reset the form to its defaults after a successful submit.                                                                                                                                       |
+A bare stub is enough for a form that only submits. To react to the result, refetch data, or validate in the browser, call [`useAction`](#calling-programmatically-useactionstub) and give the form its value:
 
 ```tsx
-<Form
-  action={serverActions.createIssue}
-  reset
-  invalidate={{ refetchActive: true }}
-  onSuccess={() => setShowForm(false)}
->
+const createIssue = useAction(serverActions.createIssue, {
+  invalidate: { refetchActive: true },
+  onSuccess: () => setShowForm(false),
+});
+
+<Form action={createIssue} reset>
   <input name="title" />
   <button type="submit">Create</button>
-</Form>
+</Form>;
 ```
 
-`reset` calls the form's native reset (restoring uncontrolled fields to their
-defaults and firing a `reset` event). Controlled custom fields can subscribe to
-that event to reset themselves.
+The form then shares that hook's `pending`, `error`, `data` and callbacks with every `createIssue.mutate(...)` call. It still works without JavaScript.
+
+`reset` clears the form after a successful submission. Pass `true` for the whole form, or the fields to clear:
+
+```tsx
+<Form action={addComment} reset={['body']}>
+```
+
+`reset` with `true` calls the form's native reset, which restores uncontrolled fields to their defaults and fires a `reset` event. A controlled field can listen for that event.
 
 ## Progressive enhancement (PE): forms without JS
 
@@ -364,26 +362,41 @@ const Movies = () => {
 };
 ```
 
-`useAction` posts to the page URL with `Accept: application/json, text/event-stream;q=0.9` and returns a discriminated result. The dual header lets json-returning actions negotiate a plain JSON response while still accepting a streaming one: when the action streams, the response arrives as `text/event-stream` and is delivered chunk by chunk to `onChunk` instead. The action body runs identically whether called from `<Form>` or `useAction`. `useAction` also accepts an opt-in `schema` option for client-side pre-validation; see [Validation](/docs/validation#pre-validating-an-imperative-action).
+`useAction` posts to the page URL with `Accept: application/json, text/event-stream;q=0.9` and returns a discriminated result. The dual header lets json-returning actions negotiate a plain JSON response while still accepting a streaming one: when the action streams, the response arrives as `text/event-stream` and is delivered chunk by chunk to `onChunk` instead. The action body runs identically whether called from `<Form>` or `useAction`. `useAction` also accepts an opt-in `schema` option for client-side pre-validation; see [Validation](/docs/validation#client-pre-validation).
 
 ### Options
 
-| Option       | Type                      | Description                                                                                                                                                                                                                                                                         |
-| ------------ | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `invalidate` | `InvalidateInput`         | `{ refetchActive: true }` re-runs the current page's `serverLoader` (via the `/__loaders` RPC in the browser). `{ clear: [...] }` invalidates each [`LoaderRef`](/docs/loaders)'s cache; pass loaders imported from other pages to refresh data across the app. Omit to do nothing. |
-| `onMutate`   | `(payload) => unknown`    | Called before the request fires on a dispatched mutation. Return value is passed to `onError` as `snapshot` for optimistic rollback. A client `schema` rejection short-circuits before dispatch, so it does not fire (see the note below the tables).                               |
-| `onSuccess`  | `(data) => void`          | Called with the action's return value on success.                                                                                                                                                                                                                                   |
-| `onError`    | `(err, snapshot) => void` | Called with the error and the `onMutate` snapshot when a dispatched mutation fails: a server `deny`, error, or timeout. A client `schema` rejection does not fire it (see the note below the tables).                                                                               |
-| `onChunk`    | `(chunk: string) => void` | Called for each chunk when the action returns a streaming response. See [Streaming responses](#streaming-responses).                                                                                                                                                                |
+| Option       | Type                                  | Description                                                                                                                                                                                                                                                                         |
+| ------------ | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `invalidate` | `InvalidateInput`                     | `{ refetchActive: true }` re-runs the current page's `serverLoader` (via the `/__loaders` RPC in the browser). `{ clear: [...] }` invalidates each [`LoaderRef`](/docs/loaders)'s cache; pass loaders imported from other pages to refresh data across the app. Omit to do nothing. |
+| `schema`     | `StandardSchemaV1<unknown, TPayload>` | Checks the payload in the browser before the request, for `mutate` and for a `<Form>` given this value. See [Validation](/docs/validation#client-pre-validation).                                                                                                                   |
+| `onMutate`   | `(payload) => void`                   | Called once per submission, after `schema` passes and before the request.                                                                                                                                                                                                           |
+| `onSuccess`  | `(data, payload) => void`             | Called with the action's return value and the payload that produced it.                                                                                                                                                                                                             |
+| `onError`    | `(failure, payload) => void`          | Called with the failing arm that [`mutate` resolves to](#handling-all-five-arms): `deny`, `error` or `aborted`.                                                                                                                                                                     |
+| `onChunk`    | `(chunk) => void`                     | Called for each chunk when the action streams. See [Streaming responses](#streaming-responses).                                                                                                                                                                                     |
+
+`onError` gets the reason, not just a message:
+
+```tsx
+const publish = useAction(serverActions.publish, {
+  onError: (failure, payload) => {
+    if (failure.kind === 'aborted') return;
+    if (failure.kind === 'deny') return showToast(failure.deny.message);
+    showToast(`Could not publish ${payload.title}.`);
+  },
+});
+```
+
+An error thrown inside `onMutate` or `onSuccess` counts as a failure too: `mutate` resolves to the `error` arm and `onError` runs.
 
 ### Return value
 
-| Value     | Type                                                     | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| --------- | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `mutate`  | `(payload) => Promise<MutateResult<TResult, TDenyData>>` | Fires the action. Resolves with a five-arm discriminated union, uniformly discriminated by `kind`, so awaiting callers can chain on the result without leaking unhandled rejections: `{ ok: true; kind: 'success'; data }`, `{ ok: true; kind: 'navigated' }`, `{ ok: false; kind: 'deny'; deny }`, `{ ok: false; kind: 'aborted'; error }`, or `{ ok: false; kind: 'error'; error }`. The `navigated` arm settles when the action redirects to a same-origin destination: `onSuccess` does not fire for it, declared `invalidate` loaders do not run either, and `pending` is cleared, but there is no `data` to read. The `deny` and `error` arms write the hook's `error` state and call `onError`, for non-awaiting render-time use. The `aborted` arm also calls `onError` (so an optimistic wrapper still reverts), but deliberately leaves the hook's `error` state unset: a cancellation is not a rendered failure. A deny that was already decided before the caller aborted still reports `kind: 'deny'`. Stable reference, safe to pass to `useEffect` or memoized children. |
-| `pending` | `boolean`                                                | `true` while the request is in flight.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `error`   | `Error \| null`                                          | The last error, or `null` if none.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `data`    | `Serialize<TResult> \| null`                             | The last successful result, or `null`. Not set for streaming responses.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Value     | Type                                                     | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| --------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mutate`  | `(payload) => Promise<MutateResult<TResult, TDenyData>>` | Fires the action. Resolves with a five-arm discriminated union, uniformly discriminated by `kind`, so awaiting callers can chain on the result without leaking unhandled rejections: `{ ok: true; kind: 'success'; data }`, `{ ok: true; kind: 'navigated' }`, `{ ok: false; kind: 'deny'; deny }`, `{ ok: false; kind: 'aborted'; error }`, or `{ ok: false; kind: 'error'; error }`. The `navigated` arm settles when the action redirects to a same-origin destination: `onSuccess` does not fire for it, declared `invalidate` loaders do not run either, and `pending` is cleared, but there is no `data` to read. The `deny` and `error` arms write the hook's `error` state and call `onError`, for non-awaiting render-time use. The `aborted` arm also calls `onError`, but deliberately leaves the hook's `error` state unset: a cancellation is not a rendered failure. A deny that was already decided before the caller aborted still reports `kind: 'deny'`. Stable reference, safe to pass to `useEffect` or memoized children. |
+| `pending` | `boolean`                                                | `true` while any submission from this hook is in flight.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `error`   | `Error \| null`                                          | The last failure, or `null`. Clears when a new submission starts.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `data`    | `Serialize<TResult> \| null`                             | The last successful result, or `null`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 
 #### Chaining on success
 
@@ -524,17 +537,17 @@ When the action redirects to a same-origin destination, the caller's `await muta
 
 Non-awaiting callers (the common case: `onClick={() => mutate(payload)}`) still get the existing `error` state and `onError` callback for failure handling; no unhandled rejection is produced.
 
-`onMutate` and `onError` bracket a dispatched request. A server `deny`, error, or timeout rejects the in-flight mutation, so `onError` fires (with the `onMutate` snapshot for rollback). A client-side `schema` rejection is different: it short-circuits **before** any request, so neither `onMutate` nor `onError` fires. The failure is still surfaced every other way, as the returned deny arm (`{ ok: false, kind: 'deny', deny: { status: 422, message } }`), the hook's `error` state, and a `deny(422)` on `useActionResult` (decode the issues with `getValidationIssues`), so it renders identically to a server-caught validation failure. See [Validation](/docs/validation#pre-validating-an-imperative-action).
+When the client `schema` rejects a payload, nothing is sent, so neither `onMutate` nor `onError` runs. The failure still shows up everywhere else: `mutate` resolves to the deny arm (`{ ok: false, kind: 'deny', deny: { status: 422, message, issues } }`), the hook's `error` is set, and `useActionResult` holds a `deny(422)`, so it renders the same as a validation failure from the server. See [Validation](/docs/validation#client-pre-validation).
 
 ## Cancellation
 
 `mutate` and `<Form>` submit both manage their in-flight request lifetime automatically.
 
-**Unmount aborts the request.** If a component that called `mutate` unmounts while the request is in flight, the fetch is aborted. No error outcome is recorded, so nothing surfaces through `useActionResult`, and the hook's `error` state is not set. `onError` does still fire, with an abort error: an optimistic wrapper needs it to revert its pending entry rather than strand it as permanently in-flight. An awaiting caller can check `result.kind === 'aborted'` directly instead of sniffing the error; `onError` still receives a plain `Error`, so a handler that only cares about `mutate`'s callbacks (not its awaited return) still guards on `err.name === 'AbortError'` to skip cancellations. A deny the server had already decided before the cancellation still resolves with `kind: 'deny'`.
+**Unmount aborts the request.** If a component that called `mutate` unmounts while the request is in flight, the fetch is aborted. No error outcome is recorded, so nothing surfaces through `useActionResult`, and the hook's `error` state is not set. Any [optimistic change](/docs/optimistic-ui) it made is removed. `onError` does still fire, with `failure.kind === 'aborted'`, so check the kind before showing a message. A deny the server had already decided before the cancellation still resolves with `kind: 'deny'`.
 
 Aborting is a client-side cancellation, not a rollback. The request may already have reached the server and committed, so treat an aborted mutation as unknown rather than failed, and let the next loader read settle it.
 
-`<Form>` submit works the same way: unmounting the form while a submit is in flight aborts the underlying fetch.
+A submission belongs to the component that called `useAction`. `<Form action={stub}>` makes that call itself, so unmounting the form cancels its submission. With `<Form action={value}>`, the component that holds the value decides: a dialog can close as soon as it submits, and the request finishes as long as that component stays mounted.
 
 **Opt-in caller signal.** Pass `{ signal }` as the second argument to `mutate` to wire in your own `AbortSignal`. Either source (the caller signal or the unmount signal) aborts the request when triggered:
 
@@ -565,7 +578,7 @@ const handleSave = (payload) => {
 
 **No-JS form posts cannot be cancelled.** The cancellation above applies to the JS-enhanced path only. When JavaScript is unavailable, `<Form>` submits a native HTML POST and there is no mechanism to abort it in flight.
 
-**Write-loss on navigation.** When a component that owns a `mutate` call or a `<Form>` submit unmounts mid-flight (for example, the user navigates away), the request is aborted and the write may not reach the server. If a mutation must always complete regardless of navigation, drive it outside the cancelling component, or do not depend on it finishing after the component unmounts.
+**Write-loss on navigation.** When the component that owns a submission unmounts mid-flight (for example, the user navigates away), the request is aborted and the write may not reach the server. If a mutation must finish, call `useAction` in a component that stays mounted, such as a layout.
 
 ## Pending state outside the form
 
@@ -581,30 +594,23 @@ const SaveIndicator = () => {
 };
 ```
 
-Pass no argument to track any in-flight form submission on the page. Pass a specific stub to track only that action.
+Pass no argument to track every in-flight submission on the page. Pass a specific stub to track only that action, from any form or `mutate` call.
 
 ## Optimistic updates
 
-Use `onMutate` to update local state before the request fires, and `onError` to roll it back:
+Show a change before the server confirms it with `useOptimistic`, which follows the submissions of an action:
 
 ```tsx
-const { data } = moviesLoader.useData().value;
-const initialMovies = data ? data.movies.results : [];
-const [items, setItems] = useState(initialMovies);
-
-const { mutate } = useAction(serverActions.addMovie, {
-  onMutate: (payload) => {
-    const prev = items;
-    setItems((cur) => [...cur, { id: 'temp', title: payload.title }]);
-    return prev; // snapshot returned to onError
-  },
-  onError: (_err, snapshot) => {
-    setItems(snapshot as typeof items); // restore on failure
-  },
+const addMovie = useAction(serverActions.addMovie, {
+  invalidate: { refetchActive: true },
 });
+const movies = useOptimistic(addMovie, data.movies, (list, payload) => [
+  ...list,
+  { id: `pending-${list.length}`, title: payload.title },
+]);
 ```
 
-See [Optimistic UI](/docs/optimistic-ui) for the higher-level `useOptimisticAction` hook, which also integrates directly with `<Form action={result}>`.
+A failed submission takes its change with it, so there is nothing to roll back by hand. See [Optimistic UI](/docs/optimistic-ui).
 
 ## Cross-page cache invalidation
 
@@ -652,9 +658,9 @@ The method form reads more naturally when the action is the focus of the call si
 
 ## File uploads
 
-`useAction` automatically switches to `multipart/form-data` when the payload contains `File` objects. Since `<Form>` serializes file inputs as `File` instances in the payload, file uploads work transparently when you pair it with `useAction`.
+`<Form>` always posts `multipart/form-data`, so a file input works with no extra setup. `mutate` sends JSON, and switches to `multipart/form-data` when the payload contains a `File`.
 
-**With `<Form>`:** add a file input; the framework detects the `File` value in the payload and sends FormData:
+**With `<Form>`:** add a file input:
 
 ```tsx
 const UploadPosterForm = ({ movieId, setPosterUrl }) => (
@@ -666,7 +672,7 @@ const UploadPosterForm = ({ movieId, setPosterUrl }) => (
 );
 ```
 
-**With `useAction`:** include a `File` in the payload object:
+**With `mutate`:** include a `File` in the payload object:
 
 ```tsx
 const { mutate } = useAction(serverActions.uploadPoster);
@@ -695,7 +701,7 @@ Non-`File` values in a FormData payload are serialized as strings (numbers and b
 
 ## Streaming responses
 
-An action can be a streaming generator for long-running operations. Streaming actions must be invoked via `useAction`; they cannot be used with `<Form action={stub}>` (a type error). See [Streaming: limitations](/docs/streaming#form-limitations) for details.
+An action can be a streaming generator for long-running operations. Streaming actions go through `useAction`, which reads the chunks. See [Streaming: forms](/docs/streaming#forms-and-streaming-actions) for using one with `<Form>`.
 
 ```ts
 // movies.server.ts
@@ -781,7 +787,7 @@ type WireResult = Serialize<InferActionResult<AddMovie>>;
 type Chunk = InferActionChunk<AddMovie>;
 ```
 
-`Serialize<InferActionResult<typeof action>>` is the correct type for the client-visible result. `InferActionResult` gives you the server-side type; `Serialize<T>` applies the JSON round-trip transformation (matching the type that `useAction().data` and `<Form onSuccess>` carry).
+`Serialize<InferActionResult<typeof action>>` is the correct type for the client-visible result. `InferActionResult` gives you the server-side type; `Serialize<T>` applies the JSON round-trip transformation (matching the type that `data` and `onSuccess` carry).
 
 ### API reference
 

@@ -1,248 +1,233 @@
 # Optimistic UI Updates
 
-`useOptimistic` and `useOptimisticAction` let you show the result of a mutation in the UI before the server confirms it, then automatically reconcile when the server responds. They compose with the existing `useAction` hook with no changes to your loaders or actions.
+Show the result of a mutation right away, then let the server's answer take over. `useOptimistic` layers the submissions an action has in flight over your loader data. If one fails, its change disappears. If it succeeds, its change stays until the fresh data arrives.
 
-## Why two hooks?
-
-- **`useOptimistic`** is a primitive: it maintains a queue of pending changes layered over a base value. You hold the queue handles and decide when to settle (success) or revert (error) each entry. Use it directly when you need full control or when one piece of optimistic state is fed by multiple actions.
-- **`useOptimisticAction`** is a wrapper around `useAction` + `useOptimistic` for the common single-action case. It owns the queue lifecycle for you.
-
-Start with `useOptimisticAction`. Drop down to the primitive if you outgrow it.
-
-## `useOptimisticAction`
+## A list that updates at once
 
 ```tsx
-import { useOptimisticAction, Form } from 'hono-preact';
-import { serverActions } from './movies.server.js';
+import { definePage, Form, useAction, useOptimistic } from 'hono-preact';
+import { serverActions, serverLoaders } from './movies.server.js';
 
-const Movies = ({ loaderData }) => {
-  const addMovie = useOptimisticAction(serverActions.create, {
-    base: loaderData.movies,
-    apply: (current, payload) => [...current, payload],
+const moviesLoader = serverLoaders.default;
+
+const Movies = moviesLoader.View(({ data }) => {
+  const addMovie = useAction(serverActions.addMovie, {
     invalidate: { refetchActive: true },
-    onSuccess: (data) => console.log('created', data),
-    onError: (err) => console.error(err),
   });
+  const movies = useOptimistic(
+    addMovie,
+    data?.movies ?? [],
+    (list, payload) => [
+      ...list,
+      { id: `pending-${list.length}`, title: payload.title },
+    ]
+  );
 
   return (
     <>
       <ul>
-        {addMovie.value.map((m) => (
+        {movies.value.map((m) => (
           <li key={m.id}>{m.title}</li>
         ))}
       </ul>
-      <Form action={addMovie}>
+      <Form action={addMovie} reset>
         <input name="title" placeholder="Title" />
         <button type="submit">Add</button>
       </Form>
+      {addMovie.error && <p role="alert">{addMovie.error.message}</p>}
+    </>
+  );
+});
+
+export default definePage(Movies);
+```
+
+There are two pieces:
+
+- `useAction` owns the submissions. Start one with `<Form action={addMovie}>` or with `addMovie.mutate(payload)`; both show up in the list.
+- `useOptimistic` follows them. You say what the data looks like with one submission applied, and it does the rest.
+
+## `useOptimistic(action, base, apply, options?)`
+
+| Argument             | Type                          | Description                                                                                               |
+| -------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `action`             | the value `useAction` returns | The submissions to follow. It can come from a parent, so a child can show changes its parent's form made. |
+| `base`               | `TBase`                       | The confirmed value, usually loader data.                                                                 |
+| `apply`              | `(current, payload) => TBase` | Returns `current` with one submission applied. `payload` has the action's payload type.                   |
+| `options.transition` | `boolean`                     | Runs the server's answer in a [view transition](#view-transitions).                                       |
+
+It returns a `ReadonlySignal<TBase>`: `base` with `apply` run once for each submission, oldest first. On the server it holds `base`.
+
+What a submission does to the value depends on how it ends:
+
+| Outcome                                                       | Value                                                |
+| ------------------------------------------------------------- | ---------------------------------------------------- |
+| Success, a redirect, or a stream that closed without an error | The change stays until the contents of `base` change |
+| Denied, failed, or cancelled                                  | The change is removed at once                        |
+
+`apply` must be pure. It runs again whenever `base` or the submissions change, so derive a temporary id from its arguments, as the example does. A random id would change the row's key on every run.
+
+`base` is compared by contents, so you can build it inline: `data?.movies ?? []` and `.filter(...)` are both fine. The comparison is one level deep.
+
+### Refetch after a success
+
+A successful change waits for `base` to change. That is what closes the gap between the server's answer and the refetched list. So give the action an [`invalidate`](/docs/reloading), or update `base` another way, such as a live loader. If `base` never changes, the change stays on screen.
+
+## Overlapping submissions
+
+Each submission is tracked on its own. When A finishes before B:
+
+```
+A sent, B sent       base + A + B
+A succeeds           base + A + B      (A waits for fresh data)
+the list refetches   new base + B      (new base contains A)
+B fails              new base
+```
+
+One submission's failure never removes another's change.
+
+## Following an action from another component
+
+Any number of `useOptimistic` calls can follow one action. Pass the action value down, or keep it in a parent that stays mounted:
+
+```tsx
+const TaskPage = ({ task }) => {
+  const rename = useAction(serverActions.rename, {
+    invalidate: { refetchActive: true },
+  });
+  return (
+    <>
+      <TaskTitle task={task} rename={rename} />
+      <RenameDialog rename={rename} />
     </>
   );
 };
+
+const TaskTitle = ({ task, rename }) => {
+  const title = useOptimistic(
+    rename,
+    task.title,
+    (_current, payload) => payload.title
+  );
+  return <h1>{title.value}</h1>;
+};
 ```
 
-`value` is the projection: `base` with all in-flight payloads applied via `apply`. While the mutation is in flight, `addMovie.value` includes the optimistic entry; after the server responds and the loader refetches (`invalidate: { refetchActive: true }`), `addMovie.value` reflects real server data with no visual gap.
+The submission belongs to the component that called `useAction`. Here `RenameDialog` can close as soon as it submits, and the request still finishes. A component that mounts while a request is running picks it up too.
 
-The returned object is stub-compatible: pass it to `<Form action={addMovie}>` for declarative form submission, or call `addMovie.mutate(payload)` for programmatic invocation. Both paths participate in the optimistic queue. Access `addMovie.pending`, `addMovie.error`, and `addMovie.data` to read the mutation status and result, and `addMovie.valueSignal` when you want the update to land in a child instead of here (see below).
+To follow two actions, use one value as the `base` of the next:
+
+```tsx
+const added = useOptimistic(addTask, tasks, (list, task) => [...list, task]);
+const visible = useOptimistic(removeTask, added.value, (list, { id }) =>
+  list.filter((task) => task.id !== id)
+);
+```
+
+Every `addTask` change applies before every `removeTask` change, whatever order they were sent in.
 
 ### Narrowing re-renders
 
-Reading `addMovie.value` during render subscribes that component, so it re-renders whenever the projection changes. That is usually what you want: the component showing the list is the component that changes.
+The value is a [signal](/docs/signals). Read `.value` where you render it, or pass the signal to a child so the child updates by itself. The component that calls `useAction` also renders when `pending`, `error` or `data` change, so keep an expensive chart in a sibling or a parent.
 
-When the component that owns the action also renders something expensive, hand the list off to a child and give it `addMovie.valueSignal` instead:
+## Patterns
 
-```tsx
-const MovieList = ({ movies }) => (
-  <ul>
-    {movies.value.map((m) => (
-      <li key={m.id}>{m.title}</li>
-    ))}
-  </ul>
-);
+### Toggles: one action for both directions
 
-const Movies = ({ loaderData }) => {
-  const addMovie = useOptimisticAction(serverActions.create, {
-    base: loaderData.movies,
-    apply: (current, payload) => [...current, payload],
-    invalidate: { refetchActive: true },
-  });
-
-  return (
-    <>
-      <MovieList movies={addMovie.valueSignal} />
-      <ExpensiveChart data={loaderData.stats} />
-      <Form action={addMovie}>
-        <input name="title" placeholder="Title" />
-        <button type="submit">Add</button>
-      </Form>
-    </>
-  );
-};
-```
-
-Now a dispatch re-renders `MovieList` and nothing else. `Movies` never reads `.value`, so it never subscribes, and `ExpensiveChart` stays put.
-
-`valueSignal` is a `ReadonlySignal<TBase>` holding the same projection as `value` (see [Signals](/docs/signals)). Reach for it when the surrounding render is worth skipping. `value` is simpler, and fine everywhere else.
-
-### Options
-
-| Option       | Type                          | Description                                                                                         |
-| ------------ | ----------------------------- | --------------------------------------------------------------------------------------------------- |
-| `base`       | `TBase`                       | The base value (typically loader data) the projection layers over.                                  |
-| `apply`      | `(current, payload) => TBase` | Reducer that produces the next projection                                                           |
-| `invalidate` | `InvalidateInput`             | Refetch trigger after mutation succeeds. Omitting it leaves the optimistic entry stuck (see below). |
-| `onSuccess`  | `(data) => void`              | Called after a successful mutation. Snapshot is internal; not exposed here.                         |
-| `onError`    | `(err) => void`               | Called after a failed mutation. The optimistic entry is reverted automatically before this fires.   |
-
-Other `useAction` options (`onChunk`) pass through.
-
-`base` is compared by contents, not by reference, so you can build it inline. An `?? []` for a missing loader field, an inline `.filter(...)`, or a spread all hand the hook a fresh value every render, and none of them re-derive the projection unless the entries actually changed. The comparison is one level deep: a change nested inside an entry counts as a change, so you get an extra render rather than a stale one.
-
-### Why does `invalidate` need to actually refetch?
-
-The optimistic entry settles into `'ready'` state on success and waits for the base to update before evicting. Without an invalidation that refetches, the base never changes, the entry lingers, and the UI gets stuck. Use `useOptimistic` directly if you have a use case where base updates by another path.
-
-## `useOptimistic` (primitive)
+Give opposite changes to one field a single action, with the new value in the payload:
 
 ```tsx
-import { useOptimistic, useAction } from 'hono-preact';
-
-const Movies = ({ loaderData }) => {
-  const [movies, addOptimistic] = useOptimistic(
-    loaderData.movies,
-    (current, payload) => [...current, payload]
-  );
-
-  const { mutate } = useAction(serverActions.create, {
-    invalidate: { refetchActive: true },
-    onMutate: (payload) => addOptimistic(payload),
-    onSuccess: (_data, handle) => handle.settle(),
-    onError: (_err, handle) => handle.revert(),
-  });
-
-  return (
-    <ul>
-      {movies.value.map((m) => (
-        <li key={m.id}>{m.title}</li>
-      ))}
-    </ul>
-  );
-};
-```
-
-`movies` is a `ReadonlySignal<TBase>`; read `.value` to get the current projection, or pass the signal to a leaf so only that leaf re-renders (see [Signals](/docs/signals)). `addOptimistic(payload)` appends a queue entry and returns an `OptimisticHandle`:
-
-```ts
-type OptimisticHandle = {
-  settle: () => void; // success: linger until `base` changes
-  revert: () => void; // error: remove immediately
-};
-```
-
-The handle becomes the snapshot in `useAction`'s `onMutate`/`onSuccess`/`onError` chain.
-
-## Concurrent mutations
-
-Both APIs handle concurrent mutations correctly. If a user fires two mutations and the first completes before the second, the second's optimistic entry survives the first's settle-and-refetch:
-
-```
-queue=[A:active, B:active]
-  → A succeeds, A.settle()
-queue=[A:ready, B:active]
-  → loader refetches, base updates (A confirmed)
-  → A:ready evicted (base contents changed), B:active stays
-queue=[B:active]
-  → UI shows server-confirmed A + optimistic B
-```
-
-No special configuration needed.
-
-## Composing with `<Form>`
-
-`useOptimisticAction` returns a stub-compatible value that you can pass directly to `<Form action={...}>`. The result carries the action's type brand, so the form knows how to invoke it and TypeScript enforces the payload shape.
-
-```tsx
-const NotesForm = ({ defaultNotes }) => {
-  const notesAction = useOptimisticAction(serverActions.setNotes, {
-    base: defaultNotes,
-    apply: (_current, payload) => payload.notes,
-    invalidate: { refetchActive: true },
-  });
-
-  return (
-    <>
-      <p>Current: {notesAction.value}</p>
-      <Form action={notesAction}>
-        <textarea name="notes" defaultValue={notesAction.value} />
-        <button>Save</button>
-      </Form>
-    </>
-  );
-};
-```
-
-The returned object exposes `notesAction.mutate(payload)` and `notesAction.pending` directly, so you can call it from an `onClick` handler or await it in an async function without holding a separate `useAction` ref.
-
-## `<OptimisticOverlay>`
-
-`<OptimisticOverlay>` projects a list of pending actions onto the loader data that descendant components see via `loader.useData()`. Use it when a child component reads loader data and you want it to render against an optimistic projection without rewriting the child to take a prop.
-
-```tsx
-import { OptimisticOverlay } from 'hono-preact/internal';
-import { serverLoaders } from './movies.server.js';
-
-const moviesLoader = serverLoaders.default;
-
-const MovieList = () => {
-  const { data } = moviesLoader.useData().value;
-  if (!data) return <p>Loading...</p>;
-  return (
-    <ul>
-      {data.map((m) => (
-        <li key={m.id}>{m.title}</li>
-      ))}
-    </ul>
-  );
-};
-
-const MoviesPage = ({ pendingAdds }) => (
-  <OptimisticOverlay
-    loader={moviesLoader}
-    reducer={(base, action) => [...base, action]}
-    pending={pendingAdds}
-  >
-    <MovieList />
-  </OptimisticOverlay>
-);
-```
-
-`OptimisticOverlay` lives in the `hono-preact/internal` subpath, which has no semver guarantee. Use it when you need projection through `loader.useData()`; prefer `useOptimistic` or `useOptimisticAction` for local optimistic state.
-
-`<OptimisticOverlay>` must be inside a route or `<Page>` configured with the same `loader` it references; otherwise it throws.
-
-| Prop      | Type                        | Description                                                                          |
-| --------- | --------------------------- | ------------------------------------------------------------------------------------ |
-| `loader`  | `LoaderRef<T>`              | The loader whose data is being projected. Must match the surrounding route's loader. |
-| `reducer` | `(base: T, action: A) => T` | Folds each pending action into the base value.                                       |
-| `pending` | `A[]`                       | Pending actions to project. Defaults to `[]`.                                        |
-
-Prefer `useOptimistic` or `useOptimisticAction` when the optimistic state is local to the component that owns the mutation. Reach for `<OptimisticOverlay>` when the optimistic projection needs to flow through `loader.useData()` for descendants you don't want to thread props through.
-
-## View Transitions
-
-`useOptimistic` and `useOptimisticAction` accept `{ transition: true }` to
-wrap settle and revert state changes in
-[`document.startViewTransition`](https://developer.mozilla.org/en-US/docs/Web/API/Document/startViewTransition).
-See [View Transitions](/docs/view-transitions) for the full toolkit of named elements, lifecycle hooks, and direction-driven types.
-The initial optimistic update is never wrapped so it paints in the same
-frame. When `startViewTransition` is not available (older browsers or SSR),
-the option is a no-op.
-
-```ts
-const [count, addOptimistic] = useOptimistic(serverCount, reducer, {
-  transition: true,
+const setDone = useAction(serverActions.setDone, {
+  invalidate: { refetchActive: true },
 });
+const done = useOptimistic(
+  setDone,
+  task.done,
+  (_current, payload) => payload.done
+).value;
+
+<input
+  type="checkbox"
+  checked={done}
+  onChange={(e) =>
+    setDone.mutate({ id: task.id, done: e.currentTarget.checked })
+  }
+/>;
 ```
 
-Style transitions with `::view-transition-old(*)` and `::view-transition-new(*)`
-CSS pseudo-elements, or attach `view-transition-name` to specific elements
-for element-level animations.
+The last click wins on screen, because submissions apply in the order they were sent. With separate `complete` and `reopen` actions, one would always apply after the other.
+
+### Undo: wait before you send
+
+During an undo window nothing has been submitted, so the hidden row is your own state. Send the action when the window closes:
+
+```tsx
+const removeTask = useAction(serverActions.removeTask, {
+  invalidate: { refetchActive: true },
+});
+const tasks = useOptimistic(removeTask, data.tasks, (list, { id }) =>
+  list.filter((task) => task.id !== id)
+).value;
+
+const [undoable, setUndoable] = useState<string[]>([]);
+const visible = tasks.filter((task) => !undoable.includes(task.id));
+
+function removeWithUndo(id: string) {
+  const done = () => setUndoable((ids) => ids.filter((other) => other !== id));
+  setUndoable((ids) => [...ids, id]);
+  const timer = setTimeout(() => {
+    removeTask.mutate({ id });
+    done();
+  }, 5000);
+  toast('Task deleted', {
+    duration: 5000,
+    action: {
+      label: 'Undo',
+      onClick: () => {
+        clearTimeout(timer);
+        done();
+      },
+    },
+  });
+}
+```
+
+`toast` comes from [`hono-preact-ui`](/docs/components/toast).
+
+### Retry: keep what failed
+
+A failed change leaves the list, but `onError` still gets its payload. Keep it, and offer to send it again:
+
+```tsx
+const [failed, setFailed] = useState<{ text: string }[]>([]);
+
+const send = useAction(serverActions.sendMessage, {
+  invalidate: { refetchActive: true },
+  onError: (failure, payload) => {
+    if (failure.kind !== 'aborted') setFailed((list) => [...list, payload]);
+  },
+});
+
+function retry(message: { text: string }) {
+  setFailed((list) => list.filter((other) => other !== message));
+  send.mutate(message);
+}
+```
+
+## View transitions
+
+Pass `transition: true` to animate the server's answer with [`document.startViewTransition`](https://developer.mozilla.org/en-US/docs/Web/API/Document/startViewTransition):
+
+```tsx
+const movies = useOptimistic(addMovie, base, apply, { transition: true });
+```
+
+The first optimistic paint is never animated, so it stays instant. One outcome starts one transition, however many values it updates. A browser without view transitions updates without the animation.
+
+Give a row its own animation with `view-transition-name`. See [View Transitions](/docs/view-transitions) for named elements and lifecycle hooks.
+
+## See also
+
+- [Server Actions](/docs/actions): `useAction`, `<Form>` and every way a mutation can end.
+- [Reloading Data](/docs/reloading): what `invalidate` refetches.
+- [Signals](/docs/signals): reading a value as late as you can.
