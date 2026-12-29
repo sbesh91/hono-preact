@@ -1,7 +1,7 @@
 // The framework restricts a `.server` module's runtime exports to the four
-// server maps, so the board's shared insights cache and timing middleware
-// live in this sibling module instead of project-board.server.ts.
-import { createCache, defineServerMiddleware } from 'hono-preact';
+// server maps, so the board's insights type and timing middleware live in
+// this sibling module instead of project-board.server.ts.
+import { defineServerMiddleware } from 'hono-preact';
 import type { TaskStatus } from '../../demo/data.js';
 
 // ---- Project insights (issue #282 P1: loader options showcase) ----
@@ -13,11 +13,6 @@ export type ProjectInsights = {
   oldestOpenDays: number;
   mode: 'quick' | 'deep';
 };
-
-// Explicit cache instance (the `cache` loader option): exported so tests and
-// future controls can address the cache directly instead of only through
-// ref.invalidate().
-export const insightsCache = createCache<ProjectInsights>();
 
 // The measurable body of the per-loader timing middleware, extracted so unit
 // tests can drive it directly: a hand-built ServerCtx<'loader'> can't

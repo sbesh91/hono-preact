@@ -1,6 +1,5 @@
 import type { RouteHook } from './internal/router.js';
 import { exec } from './internal/router.js';
-import type { LoaderCache } from './cache.js';
 import type { LoaderRef } from './define-loader.js';
 import { toInternalLoaderRef } from './internal/loader-ref.js';
 import { isBrowser } from './is-browser.js';
@@ -12,7 +11,6 @@ export interface PrefetchOptions<T> {
   url?: string;
   route?: string;
   location?: RouteHook;
-  cache?: LoaderCache<T>;
   /**
    * A value you already have for this location, in the shape `useData()` reads.
    * Stored in place of a request, replacing any cached value; the page renders
@@ -63,7 +61,7 @@ export async function prefetch<T>(
   const loaderRef = toInternalLoaderRef(ref);
   const location =
     opts.location ?? buildLocation({ url: opts.url, route: opts.route });
-  const cache = opts.cache ?? loaderRef.cache;
+  const { cache } = loaderRef;
   // Compute the cache key the loader runtime would use, so a warm cache for
   // THIS specific location short-circuits the fetch. Without this check, a
   // hover handler that fires repeatedly (mouse over → off → back over the
@@ -80,10 +78,10 @@ export async function prefetch<T>(
     }
     // The browser cache holds wire values typed as `T`, as a fetched result is.
     const data = opts.data as T;
-    if (isBrowser()) cache?.set(data, locKey);
+    if (isBrowser()) cache.set(data, locKey);
     return data;
   }
-  if (cache?.has(locKey)) {
+  if (cache.has(locKey)) {
     const cached = cache.get(locKey);
     if (cached !== null) return cached;
   }
@@ -93,7 +91,7 @@ export async function prefetch<T>(
 
   const result = await runLoader<T>(loaderRef, location, id, signal, {
     onChunk: (v) => {
-      cache?.set(v, locKey);
+      cache.set(v, locKey);
     },
     onError: () => {
       // Errors after the first chunk are swallowed: prefetch is best-effort
@@ -104,6 +102,6 @@ export async function prefetch<T>(
 
   // Key the final write on locKey so two prefetches for different URLs
   // (hovering /movies/41 then /movies/42) each keep their own entry.
-  if (isBrowser()) cache?.set(result, locKey);
+  if (isBrowser()) cache.set(result, locKey);
   return result;
 }

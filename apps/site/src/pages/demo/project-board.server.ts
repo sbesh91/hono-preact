@@ -30,11 +30,7 @@ import {
   ProjectRouteParamsSchema,
   BoardSearchSchema,
 } from './task-schema.js';
-import {
-  insightsCache,
-  insightsTiming,
-  type ProjectInsights,
-} from './board-insights.js';
+import { insightsTiming, type ProjectInsights } from './board-insights.js';
 import { sleepMs } from '../../demo/sleep.js';
 
 // Bind this server module to its route once; `route.loader(fn)` then types
@@ -129,7 +125,6 @@ export const serverLoaders = {
     },
     {
       timeoutMs: 1_000,
-      cache: insightsCache,
       use: [insightsTiming],
       paramsSchema: ProjectRouteParamsSchema,
       searchSchema: InsightsSearchSchema,

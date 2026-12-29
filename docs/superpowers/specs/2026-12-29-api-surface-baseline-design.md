@@ -102,11 +102,13 @@ What apps use in place of the removed members:
 | `loader.cache.invalidate()` | `loader.invalidate()` |
 | `loader.cache.set(...)` to warm a location | `prefetch(loader, { url, route })` |
 | `loader.cache.set(value, key)` with a value in hand | `prefetch(loader, { url, data })` |
-| `loader.cache` in server code or a test | `createCache()` passed as the `cache` option |
+| `loader.cache` to reset a loader in a test | `loader.invalidate()` |
 
-`prefetch` also reads the cache, and fetches when it is empty. In the browser
-the `cache` option does not replace `loader.cache`, because the client stub does
-not carry it.
+`prefetch` also reads the cache, and fetches when it is empty.
+
+The cache itself is internal: `createCache` and `LoaderCache` are not exported,
+and neither loader options nor `PrefetchOptions` has a `cache` member. One cache
+cannot serve two loaders, because entries are keyed by location only.
 
 `PrefetchOptions` has a `data?: Serialize<T>` member. `prefetch` stores it under
 the location's key in the browser without a request, replacing any cached value.

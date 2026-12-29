@@ -5,7 +5,6 @@ import {
   makeLoaderRef,
   toInternalLoaderRef,
 } from '../define-loader.js';
-import { createCache } from '../cache.js';
 import { LoaderDataContext, type LoaderData } from '../internal/contexts.js';
 import { h } from 'preact';
 import { signal } from '@preact/signals';
@@ -55,12 +54,6 @@ describe('LoaderRef methods', () => {
     expect(typeof toInternalLoaderRef(loader).cache.invalidate).toBe(
       'function'
     );
-  });
-
-  it('uses the cache passed in opts when provided', () => {
-    const shared = createCache<{ value: number }>();
-    const loader = defineLoader(async () => ({ value: 1 }), { cache: shared });
-    expect(toInternalLoaderRef(loader).cache).toBe(shared);
   });
 
   it('invalidate() clears the loader cache', () => {
