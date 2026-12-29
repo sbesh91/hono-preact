@@ -91,9 +91,7 @@ export async function prefetch<T>(
   });
 
   // Key the final write on locKey so two prefetches for different URLs
-  // (hovering /movies/41 then /movies/42) don't collide on the legacy
-  // single-slot "locKey: null matches any" fallback the cache supports for
-  // back-compat.
+  // (hovering /movies/41 then /movies/42) each keep their own entry.
   if (isBrowser()) cache?.set(result, locKey);
   return result;
 }

@@ -635,9 +635,9 @@ Pass `{ refetchActive: true }` to invalidate the current page's loader only. Use
 
 ## Caching navigation results
 
-Every loader gets its own cache automatically. It holds the most recent result, and it is read when a loader mounts: leaving a route and coming back to the same cache key skips the RPC call.
+Every loader gets its own cache automatically, keyed by location. It is read whenever a loader renders a location, whether the loader just mounted or its params changed under a route that stayed mounted (`/movies/1` to `/movies/2` under `/movies/:id`).
 
-Two limits are worth knowing, because both are easy to assume away. The cache holds **one entry per loader**, so visiting a second key evicts the first. And it is read only on a loader's **first render**, so changing params without leaving the route (`/movies/1` to `/movies/2` under `/movies/:id`) refetches every time, including back to a key you just visited. Neither is a deliberate policy; see [#360](https://github.com/sbesh91/hono-preact/issues/360).
+A cache hit renders the cached value immediately and refetches in the background: the status is `revalidating` until the fresh result replaces it, and a failed refetch keeps the cached value on screen. Going `/movies/1` to `/movies/2` and back to `/movies/1` shows the first movie at once, with no loading state. The cache keeps the 50 most recently used locations per loader.
 
 To clear the cache:
 

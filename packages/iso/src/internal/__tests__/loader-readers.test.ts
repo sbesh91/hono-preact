@@ -129,7 +129,7 @@ describe('buildLoaderReader: mode dispatch', () => {
     expect(session.sync).toEqual({ present: true, value: null });
   });
 
-  it('serves a browser cache hit synchronously without fetching', () => {
+  it('serves a browser cache hit synchronously and marks it for revalidation', () => {
     const fetchSpy = vi.fn();
     vi.stubGlobal('fetch', fetchSpy);
 
@@ -153,6 +153,7 @@ describe('buildLoaderReader: mode dispatch', () => {
     expect(reader.read()).toEqual({ n: 42 });
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(session.inFlight).toBe(false);
+    expect(session.revalidateOnCommit).toBe(true);
   });
 
   it('falls through to a cold fetch and marks the session in-flight', () => {

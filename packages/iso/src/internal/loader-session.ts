@@ -54,6 +54,12 @@ export type LoaderSession<T> = {
   denyConsumed: boolean;
   denyCleared: boolean;
 
+  /**
+   * Set by a browser cache hit during render; the runner starts the background
+   * revalidation after commit, since a reload writes state.
+   */
+  revalidateOnCommit: boolean;
+
   /** Aborts the in-flight loader. Replaced on each (re)subscribe. */
   abort: AbortController | null;
 
@@ -92,6 +98,7 @@ export function createLoaderSession<T>(): LoaderSession<T> {
     preloadCleared: false,
     denyConsumed: false,
     denyCleared: false,
+    revalidateOnCommit: false,
     abort: null,
     reader: null,
     locKey: '',

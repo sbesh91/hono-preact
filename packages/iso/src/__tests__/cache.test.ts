@@ -46,11 +46,32 @@ describe('LoaderCache: location-aware keying', () => {
     expect(cache.get('/movies/1?')).toEqual({ id: 1 });
   });
 
-  it('treats a no-key set as matching any locKey (back-compat)', () => {
+  it('keeps an unkeyed set apart from keyed reads', () => {
     const cache = createCache<{ id: number }>();
     cache.set({ id: 1 });
-    expect(cache.has('/anywhere')).toBe(true);
-    expect(cache.get('/anywhere')).toEqual({ id: 1 });
+    expect(cache.has('/anywhere')).toBe(false);
+    expect(cache.get()).toEqual({ id: 1 });
+  });
+
+  it('holds more than one key at a time', () => {
+    const cache = createCache<{ id: number }>();
+    cache.set({ id: 1 }, '/movies/1?');
+    cache.set({ id: 2 }, '/movies/2?');
+    expect(cache.get('/movies/1?')).toEqual({ id: 1 });
+    expect(cache.get('/movies/2?')).toEqual({ id: 2 });
+    cache.invalidate();
+    expect(cache.has('/movies/1?')).toBe(false);
+    expect(cache.has('/movies/2?')).toBe(false);
+  });
+
+  it('evicts the least recently used key past its bound', () => {
+    const cache = createCache<number>();
+    cache.set(0, 'k0');
+    cache.set(1, 'k1');
+    cache.get('k0'); // k1 is now the oldest
+    for (let i = 2; i <= 50; i++) cache.set(i, `k${i}`);
+    expect(cache.has('k0')).toBe(true);
+    expect(cache.has('k1')).toBe(false);
   });
 });
 

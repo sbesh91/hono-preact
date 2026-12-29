@@ -176,7 +176,7 @@ describe('useLoaderRunner exposes data/loading state without throwing', () => {
     expect(fn).not.toHaveBeenCalled();
   });
 
-  it('browser-cache hit is available immediately with loading false', () => {
+  it('browser-cache hit renders immediately, then revalidates in the background', async () => {
     const fn = vi.fn(() => Promise.resolve({ msg: 'fetched' }));
     const ref = defineLoader<Data>(fn);
     // Seed the loader cache under the key the runner derives for stateLoc
@@ -186,8 +186,82 @@ describe('useLoaderRunner exposes data/loading state without throwing', () => {
     render(<Probe loaderRef={ref} />);
 
     expect(viewData(captured)).toEqual({ msg: 'cached' });
+    await waitFor(() => expect(viewData(captured)).toEqual({ msg: 'fetched' }));
+    expect(fn).toHaveBeenCalledTimes(1);
     expect(viewLoading(captured)).toBe(false);
-    expect(fn).not.toHaveBeenCalled();
+  });
+
+  // #360: a param change reuses the mounted session, and going back to a key
+  // already visited must render from the cache, never from a cold load.
+  it('returning to a visited key on the same mount never shows a cold load', async () => {
+    const loc = (id: string) =>
+      ({
+        path: `/movies/${id}`,
+        url: `http://localhost/movies/${id}`,
+        searchParams: {},
+        pathParams: { id },
+      }) as unknown as RouteHook;
+    const fn = vi
+      .fn<() => Promise<Data>>()
+      .mockResolvedValueOnce({ msg: 'one' })
+      .mockResolvedValueOnce({ msg: 'two' })
+      .mockResolvedValueOnce({ msg: 'one, refreshed' });
+    const ref = defineLoader<Data>(fn);
+
+    const view = render(<Probe loaderRef={ref} location={loc('1')} />);
+    await waitFor(() => expect(viewData(captured)).toEqual({ msg: 'one' }));
+    view.rerender(<Probe loaderRef={ref} location={loc('2')} />);
+    await waitFor(() => expect(viewData(captured)).toEqual({ msg: 'two' }));
+
+    view.rerender(<Probe loaderRef={ref} location={loc('1')} />);
+    // Synchronously, on the render that changed the location.
+    expect(viewData(captured)).toEqual({ msg: 'one' });
+    await waitFor(() =>
+      expect(viewData(captured)).toEqual({ msg: 'one, refreshed' })
+    );
+    expect(fn).toHaveBeenCalledTimes(3);
+    expect(viewLoading(captured)).toBe(false);
+  });
+
+  // A cache hit starts no fetch of its own during render, so it must abort the
+  // previous location's fetch itself, or that result lands on this location.
+  it('a cache hit drops the fetch still in flight for the previous location', async () => {
+    const loc = (id: string) =>
+      ({
+        path: `/movies/${id}`,
+        url: `http://localhost/movies/${id}`,
+        searchParams: {},
+        pathParams: { id },
+      }) as unknown as RouteHook;
+    const resolvers: Array<(v: Data) => void> = [];
+    const fn = vi.fn(
+      () =>
+        new Promise<Data>((r) => {
+          resolvers.push(r);
+        })
+    );
+    const ref = defineLoader<Data>(fn);
+    ref.cache.set({ msg: 'one, cached' }, '/movies/1?');
+
+    const view = render(<Probe loaderRef={ref} location={loc('2')} />);
+    await waitFor(() => expect(fn).toHaveBeenCalledTimes(1));
+    view.rerender(<Probe loaderRef={ref} location={loc('1')} />);
+    expect(viewData(captured)).toEqual({ msg: 'one, cached' });
+    await waitFor(() => expect(fn).toHaveBeenCalledTimes(2));
+
+    await act(async () => {
+      resolvers[0]({ msg: 'two, late' });
+    });
+    expect(viewData(captured)).toEqual({ msg: 'one, cached' });
+    expect(ref.cache.get('/movies/1?')).toEqual({ msg: 'one, cached' });
+
+    await act(async () => {
+      resolvers[1]({ msg: 'one, refreshed' });
+    });
+    await waitFor(() =>
+      expect(viewData(captured)).toEqual({ msg: 'one, refreshed' })
+    );
+    expect(viewError(captured)).toBeNull();
   });
 
   it('a loader resolving to undefined clears loading (review #10)', async () => {
