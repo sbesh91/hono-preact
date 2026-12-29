@@ -239,7 +239,7 @@ Whether a mismatch fails the boot depends on how the room reaches its route:
 
 When congruence holds (names line up correctly), a separate dev-only advisory names each correspondence (which route param is satisfied by which channel key), so the pairing is never silent even when the names happen to match. A room's guard chain reads its params from the resolved **channel** key, not the route, so a route param the channel doesn't carry reads as `undefined`.
 
-The requirement applies to a colocated room the same as an explicitly bound one: a colocated room's effective route is the module's mount, so its params are checked against that mount even with no declared `__routeId`. A bare `defineRoom` with no route binding and no colocation is route-independent and is not checked.
+The requirement applies to a colocated room the same as an explicitly bound one: a colocated room's effective route is the module's mount, so its params are checked against that mount even with no declared route. A bare `defineRoom` with no route binding and no colocation is route-independent and is not checked.
 
 A route param outside the supported `:name` class (one or more of `[A-Za-z0-9_]`, with an optional `?`/`*`/`+`), like a hyphenated `/board/:board-id`, gets special treatment. Its value never reaches `pathParams` for a realtime connection, even though preact-iso's runtime matcher binds it fine over plain HTTP, so room param **resolution** can't see it. The congruence **check** above still can: it reasons over every param a guard could actually read off the route, using preact-iso's own matcher rather than this framework's narrower `:param` grammar, so a hyphenated segment is caught the same as a conforming one.
 

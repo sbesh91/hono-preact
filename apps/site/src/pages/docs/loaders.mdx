@@ -716,7 +716,7 @@ A page is a file pair: a `.server.ts` module that collects loaders in `serverLoa
 
 Because every value crosses this boundary as JSON, the client receives the _serialized_ shape of a loader's return, not the server-side type. The data hooks reflect that honestly: the value carried by `loader.useData()` and the `.View()` render argument is `Serialize<T>`, the JSON round-trip of the loader's return `T`. A `Date` field is therefore typed (and arrives) as a `string`; values JSON cannot carry (functions, `bigint`, symbols) are dropped, or surface as `never` so a non-serializable return is a compile error.
 
-Two Vite plugins enforce that `.server.*` code never reaches the browser. `serverOnlyPlugin` rewrites `*.server.*` imports in the client bundle: the `serverLoaders` named export becomes a Proxy whose `get(_, name)` returns a fresh `LoaderRef` stub for that name. `serverLoaderValidationPlugin` fails the build if a `.server.*` file has unrecognised named exports.
+`honoPreact()` keeps `.server.*` code out of the browser. It rewrites `*.server.*` imports in the client bundle: the `serverLoaders` named export becomes a Proxy whose `get(_, name)` returns a fresh `LoaderRef` stub for that name. It also fails the build if a `.server.*` file has unrecognised named exports.
 
 ## Options
 

@@ -125,7 +125,7 @@ Triage happens after, via the rubric.
 - **Server stays off the client.** `.server` files and the `/internal/runtime`
   doors keep server code out of the client bundle; importing `serverLoaders`
   into client code is the documented, build-enforced mechanism
-  (`serverLoaderValidationPlugin`), but watch for an accidental client import of
+  (the `.server` export check in `honoPreact()`), but watch for an accidental client import of
   a server module.
 - **Platform over dependency.** Prefer a web-platform API to a new dependency
   when it is close in ergonomics; every dep is bytes plus a maintenance surface.
