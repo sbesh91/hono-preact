@@ -175,8 +175,11 @@ These ride on top of the six lenses and have each blocked a merge before.
   hooks, and error reporting all the way through the new path and compare to the
   pre-PR path. A silently dropped middleware layer, especially anything auth- or
   permission-adjacent, is a **P0** that blocks merge.
-- **Public-API and breaking-change surface.** Diff the public export surface
-  against the last release tag. Some breaking changes are *invisible* in that
+- **Public-API and breaking-change surface.** Start from the `api.md` diff
+  (`packages/hono-preact/api.md`, `packages/ui/api.md`). Each added line needs a
+  justification in the PR description: what it is for, and why existing
+  primitives cannot compose to cover it. For a release, diff both files against
+  the last release tag. Some breaking changes are *invisible* in that
   diff and still require a release note: a removed method on a kept type (e.g.
   `LoaderCache.wrap`), an `engines.node` bump, or a type reshape that changes the
   serialized wire format (`Serialize<T>`). If it can break a consumer, it needs a
@@ -190,7 +193,7 @@ These ride on top of the six lenses and have each blocked a merge before.
 
 ## Pre-merge gate: CI parity
 
-Confirm the nine local checks that mirror `.github/workflows/ci.yml` have been
+Confirm the ten local checks that mirror `.github/workflows/ci.yml` have been
 run in order. The list and the reasoning behind each step live in the
 `Pre-push verification` section of `CLAUDE.md`; `pnpm format:check` is the
 single most-missed step and is trivially fixable with `pnpm format`.
@@ -206,7 +209,7 @@ It is opt-in rather than automatic because it is slow (two dev servers with cold
 dep optimizers, two full app builds, and workerd), and re-runs on every
 subsequent push once the label is on.
 
-Do not skip it because "the change is small" or "all 3500 tests pass". The nine
+Do not skip it because "the change is small" or "all 3500 tests pass". The
 CI checks above passed, green, on a v0.13.0 that shipped an SSR 500 on the live
 docs site, `Cycle detected` on every dev route under both adapters, and an
 example app that no longer built. Every one of those is a module-graph,

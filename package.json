@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "pnpm --filter site run dev",
     "build": "pnpm --filter '@hono-preact/*' --filter hono-preact --filter hono-preact-ui build && pnpm --filter site build",
+    "api:report": "node scripts/api-report.mjs",
+    "api:check": "node scripts/api-report.mjs --check",
     "gen:agents-corpus": "node --disable-warning=ExperimentalWarning apps/site/scripts/generate-bundled-corpus.ts",
     "deploy": "pnpm --filter site run deploy",
     "deploy:upload": "pnpm --filter site run deploy:upload",
