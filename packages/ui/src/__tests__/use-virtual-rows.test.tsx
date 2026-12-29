@@ -10,7 +10,9 @@ import {
   tableFeatures,
   useTable,
 } from '@tanstack/preact-table';
-import { Table, useVirtualRows } from '../table/index.js';
+import { Table } from '../table/index.js';
+import * as uiTable from '../table/index.js';
+import { useVirtualRows } from '../table/use-virtual-rows.js';
 import * as ui from '../index.js';
 
 afterEach(cleanup);
@@ -33,13 +35,16 @@ const columns = helper.columns([helper.accessor('n', { header: 'N' })]);
 function VirtualTable({
   data = DATA,
   initialHeight,
+  measuredHeight,
 }: {
   data?: Item[];
   initialHeight?: number;
+  // When set, every row reports this height and is measured.
+  measuredHeight?: number;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const table = useTable({ features, columns, data });
-  const { rows, before, after, virtualizer } = useVirtualRows({
+  const { rows, before, after, virtualizer, measureElement } = useVirtualRows({
     rows: table.getRowModel().rows,
     scrollRef,
     estimateSize: ROW,
@@ -68,7 +73,26 @@ function VirtualTable({
           data-first-key={virtualizer.getVirtualItems()[0]?.key}
         >
           {rows.map(({ row, index }) => (
-            <Table.Row key={row.id} aria-rowindex={index + 2}>
+            <Table.Row
+              key={row.id}
+              aria-rowindex={index + 2}
+              render={
+                measuredHeight === undefined ? undefined : (
+                  <tr
+                    data-index={index}
+                    ref={(el: HTMLTableRowElement | null) => {
+                      // happy-dom has no layout, so the height is given by hand.
+                      if (el)
+                        Object.defineProperty(el, 'offsetHeight', {
+                          value: measuredHeight,
+                          configurable: true,
+                        });
+                      measureElement(el);
+                    }}
+                  />
+                )
+              }
+            >
               {row.getAllCells().map((cell) => (
                 <Table.Cell key={cell.id} cell={cell} />
               ))}
@@ -138,6 +162,14 @@ describe('useVirtualRows', () => {
     expect(spacers(container)).toEqual([0, 0]);
   });
 
+  it('places the window by measured row heights, not the estimate', async () => {
+    const { container } = render(<VirtualTable measuredHeight={30} />);
+    await scrollTo(container, 150);
+    // At 30px a row, 150px down is row 5; the 20px estimate would say row 7.
+    expect(cells(container)[0]).toBe(5 - OVERSCAN);
+    expect(spacers(container)[0]).toBe(3 * 30);
+  });
+
   it('renders the rows that fit initialHeight on the server, stably', () => {
     const html = renderToString(<VirtualTable initialHeight={VIEWPORT} />);
     expect(html).toBe(
@@ -149,7 +181,8 @@ describe('useVirtualRows', () => {
     expect(renderToString(<VirtualTable />)).not.toContain('<td>');
   });
 
-  it('stays out of the main entry, which must not need virtual-core', () => {
+  it('stays out of the main and table entries, which must not need virtual-core', () => {
     expect('useVirtualRows' in ui).toBe(false);
+    expect('useVirtualRows' in uiTable).toBe(false);
   });
 });

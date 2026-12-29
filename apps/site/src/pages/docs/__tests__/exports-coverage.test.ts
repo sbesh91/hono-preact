@@ -10,6 +10,7 @@ import * as cloudflare from 'hono-preact/adapter-cloudflare';
 import * as node from 'hono-preact/adapter-node';
 import * as ui from 'hono-preact-ui';
 import * as uiTable from 'hono-preact-ui/table';
+import * as uiTableVirtual from 'hono-preact-ui/table/virtual';
 import {
   codeSpansOf,
   isCitedInCode,
@@ -167,7 +168,11 @@ describe('public runtime exports are documented', () => {
 });
 
 const uiExports = [
-  ...new Set([...runtimeNames(ui), ...runtimeNames(uiTable)]),
+  ...new Set([
+    ...runtimeNames(ui),
+    ...runtimeNames(uiTable),
+    ...runtimeNames(uiTableVirtual),
+  ]),
 ].sort();
 const uiRoots = namespaceRoots(uiExports);
 

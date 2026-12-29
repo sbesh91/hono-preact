@@ -7,7 +7,8 @@ import {
   tableFeatures,
   useTable,
 } from '@tanstack/preact-table';
-import { Table, useVirtualRows } from 'hono-preact-ui/table';
+import { Table } from 'hono-preact-ui/table';
+import { useVirtualRows } from 'hono-preact-ui/table/virtual';
 
 type Request = { id: number; route: string; status: number; ms: number };
 

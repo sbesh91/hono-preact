@@ -1,3 +1,5 @@
+// Served from the `hono-preact-ui/table/virtual` subpath: it is the only part
+// of the package that needs `@tanstack/virtual-core`, an optional peer.
 import type { RefObject } from 'preact';
 import { useLayoutEffect, useReducer, useState } from 'preact/hooks';
 import {

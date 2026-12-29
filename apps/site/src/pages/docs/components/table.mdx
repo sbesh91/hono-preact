@@ -15,12 +15,10 @@ button. It ships unstyled: style it through the `data-sortable` and
 `data-sort-direction` contract.
 
 Table lives in its own entry, `hono-preact-ui/table`, because it is the only
-part of the package that needs `@tanstack/preact-table` and
-`@tanstack/virtual-core`. The entry imports both, so install both alongside,
-even for a table that is not [virtualized](#virtualization):
+part of the package that needs `@tanstack/preact-table`. Install it alongside:
 
 ```sh
-npm install hono-preact-ui @tanstack/preact-table @tanstack/virtual-core
+npm install hono-preact-ui @tanstack/preact-table
 ```
 
 The two packages split along one line: `useTable`, `tableFeatures`, the
@@ -203,7 +201,13 @@ page from the `pageIndex` and `pageSize` you are handed.
 
 A table with thousands of rows is slow to render and slow to scroll.
 `useVirtualRows` keeps only the rows near the viewport in the DOM. It is built
-on [TanStack Virtual](https://tanstack.com/virtual).
+on [TanStack Virtual](https://tanstack.com/virtual) and lives in its own entry,
+`hono-preact-ui/table/virtual`, so only a table that uses it needs the extra
+package:
+
+```sh
+npm install @tanstack/virtual-core
+```
 
 This table holds 5,000 rows and renders about a dozen. Scroll it, or sort a
 column: the window follows the sorted order.
@@ -217,7 +221,8 @@ hand the hook that element's ref and the final row model:
 
 ```tsx
 import { useRef } from 'preact/hooks';
-import { Table, useVirtualRows } from 'hono-preact-ui/table';
+import { Table } from 'hono-preact-ui/table';
+import { useVirtualRows } from 'hono-preact-ui/table/virtual';
 
 const scrollRef = useRef<HTMLDivElement>(null);
 const allRows = table.getRowModel().rows;
@@ -491,7 +496,7 @@ A body cell. Default element `<td>`.
 ### useVirtualRows
 
 ```ts
-import { useVirtualRows } from 'hono-preact-ui/table';
+import { useVirtualRows } from 'hono-preact-ui/table/virtual';
 
 function useVirtualRows<TRow extends { id: string }>(
   options: UseVirtualRowsOptions<TRow>

@@ -37,6 +37,10 @@
     "./table": {
       "types": "./dist/table/index.d.ts",
       "import": "./dist/table/index.js"
+    },
+    "./table/virtual": {
+      "types": "./dist/table/use-virtual-rows.d.ts",
+      "import": "./dist/table/use-virtual-rows.js"
     }
   },
   "scripts": {
