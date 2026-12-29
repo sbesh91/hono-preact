@@ -7,6 +7,7 @@ import { subscribeToLoaderStream } from './stream-registry.js';
 import { runLoader } from './loader-runner.js';
 import type { LoaderPhase, StreamStatus, SyncValue } from '../loader-state.js';
 import {
+  abandonReload,
   nextAbortSignal,
   settleSession,
   type LoaderSession,
@@ -96,6 +97,9 @@ export type ReaderMode<T> =
  *   it, so a finite streaming loader that denied during SSR must seed a
  *   coldError rather than silently resubscribing over SSE and re-hitting the
  *   denied loader.
+ * - **The browser cache is read on every reader build**, not only the first: it
+ *   carries its own `locKey`, so it cannot go stale the way the SSR handoff
+ *   below can, and a hit revalidates in the background.
  * - **The SSR handoff is first-render only.** On a later client navigation the
  *   same `<section>` is still mounted carrying whatever the client `<Envelope>`
  *   re-wrote last render; re-reading it would adopt stale server state and skip
@@ -140,7 +144,7 @@ export function selectReaderMode<T>(
     : { present: false };
   if (preloaded.present) return { kind: 'preload', preloaded };
 
-  if (isBrowser() && isFirstRender && loaderRef.cache.has(locKey)) {
+  if (isBrowser() && loaderRef.cache.has(locKey)) {
     return { kind: 'cache' };
   }
 
@@ -186,7 +190,6 @@ function buildLiveServerReader<T>(ctx: ReaderCtx<T>): { read: () => T } {
  */
 function buildStreamingReader<T>(ctx: ReaderCtx<T>): { read: () => T } {
   const { session, ops, mode, settle, newAbortSignal } = ctx;
-  session.inFlight = true;
   return wrapPromise(
     ops
       .subscribeStream(newAbortSignal())
@@ -272,11 +275,21 @@ function buildPreloadReader<T>(
   return { read: () => preloaded.value };
 }
 
-/** Browser cache hit: serve the cached value synchronously, no fetch. */
+/**
+ * Browser cache hit: serve the cached value synchronously and mark the session
+ * for a background revalidation, which the runner starts after commit. The
+ * cache never expires an entry, so a hit that did not revalidate would be
+ * served stale for the life of the page.
+ */
 function buildCacheReader<T>(ctx: ReaderCtx<T>): { read: () => T } {
+  const { session } = ctx;
   const cached = ctx.loaderRef.cache.get(ctx.locKey)!;
+  // A fetch for the location this reader replaces must not land on this one.
+  session.abort?.abort();
+  abandonReload(session);
   // Synchronously available (non-throwing): carry it structurally.
-  ctx.session.sync = { present: true, value: cached };
+  session.sync = { present: true, value: cached };
+  session.revalidateOnCommit = true;
   return { read: () => cached };
 }
 
@@ -286,8 +299,7 @@ function buildCacheReader<T>(ctx: ReaderCtx<T>): { read: () => T } {
  * throwing reader.
  */
 function buildColdFetchReader<T>(ctx: ReaderCtx<T>): { read: () => T } {
-  const { session, ops, loaderRef, location, locKey, id, settle } = ctx;
-  session.inFlight = true;
+  const { ops, loaderRef, location, locKey, id, settle } = ctx;
   const fetchPromise: Promise<T> = runLoader<T>(
     loaderRef,
     location,

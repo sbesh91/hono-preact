@@ -44,7 +44,7 @@ The `loading` status appears only on a client-side navigation with no cached val
 | SSR (first load)                | `success`. Data is preloaded into the HTML.                         |
 | Hydration                       | `success`. Client reads the JSON the server rendered with the page. |
 | Client-side nav (cache miss)    | `loading`, until the loader resolves (then `success`).              |
-| Client-side nav (cache hit)     | `success`. Cached data renders immediately.                         |
+| Client-side nav (cache hit)     | `revalidating`. Cached data renders immediately, then refreshes.    |
 | Reload (stale-while-revalidate) | `revalidating`. `data` retains the previous value.                  |
 
 ## Using a skeleton

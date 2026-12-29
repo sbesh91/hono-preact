@@ -61,3 +61,96 @@ describe('a collect host that navigates to a new target', () => {
     expect(captured!.collect!.run.value.status).toBe('connecting');
   });
 });
+
+// A stream still connecting when its host navigates is aborted, and its first
+// chunk can arrive after that. It belongs to the old target: it must not enter
+// the new target's run, and the host must stay able to reconnect.
+describe('a streaming host whose connecting stream is interrupted by a navigation', () => {
+  /** A streaming loader whose Nth call yields once `release[N]` is called. */
+  function gatedStream() {
+    const release: Array<(chunk: string) => void> = [];
+    const ref = defineLoader<string>(async function* () {
+      yield await new Promise<string>((r) => {
+        release.push(r);
+      });
+      await new Promise(() => {});
+    });
+    return { ref, release };
+  }
+  const settle = () => new Promise((r) => setTimeout(r, 20));
+
+  it('collect: the old target’s late first chunk never enters the new run', async () => {
+    const { ref, release } = gatedStream();
+    type Captured = ReturnType<typeof useLoaderRunner<string>>;
+    let captured: Captured;
+    function Probe({ path }: { path: string }) {
+      captured = useLoaderRunner<string>(
+        ref as never,
+        locFor(path),
+        'collect-interrupt',
+        COLLECT
+      );
+      return null;
+    }
+
+    const { rerender } = render(<Probe path="/stock/AAPL" />);
+    await waitFor(() => expect(release).toHaveLength(1));
+    rerender(<Probe path="/stock/MSFT" />);
+    await waitFor(() => expect(release).toHaveLength(2));
+
+    release[0]('AAPL-late');
+    await settle();
+    expect(captured!.collect!.run.value.length).toBe(0);
+    expect(captured!.collect!.run.value.status).toBe('connecting');
+
+    release[1]('MSFT-1');
+    await waitFor(() =>
+      expect(captured!.collect!.run.value.chunks).toEqual(['MSFT-1'])
+    );
+
+    // Not queued behind the interrupted connect, which never settles.
+    captured!.reload();
+    await waitFor(() => expect(release).toHaveLength(3));
+  });
+
+  it('fold: the old target’s late first chunk never enters the new fold', async () => {
+    const { ref, release } = gatedStream();
+    const FOLD = resolveLoaderMode(
+      {
+        initial: [] as string[],
+        reduce: (acc, c) => (Array.isArray(acc) ? [...acc, c] : [c]),
+      },
+      true
+    );
+    type Captured = ReturnType<typeof useLoaderRunner<string[]>>;
+    let captured: Captured;
+    const folded = (): unknown =>
+      captured!.view.kind === 'render' && 'data' in captured!.view.state
+        ? captured!.view.state.data
+        : undefined;
+    function Probe({ path }: { path: string }) {
+      captured = useLoaderRunner<string[]>(
+        ref as never,
+        locFor(path),
+        'fold-interrupt',
+        FOLD
+      );
+      return null;
+    }
+
+    const { rerender } = render(<Probe path="/stock/AAPL" />);
+    await waitFor(() => expect(release).toHaveLength(1));
+    rerender(<Probe path="/stock/MSFT" />);
+    await waitFor(() => expect(release).toHaveLength(2));
+
+    release[0]('AAPL-late');
+    await settle();
+    expect(folded()).toBeUndefined();
+
+    release[1]('MSFT-1');
+    await waitFor(() => expect(folded()).toEqual(['MSFT-1']));
+
+    captured!.reload();
+    await waitFor(() => expect(release).toHaveLength(3));
+  });
+});

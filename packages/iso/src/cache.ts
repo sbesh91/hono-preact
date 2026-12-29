@@ -154,7 +154,18 @@ export function captureRequestScope(): <R>(
   return (fn) => als.run(store, fn);
 }
 
-type CacheEntry<T> = { value: T; locKey: string | null };
+type CacheEntry<T> = { value: T; locKey: string | undefined };
+
+// Entries the browser keeps per loader before evicting the least recently
+// used. Every hit is revalidated, so eviction costs a loading state, never
+// correctness, and this bounds memory only.
+//
+// The floor is the largest set that must stay warm together: the links one
+// screen shows under `<NavLink prefetch="visible">`, which a dense list puts at
+// a few dozen. Below that, prefetching evicts destinations still on screen.
+// The ceiling is memory: 50 entries of a 200-row payload (36 KB of JSON each)
+// hold about 2.5 MB of heap, and of a 20-row payload about 0.3 MB.
+const MAX_ENTRIES = 50;
 
 let warnedFallback = false;
 function warnFallbackOnce(): void {
@@ -169,51 +180,55 @@ function warnFallbackOnce(): void {
 
 export function createCache<T>(): LoaderCache<T> {
   const key = requestSlotKey<CacheEntry<T>>('cache');
-  let fallbackStore: CacheEntry<T> | null = null;
+  // Browser store: insertion order is recency order, oldest first.
+  // Boxed so a cached `undefined` reads as a hit.
+  const entries = new Map<string | undefined, { value: T }>();
 
-  function readEntry(): CacheEntry<T> | null {
-    if (!isBrowser()) {
-      const reqStore = getRequestStore();
-      if (reqStore) {
-        return reqStore.get(key) ?? null;
-      }
-    }
-    return fallbackStore;
+  // The server holds a single entry: a request renders one location.
+  function requestStore(): RequestStore | undefined {
+    if (isBrowser()) return undefined;
+    const reqStore = getRequestStore();
+    if (!reqStore) warnFallbackOnce();
+    return reqStore;
   }
 
-  function writeEntry(entry: CacheEntry<T> | null): void {
-    if (!isBrowser()) {
-      const reqStore = getRequestStore();
-      if (reqStore) {
-        if (entry === null) reqStore.delete(key);
-        else reqStore.set(key, entry);
-        return;
-      }
-      warnFallbackOnce();
-    }
-    fallbackStore = entry;
-  }
-
-  function entryMatches(entry: CacheEntry<T>, locKey?: string): boolean {
-    // A null locKey on the entry means "matches any caller locKey" (back-compat).
-    return entry.locKey === null || entry.locKey === locKey;
+  function has(locKey?: string): boolean {
+    const reqStore = requestStore();
+    if (reqStore) return reqStore.get(key)?.locKey === locKey;
+    return entries.has(locKey);
   }
 
   return {
     get(locKey) {
-      const entry = readEntry();
-      if (entry === null || !entryMatches(entry, locKey)) return null;
-      return entry.value;
+      const reqStore = requestStore();
+      if (reqStore) {
+        const entry = reqStore.get(key);
+        return entry && entry.locKey === locKey ? entry.value : null;
+      }
+      const hit = entries.get(locKey);
+      if (!hit) return null;
+      entries.delete(locKey);
+      entries.set(locKey, hit);
+      return hit.value;
     },
     set(value, locKey) {
-      writeEntry({ value, locKey: locKey ?? null });
+      const reqStore = requestStore();
+      if (reqStore) {
+        reqStore.set(key, { value, locKey });
+        return;
+      }
+      entries.delete(locKey);
+      entries.set(locKey, { value });
+      if (entries.size > MAX_ENTRIES) {
+        // Non-empty here, so the first key exists; it may itself be `undefined`.
+        entries.delete(entries.keys().next().value);
+      }
     },
-    has(locKey) {
-      const entry = readEntry();
-      return entry !== null && entryMatches(entry, locKey);
-    },
+    has,
     invalidate() {
-      writeEntry(null);
+      const reqStore = requestStore();
+      if (reqStore) reqStore.delete(key);
+      else entries.clear();
     },
   };
 }

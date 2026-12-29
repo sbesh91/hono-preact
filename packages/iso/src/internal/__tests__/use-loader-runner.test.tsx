@@ -27,6 +27,7 @@ describe('useLoaderRunner exposes data/loading state without throwing', () => {
   const originalEnv = env.current;
   beforeEach(() => {
     env.current = 'browser';
+    everErrored = false;
     vi.mocked(preload.getPreloadedData).mockReturnValue({ present: false });
   });
   afterEach(() => {
@@ -48,6 +49,9 @@ describe('useLoaderRunner exposes data/loading state without throwing', () => {
   // to `undefined`, below).
   type Captured = ReturnType<typeof useLoaderRunner<unknown>>;
   let captured: Captured;
+  // Whether ANY render surfaced an error: a transient one is gone from
+  // `captured` by the time a test can look.
+  let everErrored = false;
 
   // Read the settled value off the rendered union (the `data`-bearing arms),
   // mirroring the old `runner.data`. Cold-error / loading carry none.
@@ -82,6 +86,7 @@ describe('useLoaderRunner exposes data/loading state without throwing', () => {
     captured = useLoaderRunner<T>(loaderRef, location, 'probe-id', {
       kind: 'single',
     });
+    if (viewError(captured) !== null) everErrored = true;
     return null;
   }
 
@@ -176,7 +181,7 @@ describe('useLoaderRunner exposes data/loading state without throwing', () => {
     expect(fn).not.toHaveBeenCalled();
   });
 
-  it('browser-cache hit is available immediately with loading false', () => {
+  it('browser-cache hit renders immediately, then revalidates in the background', async () => {
     const fn = vi.fn(() => Promise.resolve({ msg: 'fetched' }));
     const ref = defineLoader<Data>(fn);
     // Seed the loader cache under the key the runner derives for stateLoc
@@ -186,8 +191,171 @@ describe('useLoaderRunner exposes data/loading state without throwing', () => {
     render(<Probe loaderRef={ref} />);
 
     expect(viewData(captured)).toEqual({ msg: 'cached' });
+    await waitFor(() => expect(viewData(captured)).toEqual({ msg: 'fetched' }));
+    expect(fn).toHaveBeenCalledTimes(1);
     expect(viewLoading(captured)).toBe(false);
-    expect(fn).not.toHaveBeenCalled();
+  });
+
+  // #360: a param change reuses the mounted session, and going back to a key
+  // already visited must render from the cache, never from a cold load.
+  it('returning to a visited key on the same mount never shows a cold load', async () => {
+    const loc = (id: string) =>
+      ({
+        path: `/movies/${id}`,
+        url: `http://localhost/movies/${id}`,
+        searchParams: {},
+        pathParams: { id },
+      }) as unknown as RouteHook;
+    const fn = vi
+      .fn<() => Promise<Data>>()
+      .mockResolvedValueOnce({ msg: 'one' })
+      .mockResolvedValueOnce({ msg: 'two' })
+      .mockResolvedValueOnce({ msg: 'one, refreshed' });
+    const ref = defineLoader<Data>(fn);
+
+    const view = render(<Probe loaderRef={ref} location={loc('1')} />);
+    await waitFor(() => expect(viewData(captured)).toEqual({ msg: 'one' }));
+    view.rerender(<Probe loaderRef={ref} location={loc('2')} />);
+    await waitFor(() => expect(viewData(captured)).toEqual({ msg: 'two' }));
+
+    view.rerender(<Probe loaderRef={ref} location={loc('1')} />);
+    // Synchronously, on the render that changed the location.
+    expect(viewData(captured)).toEqual({ msg: 'one' });
+    await waitFor(() =>
+      expect(viewData(captured)).toEqual({ msg: 'one, refreshed' })
+    );
+    expect(fn).toHaveBeenCalledTimes(3);
+    expect(viewLoading(captured)).toBe(false);
+  });
+
+  // A cache hit starts no fetch of its own during render, so it must abort the
+  // previous location's fetch itself, or that result lands on this location.
+  it('a cache hit drops the fetch still in flight for the previous location', async () => {
+    const loc = (id: string) =>
+      ({
+        path: `/movies/${id}`,
+        url: `http://localhost/movies/${id}`,
+        searchParams: {},
+        pathParams: { id },
+      }) as unknown as RouteHook;
+    const resolvers: Array<(v: Data) => void> = [];
+    const fn = vi.fn(
+      () =>
+        new Promise<Data>((r) => {
+          resolvers.push(r);
+        })
+    );
+    const ref = defineLoader<Data>(fn);
+    ref.cache.set({ msg: 'one, cached' }, '/movies/1?');
+
+    const view = render(<Probe loaderRef={ref} location={loc('2')} />);
+    await waitFor(() => expect(fn).toHaveBeenCalledTimes(1));
+    view.rerender(<Probe loaderRef={ref} location={loc('1')} />);
+    expect(viewData(captured)).toEqual({ msg: 'one, cached' });
+    await waitFor(() => expect(fn).toHaveBeenCalledTimes(2));
+
+    await act(async () => {
+      resolvers[0]({ msg: 'two, late' });
+      // The answer crosses several awaits before it could write.
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(viewData(captured)).toEqual({ msg: 'one, cached' });
+    expect(ref.cache.get('/movies/1?')).toEqual({ msg: 'one, cached' });
+
+    await act(async () => {
+      resolvers[1]({ msg: 'one, refreshed' });
+    });
+    await waitFor(() =>
+      expect(viewData(captured)).toEqual({ msg: 'one, refreshed' })
+    );
+    expect(viewError(captured)).toBeNull();
+  });
+
+  describe('a request interrupted by a location change', () => {
+    const loc = (id: string) =>
+      ({
+        path: `/movies/${id}`,
+        url: `http://localhost/movies/${id}`,
+        searchParams: {},
+        pathParams: { id },
+      }) as unknown as RouteHook;
+
+    /** A loader whose every call stays pending until its resolver is called. */
+    function deferredLoader() {
+      const resolvers: Array<(v: Data) => void> = [];
+      const fn = vi.fn(
+        () =>
+          new Promise<Data>((r) => {
+            resolvers.push(r);
+          })
+      );
+      return { fn, resolvers, ref: defineLoader<Data>(fn) };
+    }
+
+    it('leaves reload() usable once the new location settles', async () => {
+      const { fn, resolvers, ref } = deferredLoader();
+      const view = render(<Probe loaderRef={ref} location={loc('1')} />);
+      await waitFor(() => expect(fn).toHaveBeenCalledTimes(1));
+      view.rerender(<Probe loaderRef={ref} location={loc('2')} />);
+      await waitFor(() => expect(fn).toHaveBeenCalledTimes(2));
+      await act(async () => resolvers[1]({ msg: 'two' }));
+      await waitFor(() => expect(viewData(captured)).toEqual({ msg: 'two' }));
+
+      // Not queued behind the interrupted request, which never settles.
+      act(() => captured.reload());
+      await waitFor(() => expect(fn).toHaveBeenCalledTimes(3));
+      await act(async () => resolvers[2]({ msg: 'two, reloaded' }));
+      await waitFor(() =>
+        expect(viewData(captured)).toEqual({ msg: 'two, reloaded' })
+      );
+      expect(everErrored).toBe(false);
+    });
+
+    it('drops a reload that was queued for the old location', async () => {
+      const { fn, resolvers, ref } = deferredLoader();
+      const view = render(<Probe loaderRef={ref} location={loc('1')} />);
+      await waitFor(() => expect(fn).toHaveBeenCalledTimes(1));
+      act(() => captured.reload()); // queued behind the cold load of /1
+      view.rerender(<Probe loaderRef={ref} location={loc('2')} />);
+      await waitFor(() => expect(fn).toHaveBeenCalledTimes(2));
+      await act(async () => resolvers[1]({ msg: 'two' }));
+      await waitFor(() => expect(viewData(captured)).toEqual({ msg: 'two' }));
+
+      await new Promise((r) => setTimeout(r, 20));
+      expect(fn).toHaveBeenCalledTimes(2);
+      expect(viewLoading(captured)).toBe(false);
+    });
+
+    it('revalidates a cache hit that interrupts a reload, then reloads on request', async () => {
+      const { fn, resolvers, ref } = deferredLoader();
+      ref.cache.set({ msg: 'two, cached' }, '/movies/2?');
+      const view = render(<Probe loaderRef={ref} location={loc('1')} />);
+      await waitFor(() => expect(fn).toHaveBeenCalledTimes(1));
+      await act(async () => resolvers[0]({ msg: 'one' }));
+      await waitFor(() => expect(viewData(captured)).toEqual({ msg: 'one' }));
+      act(() => captured.reload());
+      await waitFor(() => expect(fn).toHaveBeenCalledTimes(2));
+
+      view.rerender(<Probe loaderRef={ref} location={loc('2')} />);
+      expect(viewData(captured)).toEqual({ msg: 'two, cached' });
+      await waitFor(() => expect(fn).toHaveBeenCalledTimes(3));
+      // The interrupted reload of /1 answers late: nothing may change.
+      await act(async () => {
+        resolvers[1]({ msg: 'one, late' });
+        // The answer crosses several awaits before it could write.
+        await new Promise((r) => setTimeout(r, 20));
+      });
+      expect(viewData(captured)).toEqual({ msg: 'two, cached' });
+      expect(ref.cache.get('/movies/2?')).toEqual({ msg: 'two, cached' });
+      await act(async () => resolvers[2]({ msg: 'two, fresh' }));
+      await waitFor(() =>
+        expect(viewData(captured)).toEqual({ msg: 'two, fresh' })
+      );
+
+      act(() => captured.reload());
+      await waitFor(() => expect(fn).toHaveBeenCalledTimes(4));
+      expect(everErrored).toBe(false);
+    });
   });
 
   it('a loader resolving to undefined clears loading (review #10)', async () => {

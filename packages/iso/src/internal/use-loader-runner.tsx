@@ -503,6 +503,15 @@ export function useLoaderRunner<T>(
     });
   }
 
+  // Stale-while-revalidate: a cache hit rendered its value synchronously above;
+  // refetch it now that the render has committed.
+  useEffect(() => {
+    if (session.revalidateOnCommit) {
+      session.revalidateOnCommit = false;
+      requestReload(session);
+    }
+  });
+
   // Build the public view STRUCTURALLY from the phase, WITHOUT calling the
   // throwing bridge reader and WITHOUT any `data === undefined` test:
   // value-presence is the phase's variant tag / `session.sync`'s `present` flag

@@ -54,6 +54,12 @@ export type LoaderSession<T> = {
   denyConsumed: boolean;
   denyCleared: boolean;
 
+  /**
+   * Set by a browser cache hit during render; the runner starts the background
+   * revalidation after commit, since a reload writes state.
+   */
+  revalidateOnCommit: boolean;
+
   /** Aborts the in-flight loader. Replaced on each (re)subscribe. */
   abort: AbortController | null;
 
@@ -92,6 +98,7 @@ export function createLoaderSession<T>(): LoaderSession<T> {
     preloadCleared: false,
     denyConsumed: false,
     denyCleared: false,
+    revalidateOnCommit: false,
     abort: null,
     reader: null,
     locKey: '',
@@ -126,11 +133,18 @@ export function abandonReload<T>(session: LoaderSession<T>): void {
 }
 
 /**
- * Abort any in-flight loader and install a fresh controller, returning its
- * signal for the new request.
+ * Start a request: abort the one in flight, mark the session in flight, and
+ * return the new request's signal.
+ *
+ * An aborted request never settles (`runLoader`), so it can neither clear the
+ * in-flight flag nor drain the queue. This is therefore the one place a request
+ * takes the flag over, and it drops a queued reload with it: that reload was
+ * asked of the request being replaced, and the new one fetches fresh anyway.
  */
 export function nextAbortSignal<T>(session: LoaderSession<T>): AbortSignal {
   if (session.abort) session.abort.abort();
   session.abort = new AbortController();
+  session.inFlight = true;
+  session.queuedReload = false;
   return session.abort.signal;
 }
