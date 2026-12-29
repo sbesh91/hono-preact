@@ -228,9 +228,6 @@ importers:
       hono:
         specifier: '>=4.0.0'
         version: 4.12.14
-      hoofd:
-        specifier: ^1.7.3
-        version: 1.7.3(react@19.2.5)
       lightningcss:
         specifier: ^1.32.0
         version: 1.32.0
@@ -286,9 +283,6 @@ importers:
       hono:
         specifier: '>=4.0.0'
         version: 4.12.14
-      hoofd:
-        specifier: ^1.7.3
-        version: 1.7.3(react@19.2.5)
       preact:
         specifier: '>=10.28.0 <11'
         version: 10.29.1
@@ -326,9 +320,6 @@ importers:
       hono:
         specifier: '>=4.0.0'
         version: 4.12.14
-      hoofd:
-        specifier: ^1.7.3
-        version: 1.7.3(react@19.2.5)
       preact:
         specifier: '>=10.0.0 <11'
         version: 10.29.1
@@ -2679,11 +2670,6 @@ packages:
     resolution: {integrity: sha512-am5zfg3yu6sqn5yjKBNqhnTX7Cv+m00ox+7jbaKkrLMRJ4rAdldd1xPd/JzbBWspqaQv6RSTrgFN95EsfhC+7w==}
     engines: {node: '>=16.9.0'}
 
-  hoofd@1.7.3:
-    resolution: {integrity: sha512-ssVCn3i3w97C4ubB6Xf4oGbil5lj/r9rn7ZRlY5p1JmLa6i7ZviCk9Huo9WDK2OvP6K7HTga5+SRnw07e2uKOw==}
-    peerDependencies:
-      react: '>= 16.8.0'
-
   html-escaper@2.0.2:
     resolution: {integrity: sha512-H2iMtd0I4Mt5eYiapRdIDjp+XzelXQ0tFE4JS7YFwFevXXMmOp9myNrUvCg0D6ws8iqkRPBfKHgbwig1SmlLfg==}
 
@@ -3641,10 +3627,6 @@ packages:
 
   react-is@17.0.2:
     resolution: {integrity: sha512-w2GsyukL62IJnlaff/nRegPQR94C/XXamvMWmSHRJ4y7Ts/4ocGRmTHvOs8PSE6pB3dWOrD/nueuU5sduBsQ4w==}
-
-  react@19.2.5:
-    resolution: {integrity: sha512-llUJLzz1zTUBrskt2pwZgLq59AemifIftw4aB7JxOqf1HY2FDaGDxgwpAPVzHU1kdWabH7FauP4i1oEeer2WCA==}
-    engines: {node: '>=0.10.0'}
 
   readdirp@4.1.2:
     resolution: {integrity: sha512-GDhwkLfywWL2s6vEjyhri+eXmfH6j1L7JE27WhqLeYzoh/A3DBaYGEj2H/HFZCn/kMfim73FXxEJTw06WtxQwg==}
@@ -6738,10 +6720,6 @@ snapshots:
 
   hono@4.12.14: {}
 
-  hoofd@1.7.3(react@19.2.5):
-    dependencies:
-      react: 19.2.5
-
   html-escaper@2.0.2: {}
 
   html-void-elements@3.0.0: {}
@@ -7928,8 +7906,6 @@ snapshots:
       unpipe: 1.0.0
 
   react-is@17.0.2: {}
-
-  react@19.2.5: {}
 
   readdirp@4.1.2:
     optional: true

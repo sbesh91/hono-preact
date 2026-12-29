@@ -83,7 +83,7 @@ describe('active-route detection exports', () => {
 });
 
 describe('head management exports', () => {
-  it('re-exports the hoofd head hooks', () => {
+  it('exports the head hooks', () => {
     expect(typeof iso.useTitle).toBe('function');
     expect(typeof iso.useTitleTemplate).toBe('function');
     expect(typeof iso.useMeta).toBe('function');

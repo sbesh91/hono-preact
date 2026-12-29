@@ -226,7 +226,7 @@ describe('assembleDocument: full head ordering', () => {
     const preloadIdx = out.indexOf(
       '<link rel="modulepreload" href="/static/a.js" fetchpriority="low" />'
     );
-    const metaIdx = out.indexOf('<meta name="description" content="A page" />');
+    const metaIdx = out.indexOf('<meta name="description" content="A page"');
     const globalIdx = out.indexOf(
       '<link rel="stylesheet" href="/static/global-a.css" />'
     );
@@ -253,7 +253,9 @@ describe('assembleDocument: $-pattern safety in head injection', () => {
       html: shell,
       head: { title: 'Weird $& Title' },
     });
-    expect(out).toContain('<title>Weird $&amp; Title</title>');
+    expect(out).toContain(
+      '<title data-hp-default="t">Weird $&amp; Title</title>'
+    );
     expect(out.split('</head>').length - 1).toBe(1);
   });
 
@@ -262,7 +264,7 @@ describe('assembleDocument: $-pattern safety in head injection', () => {
       html: shell,
       head: { title: 'Weird $` Title' },
     });
-    expect(out).toContain('<title>Weird $` Title</title>');
+    expect(out).toContain('<title data-hp-default="t">Weird $` Title</title>');
     expect(out.split('</head>').length - 1).toBe(1);
   });
 
@@ -282,11 +284,11 @@ describe('assembleDocument: single <title> (#293)', () => {
     (html.match(/<title[\s>]/gi) ?? []).length;
 
   it('replaces the Layout static <title> with the resolved one (no duplicate)', () => {
-    // `shell` carries the Layout's own <title>t</title>; the resolved hoofd
+    // `shell` carries the Layout's own <title>t</title>; the resolved
     // title must be the document's ONLY title, not a second one after it.
     const out = assembleDocument({ html: shell, head: { title: 'Real' } });
     expect(titleCount(out)).toBe(1);
-    expect(out).toContain('<title>Real</title>');
+    expect(out).toContain('<title data-hp-default="t">Real</title>');
     expect(out).not.toContain('<title>t</title>');
   });
 
@@ -301,7 +303,7 @@ describe('assembleDocument: single <title> (#293)', () => {
       head: { title: 'Real' },
     });
     expect(titleCount(out)).toBe(1);
-    expect(out).toContain('<title>Real</title>');
+    expect(out).toContain('<title data-hp-default="">Real</title>');
   });
 
   it('leaves a body inline-SVG <title> untouched when the head has no static title', () => {
@@ -313,7 +315,7 @@ describe('assembleDocument: single <title> (#293)', () => {
     const out = assembleDocument({ html: svgShell, head: { title: 'Real' } });
     const headHtml = out.slice(0, out.indexOf('</head>'));
     expect(titleCount(headHtml)).toBe(1);
-    expect(headHtml).toContain('<title>Real</title>');
+    expect(headHtml).toContain('<title data-hp-default="">Real</title>');
     // The SVG's own <title> (in the body) survives.
     expect(out).toContain('<title>Icon label</title>');
   });

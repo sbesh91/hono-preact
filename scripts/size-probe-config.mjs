@@ -93,7 +93,7 @@ export const FEATURE_MODULES = {
     'define-stream-observer.js',
     'internal/stream-observer-runner.js',
   ],
-  head: ['head.js'],
+  head: ['head.js', 'head-hooks.js'],
   middleware: [
     'define-middleware.js',
     'reload-context.js',

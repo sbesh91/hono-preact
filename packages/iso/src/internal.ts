@@ -58,6 +58,11 @@ export {
 } from './cache.js';
 export { default as wrapPromise } from './internal/wrap-promise.js';
 export { HonoRequestContext, DevModeContext } from './internal/contexts.js';
+export {
+  createHeadCollector,
+  HeadCollectorContext,
+  type HeadStatic,
+} from './internal/head-collector.js';
 export { PageMiddlewareHost } from './internal/page-middleware-host.js';
 
 export { getNavDirection } from './internal/history-shim.js';

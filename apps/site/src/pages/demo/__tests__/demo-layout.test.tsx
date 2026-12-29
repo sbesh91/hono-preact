@@ -10,11 +10,8 @@ function Page() {
   return <p>content</p>;
 }
 
-// hoofd's title/meta writes are debounced (a single rAF-ish setTimeout
-// batches the whole render), and its link writes clean themselves up on
-// unmount, so each test gets a fresh head via testing-library's auto
-// `afterEach(cleanup)`. Assertions still poll with `waitFor` to ride out
-// that debounce rather than race it.
+// The head hooks remove their tags on unmount, so cleaning up gives each test a
+// fresh head.
 afterEach(() => cleanup());
 
 function renderLayout(path: string) {
