@@ -645,20 +645,6 @@ To clear the cache:
 serverLoaders.default.invalidate();
 ```
 
-### Sharing a cache between loaders
-
-If two loaders need to share storage, construct a `LoaderCache` explicitly and pass it via the `cache` option:
-
-```ts
-import { createCache, defineLoader } from 'hono-preact';
-
-const moviesCache = createCache<{ movies: MovieList }>();
-
-export const serverLoaders = {
-  default: defineLoader(serverLoader, { cache: moviesCache }),
-};
-```
-
 ### Cache registry scope
 
 The loader-cache registry is keyed off `Symbol.for('@hono-preact/iso/loaderCaches')`, shared across every consumer of `@hono-preact/iso` in the same JavaScript realm. On Cloudflare Workers each request runs in a short-lived isolate, so this is effectively per-process. On a long-lived Node server hosting multiple tenants from one realm, the registry is shared. Cache contents are per-request via AsyncLocalStorage, so there is no cross-tenant data leak.
@@ -725,7 +711,7 @@ Pass a second argument to `defineLoader` or `route.loader` to configure a loader
 | Option           | Type               | Default | Description                                                                 |
 | ---------------- | ------------------ | ------- | --------------------------------------------------------------------------- |
 | `cacheKeyParams` | `string[] \| '*'`  | `[]`    | Search params that change the cache key; `'*'` means any. Route-bound only. |
-| `cache`          | `LoaderCache<T>`   | auto    | Shared cache; see Caching navigation results.                               |
+| `cache`          | `LoaderCache<T>`   | auto    | Server-side cache instance. The browser always uses the loader's own cache. |
 | `timeoutMs`      | `number \| false`  | `30000` | Per-loader deadline in milliseconds; `false` disables it.                   |
 | `live`           | `boolean`          | `false` | Skip SSR; start as a client-only subscription (streaming loaders only).     |
 | `use`            | `LoaderUse`        | none    | Per-loader middleware and stream observers.                                 |
