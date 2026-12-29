@@ -65,7 +65,7 @@ Isomorphic primitives shared between server and client (`packages/iso/`):
 - **Loaders**: `defineLoader`, `LoaderRef`, `useReload`. (`LoaderRef` carries `useData()`, `useError()`, `invalidate()`, `.View()`, and `.Boundary`. `useData()` returns a `ReadonlySignal`.)
 - **Actions**: `defineAction`, `useAction`, `useOptimistic`, `useOptimisticAction`, `<Form>`.
 - **Signals**: `@preact/signals` primitives (`signal`, `computed`, `effect`, `batch`, `untracked`, `useSignal`, `useComputed`, `useSignalEffect`, and the `Signal`/`ReadonlySignal` types) are re-exported directly from `hono-preact`. See [Signals](/docs/signals).
-- **Caching**: `createCache` (advanced: shared caches across loaders).
+- **Caching**: `createCache` (advanced: a cache instance for a loader's server-side `cache` option).
 - **Middleware**: `defineServerMiddleware`, `defineClientMiddleware`, `defineStreamObserver`, `defineApp`, `defineSessionChannel`, plus the outcome constructors `redirect`, `deny` (and `render` at the `hono-preact/page` subpath) and predicates `isOutcome` / `isRedirect` / `isDeny` / `isRender`. See [Middleware](/docs/middleware).
 - **Utilities**: `prefetch`, `isBrowser`, `Route`/`Router`/`lazy` (for advanced use).
 
