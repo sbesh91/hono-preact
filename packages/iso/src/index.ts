@@ -90,12 +90,7 @@ export type { ContentfulStatusCode } from 'hono/utils/http-status';
 // Hooks.
 export { useReload } from './reload-context.js';
 export { useOptimistic } from './optimistic.js';
-export type { OptimisticHandle, UseOptimisticOptions } from './optimistic.js';
-export { useOptimisticAction } from './optimistic-action.js';
-export type {
-  UseOptimisticActionOptions,
-  UseOptimisticActionResult,
-} from './optimistic-action.js';
+export type { UseOptimisticOptions } from './optimistic.js';
 export { useNavigate, type NavigateOptions } from './use-navigate.js';
 export { useParams } from './use-params.js';
 

@@ -1,12 +1,7 @@
 // apps/site/src/components/demo/Board.tsx
 import type { FunctionComponent } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
-import {
-  useAction,
-  useOptimistic,
-  useOptimisticAction,
-  ViewTransitionName,
-} from 'hono-preact';
+import { useAction, useOptimistic, ViewTransitionName } from 'hono-preact';
 import { toast } from 'hono-preact-ui';
 import { groupTasks, STATUS_COLUMNS } from '../../demo/group-tasks.js';
 import type { Task, TaskStatus, TaskPriority, User } from '../../demo/data.js';
@@ -32,32 +27,32 @@ export const BOARD_GRID =
   'grid snap-x snap-proximity scroll-px-4 auto-cols-[16rem] grid-flow-col gap-3 overflow-x-auto p-4 md:grid-flow-row md:grid-cols-4';
 
 const Board: FunctionComponent<Props> = ({ tasks, projectSlug, users }) => {
-  const patch = useOptimisticAction(serverActions.patchTask, {
-    base: tasks,
-    apply: (current, payload) =>
-      current.map((t) =>
-        t.id === payload.taskId
-          ? {
-              ...t,
-              ...(payload.status ? { status: payload.status } : {}),
-              ...(payload.priority ? { priority: payload.priority } : {}),
-            }
-          : t
-      ),
+  const patch = useAction(serverActions.patchTask, {
     invalidate: { clear: [serverLoaders.default] },
   });
-  // Deletes ride a STANDALONE optimistic layer over the patch-adjusted list:
-  // the card disappears same-frame, settle keeps it gone once the server
-  // confirms, revert brings it back on failure. transition: true wraps
-  // settle/revert in a view transition where supported.
-  const [visibleTasks, removeOptimistically] = useOptimistic(
-    patch.value,
-    (current, taskId: string) => current.filter((t) => t.id !== taskId),
-    { transition: true }
+  const patchedTasks = useOptimistic(patch, tasks, (current, payload) =>
+    current.map((t) =>
+      t.id === payload.taskId
+        ? {
+            ...t,
+            ...(payload.status ? { status: payload.status } : {}),
+            ...(payload.priority ? { priority: payload.priority } : {}),
+          }
+        : t
+    )
   );
   const del = useAction(serverActions.deleteTask, {
     invalidate: { clear: [serverLoaders.default] },
   });
+  // Deletes layer over the patched list: the card disappears same-frame, stays
+  // gone once the server confirms, and comes back if the delete fails.
+  // transition: true animates that return where supported.
+  const visibleTasks = useOptimistic(
+    del,
+    patchedTasks.value,
+    (current, payload) => current.filter((t) => t.id !== payload.taskId),
+    { transition: true }
+  );
   const restore = useAction(serverActions.restoreTask, {
     invalidate: { clear: [serverLoaders.default] },
   });
@@ -65,11 +60,9 @@ const Board: FunctionComponent<Props> = ({ tasks, projectSlug, users }) => {
   const doPatch: PatchFn = (taskId, p) => patch.mutate({ taskId, ...p });
 
   const doRemove: RemoveFn = (taskId) => {
-    const removed = patch.value.find((t) => t.id === taskId);
-    const handle = removeOptimistically(taskId);
+    const removed = patchedTasks.value.find((t) => t.id === taskId);
     void del.mutate({ taskId }).then((r) => {
       if (r.ok) {
-        handle.settle();
         toast.success(`Deleted "${removed?.title ?? 'task'}"`, {
           description: 'The task and its comments are gone.',
           action: {
@@ -82,7 +75,6 @@ const Board: FunctionComponent<Props> = ({ tasks, projectSlug, users }) => {
           },
         });
       } else {
-        handle.revert();
         toast.error(mutateFailureMessage(r));
       }
     });

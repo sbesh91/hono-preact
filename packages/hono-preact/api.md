@@ -15,9 +15,7 @@ export type ActionRef<TPayload, TResult, TChunk = never, TDenyData = unknown> = 
         TResult,
         TChunk
     ];
-    useAction<TSnapshot = unknown>(options: UseActionWithMutate<TPayload, TResult, TChunk, TSnapshot>): UseActionResult<TPayload, TResult, TDenyData>;
-    useAction(options?: UseActionWithoutMutate<TPayload, TResult, TChunk>): UseActionResult<TPayload, TResult, TDenyData>;
-    useAction<TSnapshot = unknown>(options?: UseActionOptions<TPayload, TResult, TChunk, TSnapshot>): UseActionResult<TPayload, TResult, TDenyData>;
+    useAction(options?: UseActionOptions<TPayload, TResult, TChunk, TDenyData>): UseActionResult<TPayload, TResult, TDenyData>;
 };
 ```
 
@@ -277,7 +275,7 @@ export type ForProps<T> = {
 ### Form
 
 ```ts
-export declare function Form<TPayload, TResult>({ action, children, onSuccess, onError, invalidate, reset, schema, onInput: consumerOnInput, ...rest }: FormProps<TPayload, TResult>): JSX.Element;
+export declare function Form<TPayload, TResult, TDenyData = unknown>({ action, ...rest }: FormProps<TPayload, TResult, TDenyData>): JSX.Element;
 ```
 
 ### FormStatus
@@ -525,15 +523,6 @@ export interface NavigateOptions {
 
 ```ts
 export type Next = () => Promise<void>;
-```
-
-### OptimisticHandle
-
-```ts
-export type OptimisticHandle = {
-    settle: () => void;
-    revert: () => void;
-};
 ```
 
 ### Outcome
@@ -1064,7 +1053,16 @@ export type Topic<Payload> = string & {
 ### UseActionOptions
 
 ```ts
-export type UseActionOptions<TPayload, TResult, TChunk = never, TSnapshot = unknown> = UseActionWithMutate<TPayload, TResult, TChunk, TSnapshot> | UseActionWithoutMutate<TPayload, TResult, TChunk>;
+export type UseActionOptions<TPayload, TResult, TChunk = never, TDenyData = unknown> = {
+    invalidate?: InvalidateInput;
+    onChunk?: (chunk: Serialize<TChunk>) => void;
+    schema?: StandardSchemaV1<unknown, TPayload>;
+    onMutate?: (payload: TPayload) => void;
+    onSuccess?: (data: Serialize<TResult>, payload: TPayload) => void;
+    onError?: (failure: Extract<MutateResult<TResult, TDenyData>, {
+        ok: false;
+    }>, payload: TPayload) => void;
+};
 ```
 
 ### UseActionResult
@@ -1077,29 +1075,6 @@ export type UseActionResult<TPayload, TResult, TDenyData = unknown> = {
     pending: boolean;
     error: Error | null;
     data: Serialize<TResult> | null;
-};
-```
-
-### UseOptimisticActionOptions
-
-```ts
-export type UseOptimisticActionOptions<TPayload, TResult, TBase, TChunk = never> = Omit<UseActionOptions<TPayload, TResult, TChunk>, 'invalidate' | 'onMutate' | 'onError' | 'onSuccess'> & {
-    base: TBase;
-    apply: (current: TBase, payload: TPayload) => TBase;
-    invalidate?: InvalidateInput;
-    onSuccess?: (data: Serialize<TResult>) => void;
-    onError?: (err: Error) => void;
-    transition?: boolean;
-};
-```
-
-### UseOptimisticActionResult
-
-```ts
-export type UseOptimisticActionResult<TPayload, TResult, TBase> = ActionRef<TPayload, TResult, never> & UseActionResult<TPayload, TResult> & {
-    readonly value: TBase;
-    readonly valueSignal: ReadonlySignal<TBase>;
-    readonly [OPTIMISTIC_BRAND]: OptimisticBinding<TPayload, TBase>;
 };
 ```
 
@@ -1569,9 +1544,7 @@ export declare function upgradeWebSocket(createEvents: (c: Context) => WSEvents 
 ### useAction
 
 ```ts
-export declare function useAction<TPayload, TResult, TChunk = never, TSnapshot = unknown, TDenyData = unknown>(stub: ActionRef<TPayload, TResult, TChunk, TDenyData>, options: UseActionWithMutate<TPayload, TResult, TChunk, TSnapshot>): UseActionResult<TPayload, TResult, TDenyData>;
-export declare function useAction<TPayload, TResult, TChunk = never, TSnapshot = unknown, TDenyData = unknown>(stub: ActionRef<TPayload, TResult, TChunk, TDenyData>, options?: UseActionWithoutMutate<TPayload, TResult, TChunk>): UseActionResult<TPayload, TResult, TDenyData>;
-export declare function useAction<TPayload, TResult, TChunk = never, TSnapshot = unknown, TDenyData = unknown>(stub: ActionRef<TPayload, TResult, TChunk, TDenyData>, options?: UseActionOptions<TPayload, TResult, TChunk, TSnapshot>): UseActionResult<TPayload, TResult, TDenyData>;
+export declare function useAction<TPayload, TResult, TChunk = never, TDenyData = unknown>(stub: ActionRef<TPayload, TResult, TChunk, TDenyData>, options?: UseActionOptions<TPayload, TResult, TChunk, TDenyData>): UseActionResult<TPayload, TResult, TDenyData>;
 ```
 
 ### useActionResult
@@ -1636,16 +1609,7 @@ export declare function useNavigate(): (path: string, options?: NavigateOptions)
 ### useOptimistic
 
 ```ts
-export declare function useOptimistic<TBase, TPayload>(base: TBase, reducer: (current: TBase, payload: TPayload) => TBase, options?: UseOptimisticOptions): [
-    ReadonlySignal<TBase>,
-    (payload: TPayload) => OptimisticHandle
-];
-```
-
-### useOptimisticAction
-
-```ts
-export declare function useOptimisticAction<TPayload, TResult, TBase, TChunk = never>(stub: ActionRef<TPayload, TResult, TChunk>, options: UseOptimisticActionOptions<TPayload, TResult, TBase, TChunk>): UseOptimisticActionResult<TPayload, TResult, TBase>;
+export declare function useOptimistic<TPayload, TResult, TDenyData, TBase>(action: UseActionResult<TPayload, TResult, TDenyData>, base: TBase, apply: (current: TBase, payload: TPayload) => TBase, options?: UseOptimisticOptions): ReadonlySignal<TBase>;
 ```
 
 ### useParams
@@ -2214,22 +2178,16 @@ type Flatten<T> = {
 ### FormActionInput
 
 ```ts
-type FormActionInput<TPayload, TResult> = ActionRef<TPayload, TResult, never> | UseOptimisticActionResult<TPayload, TResult, unknown>;
+type FormActionInput<TPayload, TResult, TDenyData> = ActionRef<TPayload, TResult, never> | UseActionResult<TPayload, TResult, TDenyData>;
 ```
 
 ### FormProps
 
 ```ts
-export type FormProps<TPayload, TResult> = DistributiveOmit<JSX.IntrinsicElements['form'], 'action' | 'method' | 'onSubmit' | 'enctype'> & {
-    action: FormActionInput<TPayload, TResult>;
+export type FormProps<TPayload, TResult, TDenyData = unknown> = DistributiveOmit<JSX.IntrinsicElements['form'], 'action' | 'method' | 'onSubmit' | 'enctype'> & {
+    action: FormActionInput<TPayload, TResult, TDenyData>;
     children?: ComponentChildren;
-    onSuccess?: (data: Serialize<TResult>, helpers: {
-        reset: (fields?: string[]) => void;
-    }) => void;
-    onError?: (err: Error) => void;
-    invalidate?: InvalidateInput;
-    reset?: boolean;
-    schema?: StandardSchemaV1<unknown, TPayload>;
+    reset?: boolean | (keyof NoInfer<TPayload> & string)[];
 };
 ```
 
@@ -2441,21 +2399,6 @@ type NodeSubtrees<R, Parent extends string> = R extends {
 
 ```ts
 type NonSerializable = undefined | symbol | bigint | ((...args: never[]) => unknown);
-```
-
-### OPTIMISTIC_BRAND
-
-```ts
-export declare const OPTIMISTIC_BRAND: unique symbol;
-```
-
-### OptimisticBinding
-
-```ts
-export type OptimisticBinding<TPayload, TBase> = {
-    apply: (current: TBase, payload: TPayload) => TBase;
-    addOptimistic: (payload: TPayload) => OptimisticHandle;
-};
 ```
 
 ### Outgoing
@@ -2784,36 +2727,6 @@ export type TreeSubtrees<T extends readonly unknown[], Parent extends string = '
 
 ```ts
 export type Use<S extends Scope, Streaming extends boolean, T = unknown, R = void> = ReadonlyArray<ServerMiddleware<S> | (S extends 'page' ? ClientMiddleware : never) | (Streaming extends true ? StreamObserver<T, R> : never)>;
-```
-
-### UseActionOptionsCommon
-
-```ts
-type UseActionOptionsCommon<TPayload, TChunk = never> = {
-    invalidate?: InvalidateInput;
-    onChunk?: (chunk: Serialize<TChunk>) => void;
-    schema?: StandardSchemaV1<unknown, TPayload>;
-};
-```
-
-### UseActionWithMutate
-
-```ts
-export type UseActionWithMutate<TPayload, TResult, TChunk, TSnapshot> = UseActionOptionsCommon<TPayload, TChunk> & {
-    onMutate: (payload: TPayload) => TSnapshot;
-    onError?: (err: Error, snapshot: TSnapshot) => void;
-    onSuccess?: (data: Serialize<TResult>, snapshot: TSnapshot) => void;
-};
-```
-
-### UseActionWithoutMutate
-
-```ts
-export type UseActionWithoutMutate<TPayload, TResult, TChunk> = UseActionOptionsCommon<TPayload, TChunk> & {
-    onMutate?: undefined;
-    onError?: (err: Error) => void;
-    onSuccess?: (data: Serialize<TResult>) => void;
-};
 ```
 
 ### ViewTransitionEventInit

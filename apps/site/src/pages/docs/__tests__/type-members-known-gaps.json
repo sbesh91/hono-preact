@@ -70,8 +70,6 @@
     "MutateResult.error",
     "MutateResult.kind",
     "MutateResult.ok",
-    "OptimisticHandle.revert",
-    "OptimisticHandle.settle",
     "Outcome.Component",
     "Outcome.code",
     "Outcome.data",

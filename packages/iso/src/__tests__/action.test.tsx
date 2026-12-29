@@ -187,40 +187,10 @@ describe('useAction', () => {
 
     await screen.findByText('has-data');
     expect(screen.getByTestId('data')).toHaveTextContent('has-data');
-    expect(onSuccess).toHaveBeenCalledWith({ ok: true });
+    expect(onSuccess).toHaveBeenCalledWith({ ok: true }, { title: 'Dune' });
   });
 
-  it('passes snapshot from onMutate to onSuccess', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi
-        .fn()
-        .mockResolvedValue(
-          new Response(
-            JSON.stringify({ __outcome: 'success', data: { ok: true } }),
-            { status: 200 }
-          )
-        )
-    );
-    const onMutate = vi.fn(() => 'snap-success');
-    const onSuccess = vi.fn();
-
-    function TestComponent() {
-      const { mutate } = useAction(stub, { onMutate, onSuccess });
-      return <button onClick={() => mutate({ title: 'Dune' })}>go</button>;
-    }
-
-    render(<TestComponent />);
-    await act(async () => {
-      screen.getByRole('button').click();
-    });
-
-    await waitFor(() =>
-      expect(onSuccess).toHaveBeenCalledWith({ ok: true }, 'snap-success')
-    );
-  });
-
-  it('sets error on failure and calls onError with snapshot', async () => {
+  it('sets error on failure', async () => {
     vi.stubGlobal(
       'fetch',
       vi
@@ -232,11 +202,9 @@ describe('useAction', () => {
           )
         )
     );
-    const onMutate = vi.fn(() => 'snapshot-value');
-    const onError = vi.fn();
 
     function TestComponent() {
-      const { mutate, error } = useAction(stub, { onMutate, onError });
+      const { mutate, error } = useAction(stub);
       return (
         <div>
           <button onClick={() => mutate({ title: 'Dune' })}>go</button>
@@ -252,7 +220,6 @@ describe('useAction', () => {
 
     await screen.findByText('DB error');
     expect(screen.getByTestId('error')).toHaveTextContent('DB error');
-    expect(onError).toHaveBeenCalledWith(expect.any(Error), 'snapshot-value');
   });
 
   it('calls reload when invalidate is { refetchActive: true }', async () => {
@@ -1137,8 +1104,8 @@ describe('useAction: streaming via SSE', () => {
         onChunk: () => {
           chunks++;
         },
-        onError: (err: Error) => {
-          caught = err;
+        onError: (failure) => {
+          caught = errorArm(failure);
         },
       });
       return (
@@ -1177,8 +1144,8 @@ describe('useAction: streaming via SSE', () => {
 
     function Probe() {
       const { mutate } = useAction(streamingStub, {
-        onError: (err: Error) => {
-          caught = err;
+        onError: (failure) => {
+          caught = errorArm(failure);
         },
       });
       return (
@@ -1331,7 +1298,7 @@ describe('useAction client pre-validation (schema)', () => {
   it('rejects an invalid payload locally without a fetch, as a deny(422)+issues', async () => {
     const fetchSpy = vi.fn();
     vi.stubGlobal('fetch', fetchSpy);
-    const onMutate = vi.fn(() => 'snap');
+    const onMutate = vi.fn();
     const onError = vi.fn();
     const { result } = renderHook(() =>
       useAction(stub, { schema: titleSchema, onMutate, onError })
@@ -1640,7 +1607,7 @@ describe('mutate result arms', () => {
     });
 
     expect(onError).toHaveBeenCalledOnce();
-    expect(onError.mock.calls[0]?.[0]).toBeInstanceOf(Error);
+    expect(denyArm(onError.mock.calls[0]?.[0]).message).toBe('Nope');
     expect(result.current.error?.message).toBe('Nope');
     // ...and the action-result store still records the deny for
     // useActionResult / <FieldError> readers.

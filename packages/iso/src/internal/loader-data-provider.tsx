@@ -41,16 +41,10 @@ function sameLoaderData(a: LoaderData, b: LoaderData): boolean {
  *    an equivalent-but-fresh arm wakes nobody.
  *
  * Every site that puts loader data on context goes through here (`LoaderHost`
- * on the client, `DataReader` on the server, `OptimisticOverlay` when it
- * rewrites the data), so neither property can be got wrong by a caller.
- *
- * The second one used to be a convention: this wrote whatever it was handed and
- * relied on every caller memoizing. `OptimisticOverlay` broke it, publishing a
- * fresh arm on every render whenever anything was pending and waking every
- * consumer below it, and nothing failed, because over-notifying costs renders
- * and never correctness. Callers may still memoize (`LoaderHost` does, which
- * saves building the arm at all); they no longer have to for correctness of the
- * notify. See #361.
+ * on the client, `DataReader` on the server), so neither property can be got
+ * wrong by a caller. Nothing would fail if the second one were: over-notifying
+ * costs renders and never correctness. Callers may still memoize (`LoaderHost`
+ * does, which saves building the arm at all). See #361.
  */
 export function LoaderDataProvider({
   state,

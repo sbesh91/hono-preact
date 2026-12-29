@@ -2,7 +2,7 @@
 // `LoaderDataProvider` owns the loader channel's signal IDENTITY, but wrote
 // whatever it was handed, so the "an unchanged state is a no-op" half of its
 // contract lived in every CALLER instead. That is a convention, not an
-// invariant, and `OptimisticOverlay` had already broken it (#361).
+// invariant (#361).
 //
 // These pin the property at the boundary: hand it an equivalent-but-fresh arm
 // and no consumer below is woken, whoever the caller is.

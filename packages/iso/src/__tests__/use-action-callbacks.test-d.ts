@@ -1,64 +1,69 @@
 import { describe, it, expectTypeOf } from 'vitest';
 import { useAction } from '../action.js';
-import type { ActionRef } from '../action.js';
+import type {
+  ActionRef,
+  UseActionOptions,
+  UseActionResult,
+} from '../action.js';
 import type { Serialize } from '../internal/serialize.js';
 
-// A stub of the shape `defineAction` produces, declared rather than built so
-// these assertions stay about `useAction`'s option typing and nothing else.
-declare const stub: ActionRef<{ id: string }, { count: number }, never, never>;
+type Payload = { id: string };
+type Result = { count: number };
+type DenyData = { reason: 'quota' };
+
+// Declared rather than built, so these assertions stay about option typing.
+declare const stub: ActionRef<Payload, Result, never, DenyData>;
 
 describe('useAction callback parameter inference', () => {
-  it('A: types onError/onSuccess without onMutate', () => {
-    useAction(stub, {
-      onSuccess: (data) => {
-        expectTypeOf(data).toEqualTypeOf<Serialize<{ count: number }>>();
-      },
-      // The defect in #411: the options union is discriminated on `onMutate`,
-      // and an object literal that omits it left this parameter an implicit
-      // `any` rather than resolving to the without-mutate arm.
-      onError: (err) => {
-        expectTypeOf(err).toEqualTypeOf<Error>();
-      },
-    });
-  });
-
-  it('B: still threads the onMutate snapshot into both callbacks', () => {
+  it('types every callback without annotations', () => {
     useAction(stub, {
       onMutate: (payload) => {
-        expectTypeOf(payload).toEqualTypeOf<{ id: string }>();
-        return { undo: () => {} };
+        expectTypeOf(payload).toEqualTypeOf<Payload>();
       },
-      onSuccess: (data, snapshot) => {
-        expectTypeOf(data).toEqualTypeOf<Serialize<{ count: number }>>();
-        expectTypeOf(snapshot).toEqualTypeOf<{ undo: () => void }>();
+      onSuccess: (data, payload) => {
+        expectTypeOf(data).toEqualTypeOf<Serialize<Result>>();
+        expectTypeOf(payload).toEqualTypeOf<Payload>();
       },
-      onError: (err, snapshot) => {
-        expectTypeOf(err).toEqualTypeOf<Error>();
-        expectTypeOf(snapshot).toEqualTypeOf<{ undo: () => void }>();
+      onError: (failure, payload) => {
+        expectTypeOf(failure.kind).toEqualTypeOf<
+          'deny' | 'aborted' | 'error'
+        >();
+        expectTypeOf(payload).toEqualTypeOf<Payload>();
+        if (failure.kind === 'deny') {
+          expectTypeOf(failure.deny.data).toEqualTypeOf<DenyData | undefined>();
+        } else {
+          expectTypeOf(failure.error).toEqualTypeOf<Error>();
+        }
       },
     });
   });
 
-  it('C: a snapshot parameter is an error when onMutate is absent', () => {
-    // @ts-expect-error no onMutate, so there is no snapshot to receive
-    useAction(stub, { onError: (_e: Error, _snapshot: unknown) => {} });
-  });
-
-  it('D: the stub method form types its callbacks the same way', () => {
+  it('types the stub method form the same way', () => {
     stub.useAction({
       onSuccess: (data) => {
-        expectTypeOf(data).toEqualTypeOf<Serialize<{ count: number }>>();
+        expectTypeOf(data).toEqualTypeOf<Serialize<Result>>();
       },
-      onError: (err) => {
-        expectTypeOf(err).toEqualTypeOf<Error>();
-      },
-    });
-    stub.useAction({
-      onMutate: () => 'snap',
-      onError: (err, snapshot) => {
-        expectTypeOf(err).toEqualTypeOf<Error>();
-        expectTypeOf(snapshot).toEqualTypeOf<string>();
+      onError: (failure, payload) => {
+        expectTypeOf(payload).toEqualTypeOf<Payload>();
+        if (failure.kind === 'deny') {
+          expectTypeOf(failure.deny.data).toEqualTypeOf<DenyData | undefined>();
+        }
       },
     });
+  });
+
+  it('lets a wrapper hook forward its options', () => {
+    function useTracked<TPayload, TResult, TChunk, TDenyData>(
+      action: ActionRef<TPayload, TResult, TChunk, TDenyData>,
+      options?: UseActionOptions<TPayload, TResult, TChunk, TDenyData>
+    ): UseActionResult<TPayload, TResult, TDenyData> {
+      return useAction(action, {
+        ...options,
+        onError: (failure, payload) => options?.onError?.(failure, payload),
+      });
+    }
+    expectTypeOf(useTracked(stub)).toEqualTypeOf<
+      UseActionResult<Payload, Result, DenyData>
+    >();
   });
 });

@@ -229,27 +229,30 @@ For error handling, pass `onError`:
 const { mutate } = useAction(serverActions.bulkImport, {
   onChunk: (p) => setProgress(p),
   onSuccess: (r) => setProgress(null),
-  onError: (err) => console.error('import failed', err),
+  onError: (failure) => {
+    if (failure.kind === 'error') console.error(failure.error);
+  },
 });
 ```
 
 Chunks and the final result are delivered in order. If the generator throws, the stream closes and `onError` is called; `onSuccess` does not fire.
 
-## Form limitations for streaming actions
+## Forms and streaming actions
 
-Streaming actions cannot be used with `<Form action={stub}>`. The type signature of `FormProps['action']` constrains the stub to non-streaming actions (`TChunk = never`), so passing a streaming action stub is a TypeScript error at compile time.
-
-If a streaming action receives a raw POST without `Accept: text/event-stream` (for example, a no-JS form submission), the server responds with HTTP 405. Streaming actions are only invocable via `useAction(stub)` with the `onChunk` callback.
+Something has to read the chunks, so `<Form action={stub}>` doesn't take a streaming action: it is a type error. Call `useAction` and give the form its value:
 
 ```tsx
-// This is a type error: streaming actions are not accepted by <Form>
-<Form action={serverActions.bulkImport} />; // TS error
-
-// Correct: call streaming actions programmatically
-const { mutate } = useAction(serverActions.bulkImport, {
-  onChunk: (p) => setProgress(p.count),
+const bulkImport = useAction(serverActions.bulkImport, {
+  onChunk: (p) => setProgress(p),
 });
+
+<Form action={bulkImport}>
+  <input name="url" />
+  <button type="submit">Import</button>
+</Form>;
 ```
+
+This form needs JavaScript. Without it the browser can't read a stream, and the server answers the plain form post with HTTP 405.
 
 ## Debugging
 

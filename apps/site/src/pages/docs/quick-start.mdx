@@ -177,17 +177,22 @@ Update `src/pages/movies.tsx` to add the form. Import `serverActions` alongside 
 
 ```tsx
 import type { FunctionComponent } from 'preact';
-import { definePage, Form } from 'hono-preact';
+import { definePage, Form, useAction } from 'hono-preact';
 import { serverLoaders, serverActions } from './movies.server.js';
 
 const dataLoader = serverLoaders.default;
 
-const AddMovieForm: FunctionComponent = () => (
-  <Form action={serverActions.addMovie}>
-    <input name="title" placeholder="Movie title" required />
-    <button type="submit">Add</button>
-  </Form>
-);
+const AddMovieForm: FunctionComponent = () => {
+  const addMovie = useAction(serverActions.addMovie, {
+    invalidate: { refetchActive: true },
+  });
+  return (
+    <Form action={addMovie} reset>
+      <input name="title" placeholder="Movie title" required />
+      <button type="submit">Add</button>
+    </Form>
+  );
+};
 
 const MoviesView = dataLoader.View(({ data }) => {
   if (!data) return <p>Loading...</p>;
@@ -209,7 +214,7 @@ MoviesView.displayName = 'Movies';
 export default definePage(MoviesView);
 ```
 
-The route entry in `routes.ts` doesn't change; actions ride along with the same `server` import. Submit a title in the form. The action runs on the server and the list updates. To automatically re-fetch the loader after the action, pass `invalidate: { refetchActive: true }` via `useAction` (see [Server Actions](/docs/actions) for the programmatic form).
+The route entry in `routes.ts` doesn't change; actions ride along with the same `server` import. Submit a title in the form. The action runs on the server, and `invalidate: { refetchActive: true }` fetches the list again. The form also works with JavaScript disabled. See [Server Actions](/docs/actions).
 
 ## What's next
 

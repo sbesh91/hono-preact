@@ -10,6 +10,7 @@ import {
 import { toast } from 'hono-preact-ui';
 import type { FunctionComponent } from 'preact';
 import { ActivityBar } from '../../components/demo/ActivityBar.js';
+import { mutateFailureMessage } from '../../components/demo/mutate-failure-message.js';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { serverLoaders } from './projects-shell.server.js';
 import { serverActions as authActions } from '../../server/session/auth.server.js';
@@ -86,7 +87,10 @@ function Sidebar({
     // A failed sign-out has no visible symptom of its own: the page stays put,
     // which is also what a slow one looks like. Say so rather than leaving the
     // visitor to discover on the next page load that they are still signed in.
-    onError: (err) => toast.error(`Sign out failed: ${err.message}`),
+    onError: (failure) => {
+      if (failure.kind === 'aborted') return;
+      toast.error(`Sign out failed: ${mutateFailureMessage(failure)}`);
+    },
   });
 
   return (

@@ -40,8 +40,7 @@ export const RENDER_PAGE_SCOPE_MESSAGE = 'render outcome is page-scope only';
  * The decoded client-side view of an action response. `unknown` is an
  * envelope object with an unrecognized `__outcome` (consumers surface it
  * as an error); `malformed` is a body that is not an envelope object at
- * all (consumers own the policy: <Form> reloads as a PE fallback,
- * useAction throws).
+ * all.
  */
 export type DecodedEnvelope =
   | { kind: 'success'; data: unknown }

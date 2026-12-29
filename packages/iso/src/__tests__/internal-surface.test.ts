@@ -40,7 +40,6 @@ describe('the hono-preact/internal surface', () => {
   });
 
   it('still exposes what the docs tell users to import', () => {
-    expect(typeof internal.OptimisticOverlay).toBe('function');
     expect(internal.LoaderDataContext).toBeDefined();
   });
 });

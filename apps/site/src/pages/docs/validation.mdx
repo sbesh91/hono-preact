@@ -7,11 +7,11 @@ The framework integrates with the [Standard Schema](https://standardschema.dev) 
 Validation covers four payload surfaces:
 
 - **Action payloads** via `defineAction(fn, { input })`: server-enforced; the handler receives the schema's output type.
-- **Form fields** via `<Form schema>`: opt-in client pre-validation before the POST fires.
+- **Forms and `mutate` calls** via `useAction(stub, { schema })`: opt-in client pre-validation before the request.
 - **Loader search params** via `serverRoute(path).loader(fn, { searchSchema })`: validates and coerces `ctx.location.searchParams`.
 - **Loader route params** via `serverRoute(path).loader(fn, { paramsSchema })`: validates and coerces `ctx.location.pathParams`.
 
-**The server is always authoritative.** Client-side validation (the `<Form schema>` prop) is an opt-in enhancement that only works when the schema is importable by the browser. Both paths surface through the same field-error rendering API.
+**The server is always authoritative.** Client-side validation (the `schema` option of `useAction`) is an opt-in enhancement that only works when the schema is importable by the browser. Both paths surface through the same field-error rendering API.
 
 **The framework does not coerce.** Standard Schema validates `Input -> Output` and the framework passes the raw payload as `Input`. Coercing FormData strings (e.g. `z.coerce.number()`) is the schema author's job.
 
@@ -71,11 +71,11 @@ const CreateForm = () => {
 };
 ```
 
-## Form client pre-validation
+## Client pre-validation
 
-Pass `schema` to `<Form>` to enable client-side pre-validation. When schema validation fails on submit, the POST is blocked and the field errors are stored in form-local state. Once a field has shown an error, it re-validates on input so the error clears as the user fixes it.
+Pass `schema` to `useAction` to check a payload in the browser first. Give the value to a `<Form>` and an invalid submit sends nothing: the field errors show at once, and the focused field keeps its focus. After the first submit the form checks again as the user types, so an error clears as soon as it is fixed.
 
-Because `.server.*` files are stripped to typed proxies on the client, a schema passed to `<Form schema>` **must live in a shared (non-`.server`) module**. A schema used only server-side can be a local `const` inside the `.server.*` file.
+Because `.server.*` files are stripped to typed proxies on the client, that schema **must live in a shared (non-`.server`) module**. Passing it to `useAction` ships it, and your validation library, to the browser. If you'd rather not send that JavaScript, leave `schema` out: the server still validates, and the errors show in the same place. A schema used only server-side can be a local `const` inside the `.server.*` file.
 
 ```ts
 // tasks.schema.ts  (shared module, not *.server.*)
@@ -105,7 +105,7 @@ export const serverActions = {
 
 ```tsx
 // tasks.tsx
-import { Form, FieldError, useFieldErrorProps } from 'hono-preact';
+import { Form, FieldError, useAction, useFieldErrorProps } from 'hono-preact';
 import { serverActions } from './tasks.server.js';
 import { NewTaskSchema } from './tasks.schema.js';
 
@@ -121,17 +121,22 @@ const TitleField = () => (
   </label>
 );
 
-const CreateTaskForm = () => (
-  <Form action={serverActions.createTask} schema={NewTaskSchema}>
-    <TitleField />
-    <button type="submit">Create</button>
-  </Form>
-);
+const CreateTaskForm = () => {
+  const createTask = useAction(serverActions.createTask, {
+    schema: NewTaskSchema,
+  });
+  return (
+    <Form action={createTask}>
+      <TitleField />
+      <button type="submit">Create</button>
+    </Form>
+  );
+};
 ```
 
 Spreading `useFieldErrorProps('title')` onto the input associates it with its `<FieldError>` for assistive technology: when the field has an error the hook returns `aria-invalid` and an `aria-describedby` pointing at the error element's id (and nothing when the field is valid). Wire it on every field so screen-reader users hear the error tied to the control, not just an isolated alert.
 
-The `schema` prop is typed as `StandardSchemaV1<unknown, TPayload>` where `TPayload` is the action's inferred payload type. Passing a schema that produces the wrong shape is a compile error, so the action and form cannot drift.
+The `schema` option is typed as `StandardSchemaV1<unknown, TPayload>` where `TPayload` is the action's inferred payload type. Passing a schema that produces the wrong shape is a compile error, so the action and the browser check cannot drift.
 
 ### Rendering field errors
 
@@ -181,11 +186,13 @@ const TitleErrors = () => {
 
 **`useFieldErrorProps(name)`** returns the ARIA props to spread onto a field control (`<input>`/`<select>`/...) so it is programmatically associated with its `<FieldError>`. When the field has an error it returns `{ 'aria-invalid': true, 'aria-describedby': <error id> }`; when valid it returns `{}`, so the attributes are absent rather than stale. The id it references is the one `<FieldError>` renders, scoped per `<Form>` so two forms on a page do not collide.
 
-Both `useFieldErrors()` and `<FieldError>` unify client pre-validation issues and server-returned `deny(422)` issues into the same field-error surface, so client-skipped and server-caught errors render identically. Client pre-validation errors clear as you type once a field has been shown an error; server-returned field errors (from a `deny(422)` response) clear on the next submit rather than on input.
+Both `useFieldErrors()` and `<FieldError>` unify client pre-validation issues and server-returned `deny(422)` issues into the same field-error surface, so client-skipped and server-caught errors render identically. Client pre-validation errors clear as you type once a field has been shown an error; a server-returned field error (from a `deny(422)` response) clears when that field is edited if the action has a client `schema`, and on the next submit otherwise.
 
-### Pre-validating an imperative action
+A form shows the errors of its own last submission, so two forms for one action don't show each other's. Without JavaScript the re-rendered page cannot tell which form was sent, and every form for that action shows them.
 
-`useAction` takes the same opt-in `schema` as `<Form>`, so an action called from a click handler or other imperative code gets the same client-side gate.
+### Pre-validating a `mutate` call
+
+The same `schema` covers `mutate`, so an action called from a click handler gets the same check.
 
 ```tsx
 import { useAction, useActionResult, getValidationIssues } from 'hono-preact';
@@ -362,17 +369,11 @@ A future option to configure validation position in the middleware chain is trac
 | `searchSchema` | `StandardSchemaV1` | Validates and coerces `ctx.location.searchParams`. Failure is a 400: a bare status on direct load, a `LoaderValidationError` carrying issues on client navigation. |
 | `paramsSchema` | `StandardSchemaV1` | Validates and coerces `ctx.location.pathParams`. Failure is a 404: a bare status on direct load, a `LoaderValidationError` carrying issues on client navigation.   |
 
-### `<Form schema>`
-
-| Prop     | Type                                  | Description                                                                                                                                        |
-| -------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `schema` | `StandardSchemaV1<unknown, TPayload>` | Schema for client-side pre-validation. Must live in a shared (non-`.server`) module. Typed to the action's payload; mismatches are compile errors. |
-
 ### `useAction(stub, { schema })`
 
-| Option   | Type                                  | Description                                                                                                                                                     |
-| -------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `schema` | `StandardSchemaV1<unknown, TPayload>` | Same opt-in client-side pre-validation as `<Form schema>`, for imperative `mutate` calls. Fails open: a throwing schema lets the request through to the server. |
+| Option   | Type                                  | Description                                                                                                                                                                                                                                                           |
+| -------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `schema` | `StandardSchemaV1<unknown, TPayload>` | Client-side pre-validation, for `mutate` and for a `<Form>` given the hook's value. Must live in a shared (non-`.server`) module. Typed to the action's payload; mismatches are compile errors. Fails open: a throwing schema lets the request through to the server. |
 
 ### `getValidationIssues(result)`
 

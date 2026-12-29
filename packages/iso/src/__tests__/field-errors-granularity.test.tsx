@@ -1,10 +1,12 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, afterEach } from 'vitest';
 import { act, render, fireEvent, cleanup } from '@testing-library/preact';
+import type { ComponentChildren } from 'preact';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 import { Form } from '../form.js';
 import { FieldError, useFieldErrors } from '../use-field-errors.js';
-import { makeActionRef } from '../action.js';
+import { makeActionRef, useAction } from '../action.js';
+import { settle } from './submission-harness.js';
 import { clearLastActionResult } from '../internal/action-result-store.js';
 
 // Two independent required fields, so a submit produces errors on both `a`
@@ -33,6 +35,17 @@ const twoFieldAction = makeActionRef(async () => ({ ok: true }), {
   __module: 'pages/test.server',
   __action: 'twoField',
 });
+
+function TwoFieldForm({ children }: { children: ComponentChildren }) {
+  return <Form action={useAction(twoFieldAction, { schema })}>{children}</Form>;
+}
+
+// Submitting settles over several ticks, since `useAction` loads the validator
+// on demand.
+const submit = (form: HTMLFormElement) => {
+  fireEvent.submit(form);
+  return settle();
+};
 
 const waitForDebounce = () =>
   act(async () => {
@@ -66,20 +79,18 @@ describe('per-field <FieldError> / useFieldErrors(name) granularity', () => {
   it('a change to field a re-renders only the a consumer, not b', async () => {
     const counters = { a: 0, b: 0 };
     const { container, getByText } = render(
-      <Form action={twoFieldAction} schema={schema}>
+      <TwoFieldForm>
         <input name="a" />
         <FieldErrorProbe name="a" counters={counters} />
         <input name="b" />
         <FieldErrorProbe name="b" counters={counters} />
         <button type="submit">Save</button>
-      </Form>
+      </TwoFieldForm>
     );
 
     // Submit with both fields empty: both a and b get errors, so both
     // probes legitimately render at least once here.
-    await act(async () => {
-      fireEvent.submit(container.querySelector('form')!);
-    });
+    await submit(container.querySelector('form')!);
     expect(getByText('a required')).toBeTruthy();
     expect(getByText('b required')).toBeTruthy();
 
@@ -109,17 +120,15 @@ describe('per-field <FieldError> / useFieldErrors(name) granularity', () => {
 
   it('the real <FieldError> component renders the same content the probe reads', async () => {
     const { container, getByText } = render(
-      <Form action={twoFieldAction} schema={schema}>
+      <TwoFieldForm>
         <input name="a" />
         <FieldError name="a" />
         <input name="b" />
         <FieldError name="b" />
         <button type="submit">Save</button>
-      </Form>
+      </TwoFieldForm>
     );
-    await act(async () => {
-      fireEvent.submit(container.querySelector('form')!);
-    });
+    await submit(container.querySelector('form')!);
     expect(getByText('a required')).toBeTruthy();
     expect(getByText('b required')).toBeTruthy();
   });

@@ -15,7 +15,7 @@ const WHY: { lead: string; body: string }[] = [
   },
   {
     lead: 'Race-safe',
-    body: 'Submit again before the first finishes and the action aborts the in-flight request, so you never write a duplicate.',
+    body: 'Every submission is tracked on its own. When one fails, only its row goes away; the others stay put.',
   },
   {
     lead: 'Revalidate by reference',
@@ -27,12 +27,12 @@ const WHY: { lead: string; body: string }[] = [
   },
 ];
 
-const SNIPPET = `const { mutate, pending } = useAction(serverActions.addTask, {
+const SNIPPET = `const addTask = useAction(serverActions.addTask, {
   invalidate: { refetchActive: true },
-  onMutate: (t) => addOptimistic(t),
-  onError: (_e, h) => h.revert(),
 });
-// <Form action={serverActions.addTask}> also works with JavaScript disabled`;
+const tasks = useOptimistic(addTask, data.tasks, (list, task) =>
+  [...list, task]);
+// <Form action={addTask}> also works with JavaScript disabled`;
 
 export function ChapterMutations(): VNode {
   return (

@@ -6,7 +6,6 @@ describe('@hono-preact/iso/internal', () => {
     expect(typeof internal.Loader).toBe('function');
     expect(typeof internal.Envelope).toBe('function');
     expect(typeof internal.RouteBoundary).toBe('function');
-    expect(typeof internal.OptimisticOverlay).toBe('function');
     expect(typeof internal.PageMiddlewareHost).toBe('function');
   });
 

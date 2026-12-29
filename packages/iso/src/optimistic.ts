@@ -1,31 +1,79 @@
-import { useCallback, useRef } from 'preact/hooks';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import { useComputed, useSignal } from '@preact/signals';
 import type { ReadonlySignal } from '@preact/signals';
 import { shallowEqual } from './internal/shallow-equal.js';
 import { retainEquivalent } from './internal/publish.js';
+import {
+  getActionInternals,
+  type Submission,
+  type SubmissionListener,
+} from './internal/action-internals.js';
+import type { UseActionResult } from './action.js';
 
-type Status = 'active' | 'ready';
-type Entry<TPayload> = { id: number; payload: TPayload; status: Status };
+type Entry<TPayload> = Submission<TPayload> & { status: 'active' | 'ready' };
 
-export type OptimisticHandle = {
-  settle: () => void;
-  revert: () => void;
-};
+const asActive = <TPayload>(
+  submission: Submission<TPayload>
+): Entry<TPayload> => ({ ...submission, status: 'active' });
 
 export type UseOptimisticOptions = {
   /**
-   * When true, the settle and revert paths are wrapped in
-   * `document.startViewTransition`. The initial optimistic update is never
-   * wrapped (it must paint same-frame). Falls back to a synchronous update
-   * when `document.startViewTransition` is unavailable.
+   * When true, a change that fails or is cancelled leaves inside
+   * `document.startViewTransition`. The optimistic update itself is never
+   * wrapped (it must paint same-frame), and a success changes nothing on screen.
+   * Falls back to a synchronous update when `document.startViewTransition` is
+   * unavailable.
    */
   transition?: boolean;
 };
 
 /**
- * Optimistic UI: fold a queue of pending payloads over `base` and expose the
- * result as a `ReadonlySignal<TBase>`, plus a `dispatch` that enqueues one
- * optimistic update (returning a handle to `settle` or `revert` it).
+ * Run `update` in a view transition where the browser has them.
+ *
+ * The callback returns a promise that resolves on the next animation frame so
+ * the browser snapshots Preact's POST-render DOM as "new state". Without the
+ * rAF wait, the queue signal write has not yet flushed through Preact's
+ * scheduled re-render of any subscribed component when `startViewTransition`
+ * snapshots, and the transition captures identical before/after frames with no
+ * visible animation.
+ */
+function runInTransition(update: () => void): void {
+  if (
+    typeof document === 'undefined' ||
+    typeof document.startViewTransition !== 'function'
+  ) {
+    update();
+    return;
+  }
+  const t = document.startViewTransition(async () => {
+    update();
+    await new Promise<void>((resolve) => {
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => resolve());
+      } else {
+        // Non-DOM environment (shouldn't reach this branch given the outer
+        // check, but defensive). Resolve on next microtask so Preact's
+        // scheduled render runs.
+        queueMicrotask(resolve);
+      }
+    });
+  });
+  // An aborted or skipped transition is a cosmetic downgrade, not an error: the
+  // update already ran inside the callback. Swallow the rejections so they do
+  // not surface as unhandled.
+  t.finished.catch(() => {});
+  t.ready.catch(() => {});
+  t.updateCallbackDone.catch(() => {});
+}
+
+/**
+ * Optimistic UI: `base` with `apply` folded over the submissions of `action`,
+ * oldest first, as a `ReadonlySignal<TBase>`. `action` is the value `useAction`
+ * returned, here or in a parent.
+ *
+ * A submission joins the projection when it is sent. If it fails or is
+ * cancelled it leaves at once. If it succeeds it stays until `base` changes, so
+ * the confirmed data replaces it without a gap.
  *
  * `base` is compared by CONTENTS, not by reference (`shallowEqual`), so the
  * expressions an author reaches for first are safe to pass inline: a fresh
@@ -51,12 +99,17 @@ export type UseOptimisticOptions = {
  * cost O(1); this walks. It is ~2 us per render at 2,000 entries, and a hook
  * whose result is never read is degenerate, but it is not a free change.
  */
-export function useOptimistic<TBase, TPayload>(
+export function useOptimistic<TPayload, TResult, TDenyData, TBase>(
+  action: UseActionResult<TPayload, TResult, TDenyData>,
   base: TBase,
-  reducer: (current: TBase, payload: TPayload) => TBase,
+  apply: (current: TBase, payload: TPayload) => TBase,
   options?: UseOptimisticOptions
-): [ReadonlySignal<TBase>, (payload: TPayload) => OptimisticHandle] {
-  const queue = useSignal<Entry<TPayload>[]>([]);
+): ReadonlySignal<TBase> {
+  const submissions = getActionInternals(action.mutate);
+  // A projection that mounts mid-flight starts with what is already running.
+  const queue = useSignal<Entry<TPayload>[]>(
+    submissions.inFlight().map(asActive)
+  );
   // Holds `base` as a tracked signal, not just the plain closure capture
   // below, so the value computed (which reads `baseState.value`) re-derives
   // when `base` changes even while the queue is idle. Written only from the
@@ -65,8 +118,7 @@ export function useOptimistic<TBase, TPayload>(
   // an inline `?? []` does not hold still.
   const baseState = useSignal<TBase>(base);
   const lastBaseRef = useRef(base);
-  const idRef = useRef(0);
-  const transitionRef = useRef(options?.transition === true);
+  const transitionRef = useRef(false);
   transitionRef.current = options?.transition === true;
 
   // Contents, not identity. Reference equality here republished an unchanged
@@ -81,7 +133,7 @@ export function useOptimistic<TBase, TPayload>(
     //
     // `peek`, not `.value`: this runs during render, so a tracked read would
     // subscribe the CALLING component to the queue and re-render it on the next
-    // dispatch. That is precisely the granularity a caller gives up when it
+    // submission. That is precisely the granularity a caller gives up when it
     // holds the returned signal and passes it to a leaf instead of reading it.
     // Every other non-tracking read in the data layer already uses `peek`
     // (`action-result-store`, `form-submit-store`, all of `loader-signal`).
@@ -93,24 +145,24 @@ export function useOptimistic<TBase, TPayload>(
     lastBaseRef.current = base;
   }
 
-  // Holds `reducer` as a tracked signal for the same reason `base` is held
+  // Holds `apply` as a tracked signal for the same reason `base` is held
   // above: the value computed is created once (`useComputed` is
   // `useMemo(..., [])`), so a plain closure capture would pin the fold to the
-  // reducer passed on the mount render, and a call site whose reducer closes
+  // `apply` passed on the mount render, and a call site whose `apply` closes
   // over changing props (`(acc, p) => acc + p * mult`) would keep folding with
   // the stale one.
   //
-  // This one CANNOT be gated the way `base` is: a reducer is a function, and an
+  // This one CANNOT be gated the way `base` is: `apply` is a function, and an
   // inline arrow is a new identity every render with no way to tell "same logic,
   // new closure" from "closes over a prop that changed". So the write stays
   // unconditional and the dedupe moves to the computed's OUTPUT instead.
-  const reducerState = useSignal(reducer);
-  reducerState.value = reducer;
+  const applyState = useSignal(apply);
+  applyState.value = apply;
 
   // The last value this projection PUBLISHED, so an invalidation that produces
   // an equivalent result republishes the same object and `computed` dedupes it.
   //
-  // Without this, an inline reducer re-published on every render of the caller
+  // Without this, an inline `apply` re-published on every render of the caller
   // whenever the queue was non-empty: the write above invalidates the computed,
   // and `reduce` over a non-empty queue builds a FRESH array, which is never
   // `===` the previous one, so every consumer bound to the projection
@@ -128,81 +180,41 @@ export function useOptimistic<TBase, TPayload>(
   const value = useComputed(() =>
     retain.current!(
       queue.value.reduce(
-        (acc, e) => reducerState.value(acc, e.payload),
+        (acc, e) => applyState.value(acc, e.payload),
         baseState.value
       )
     )
   );
 
-  // Reads `transitionRef.current` at invocation time, not capture time, so it
-  // is safe to close over from the memoized `addOptimistic` (useCallback([]))
-  // below. Each render rebinds this function and writes the latest option
-  // value into the ref; settle/revert created by the stale memoized callback
-  // still see the up-to-date `transition` setting through the ref.
-  //
-  // The callback returns a promise that resolves on the next animation frame
-  // so the browser snapshots Preact's POST-render DOM as "new state". Without
-  // the rAF wait, the queue signal write has not yet flushed through Preact's
-  // scheduled re-render of any subscribed component when `startViewTransition`
-  // snapshots, and the transition captures identical before/after frames with
-  // no visible animation.
-  const runWithTransition = (mutator: () => void) => {
-    if (
-      transitionRef.current &&
-      typeof document !== 'undefined' &&
-      typeof document.startViewTransition === 'function'
-    ) {
-      const t = document.startViewTransition(async () => {
-        mutator();
-        await new Promise<void>((resolve) => {
-          if (typeof requestAnimationFrame === 'function') {
-            requestAnimationFrame(() => resolve());
-          } else {
-            // Non-DOM environment (shouldn't reach this branch given the
-            // outer check, but defensive). Resolve on next microtask so
-            // Preact's scheduled render runs.
-            queueMicrotask(resolve);
-          }
-        });
-      });
-      // An aborted or skipped transition is a cosmetic downgrade, not an
-      // error: the mutator already ran inside the update callback. Swallow
-      // the rejections so they do not surface as unhandled.
-      t.finished.catch(() => {});
-      t.ready.catch(() => {});
-      t.updateCallbackDone.catch(() => {});
-    } else {
-      mutator();
+  // Subscribed in a layout effect, so an entry the first paint missed is added
+  // before the browser paints.
+  useLayoutEffect(() => {
+    const running = submissions.inFlight();
+    if (running.length > 0 || queue.peek().length > 0) {
+      queue.value = running.map(asActive);
     }
-  };
-
-  const addOptimistic = useCallback((payload: TPayload): OptimisticHandle => {
-    const id = ++idRef.current;
-    queue.value = [...queue.value, { id, payload, status: 'active' }];
-    return {
-      settle: () => {
-        const entry = queue.value.find((e) => e.id === id);
-        if (entry && entry.status === 'active') {
-          runWithTransition(() => {
-            // Read FRESH inside the mutator (as `revert` does). With
-            // `transition: true` the mutator runs >=1 frame later, so a queue
-            // snapshot taken here at call time would clobber anything enqueued
-            // in between -- and two settles racing in the same frame would each
-            // write the other's entry back to `active`, stranding it forever
-            // (the base-change eviction above only drops `ready` entries).
-            queue.value = queue.value.map((e) =>
-              e.id === id ? { ...e, status: 'ready' } : e
-            );
-          });
-        }
+    const listener: SubmissionListener<TPayload> = {
+      begin(submission) {
+        queue.value = [...queue.peek(), asActive(submission)];
       },
-      revert: () => {
-        runWithTransition(() => {
-          queue.value = queue.value.filter((e) => e.id !== id);
-        });
+      // Read the queue here and not before `wrapRevert`: a view transition
+      // runs this a frame or more later, and by then another submission may have
+      // joined or ended.
+      end(id, outcome) {
+        queue.value =
+          outcome === 'reverted'
+            ? queue.peek().filter((e) => e.id !== id)
+            : queue
+                .peek()
+                .map((e) => (e.id === id ? { ...e, status: 'ready' } : e));
+      },
+      // A getter, since `transition` can change between submissions.
+      get wrapRevert() {
+        return transitionRef.current ? runInTransition : undefined;
       },
     };
-  }, []);
+    return submissions.subscribe(listener);
+  }, [submissions]);
 
-  return [value, addOptimistic];
+  return value;
 }

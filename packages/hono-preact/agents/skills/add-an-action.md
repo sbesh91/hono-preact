@@ -65,8 +65,18 @@
    }
    ```
 
-   To refetch a loader after a successful mutation, pass
-   `invalidate={{ clear: [serverLoaders.default] }}` to `<Form>`.
+   To refetch a loader after a successful mutation, call `useAction` and give the form
+   its value. `onSuccess`, `onError` and a client-side `schema` go in the same options:
+
+   ```tsx no-compile=excerpt of the form above
+   const signup = useAction(serverActions.default, {
+     invalidate: { clear: [serverLoaders.default] },
+   });
+   // <Form action={signup} reset>
+   ```
+
+   To show the change before the server answers, follow the action with
+   `useOptimistic(signup, base, (current, payload) => next)`.
 
 ## Verify
 

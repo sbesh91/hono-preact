@@ -139,7 +139,7 @@ describe('action cancellation', () => {
     // returned arm must be `aborted` (not `error`), and the hook's `error`
     // state must stay unset since a cancellation is not a rendered failure.
     expect(pendingRef.current).toBe(false);
-    expect(onError).toHaveBeenCalledWith(expect.any(Error));
+    expect(onError).toHaveBeenCalledWith(outcome, { x: 1 });
     expect(isAbortedArm(outcome)).toBe(true);
     expect(errorRef.current).toBeNull();
     fetchSpy.mockRestore();
@@ -197,63 +197,6 @@ describe('action cancellation', () => {
     });
 
     expect(denyArm(outcome).message).toBe('Forbidden');
-    fetchSpy.mockRestore();
-  });
-
-  it('reverts an optimistic entry when a caller signal aborts', async () => {
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(
-      (_url, init) =>
-        new Promise((_resolve, reject) => {
-          init?.signal?.addEventListener('abort', () =>
-            reject(new DOMException('aborted', 'AbortError'))
-          );
-        })
-    );
-
-    // Simulate a useOptimisticAction-style onMutate + onError pair that
-    // takes a snapshot and reverts it on error.
-    let snapshotValue = 'original';
-    const onMutate = vi.fn(() => {
-      const snap = snapshotValue;
-      snapshotValue = 'optimistic';
-      return snap;
-    });
-    const onError = vi.fn((_err: Error, snap: string) => {
-      snapshotValue = snap;
-    });
-
-    const callerCtrl = new AbortController();
-    let mutateFn:
-      | ((
-          p: { x: number },
-          opts?: { signal?: AbortSignal }
-        ) => Promise<unknown>)
-      | undefined;
-
-    function Comp() {
-      const { mutate } = useAction(makeActionStub(), { onMutate, onError });
-      mutateFn = mutate;
-      return null;
-    }
-
-    render(h(Comp, {}));
-    await Promise.resolve();
-
-    const mutatePromise = mutateFn!({ x: 1 }, { signal: callerCtrl.signal });
-    await Promise.resolve();
-
-    // onMutate fires immediately; the value has been optimistically updated.
-    expect(snapshotValue).toBe('optimistic');
-
-    callerCtrl.abort();
-    await act(async () => {
-      await mutatePromise;
-    });
-
-    // onError must have been called with the snapshot so the caller reverted.
-    expect(onError).toHaveBeenCalled();
-    expect(snapshotValue).toBe('original');
-
     fetchSpy.mockRestore();
   });
 
