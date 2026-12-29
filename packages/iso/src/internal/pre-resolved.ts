@@ -37,10 +37,13 @@ type GuardEntry = {
   settled: SettledGuard;
 };
 
-type LoaderEntry = {
-  loader: LoaderRef<unknown, boolean>;
+type LoaderEntry<T = unknown> = {
+  // Compared by identity only, so it is held untyped: `LoaderRef` is
+  // invariant in its value type, and a typed field would stop an entry for
+  // one loader from sitting in a list of entries for all of them.
+  loader: object;
   locKey: string;
-  settled: SettledLoader<unknown>;
+  settled: SettledLoader<T>;
 };
 
 export type PreResolved = {
@@ -117,10 +120,9 @@ export function findPreResolvedLoader<T>(
   loader: LoaderRef<T, boolean>,
   locKey: string
 ): SettledLoader<T> | undefined {
-  const entry = readRequestSlot(KEY)?.loaders.find(
-    (l) => l.loader === loader && l.locKey === locKey
-  );
-  // The record holds loaders of every value type, so an entry's type is erased
-  // on the way in. The identity match on `loader` above is what restores it.
-  return entry?.settled as SettledLoader<T> | undefined;
+  // The record holds loaders of every value type. An entry for this very
+  // loader holds this loader's value type, which the predicate states.
+  return readRequestSlot(KEY)?.loaders.find(
+    (l): l is LoaderEntry<T> => l.loader === loader && l.locKey === locKey
+  )?.settled;
 }

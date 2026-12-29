@@ -191,9 +191,12 @@ export async function renderPage(
               // Settle the matched route before the render starts, so the
               // render is one synchronous pass. Until this root has rendered
               // once (and whenever its `<Routes>` holds another manifest),
-              // `<Routes>` settles the route itself.
+              // `<Routes>` settles the route itself. So does every dev
+              // request: a hot-reloaded routes module can sit under a root
+              // that kept its identity, and the manifest learned here would
+              // run the previous version's guards and loaders.
               const root = typeof node.type === 'function' ? node.type : null;
-              const routes = root && routesByRoot.get(root);
+              const routes = !options?.dev && root && routesByRoot.get(root);
               if (routes) {
                 await preResolveRoute({
                   routes,

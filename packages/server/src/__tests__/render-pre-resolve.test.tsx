@@ -463,4 +463,22 @@ describe('a route nothing has loaded yet', () => {
     expect(ids.length).toBeGreaterThanOrEqual(3);
     expect(ids).toEqual([...ids].sort((a, b) => a - b));
   });
+
+  it('settles at <Routes> on every dev request', async () => {
+    const fresh = defineRoutes(cold.tree);
+    settle.on = true;
+    const DevDocument = () => (
+      <LocationProvider>
+        <Routes routes={fresh} />
+      </LocationProvider>
+    );
+    const devApp = new Hono().get('*', (c) =>
+      renderPage(c, <DevDocument />, { dev: true })
+    );
+    await devApp.request('http://localhost/cold/page');
+    // A manifest learned from the first render is not trusted in dev, where
+    // the routes module can hot-reload under the same root.
+    const second = await devApp.request('http://localhost/cold/page');
+    expect(markers(await second.text())).toBe(1);
+  });
 });

@@ -85,6 +85,15 @@ describe('clientEntryContractPlugin', () => {
     expect(warnings[0]).toContain('preloadRoutes');
   });
 
+  it('warns when the entry imports both and calls neither', () => {
+    const { warnings, transform } = drive('src/main.tsx');
+    transform(
+      `import { bootClient, preloadRoutes } from 'hono-preact';\n`,
+      path.resolve('/proj', 'src/main.tsx')
+    );
+    expect(warnings).toHaveLength(2);
+  });
+
   it('does not warn for other modules', () => {
     const { warnings, transform } = drive('src/main.tsx');
     transform(`export {};\n`, path.resolve('/proj', 'src/other.tsx'));
