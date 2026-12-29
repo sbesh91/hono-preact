@@ -745,12 +745,7 @@ export declare function Router({ children, ...props }: {
     onLoadEnd?: (url: string) => void;
     onLoadStart?: (url: string) => void;
     children?: ComponentChildren;
-}): VNode<import("preact").Attributes & {
-    children: VNode<any>[];
-    onRouteChange?: (url: string) => void;
-    onLoadEnd?: (url: string) => void;
-    onLoadStart?: (url: string) => void;
-}>;
+}): VNode;
 ```
 
 ### Routes

@@ -1,7 +1,8 @@
 import type { RouteHook } from './internal/router.js';
 import { exec } from './internal/router.js';
 import type { LoaderCache } from './cache.js';
-import { toInternalLoaderRef, type LoaderRef } from './define-loader.js';
+import type { LoaderRef } from './define-loader.js';
+import { toInternalLoaderRef } from './internal/loader-ref.js';
 import { isBrowser } from './is-browser.js';
 import { runLoader } from './internal/loader-runner.js';
 import { serializeLocationForCache } from './internal/cache-key.js';
