@@ -7,6 +7,7 @@ import {
   Route,
   Router,
   useLocation,
+  toUrlPattern,
   useRoute,
 } from '../router.js';
 
@@ -92,6 +93,15 @@ describe('router adapter', () => {
       searchParams: { sort: 'year' },
       pathParams: { id: '7' },
     });
+  });
+
+  it.each([
+    ['/docs/café', '/docs/caf%C3%A9'],
+    ['/docs/Getting Started', '/docs/Getting%20Started'],
+    ['/docs/caf%C3%A9', '/docs/caf%C3%A9'],
+    ['/é/:naïve/*', '/%C3%A9/:naïve/*'],
+  ])('toUrlPattern(%s) is %s', (pattern, expected) => {
+    expect(toUrlPattern(pattern)).toBe(expected);
   });
 
   it('exec fills pathParams and rest, and reports no match', () => {

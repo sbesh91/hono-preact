@@ -109,6 +109,8 @@ describe('iso /internal/runtime door', () => {
       'matchRouteParams',
       // For tests that render a component outside `<Routes>`.
       'LocationProvider',
+      // Shared with @hono-preact/server's pattern matcher.
+      'toUrlPattern',
     ]);
     const actual = new Set(Object.keys(runtime));
     expect([...actual].sort()).toEqual([...expected].sort());

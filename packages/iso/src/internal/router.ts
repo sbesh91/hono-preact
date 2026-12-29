@@ -73,13 +73,40 @@ export function Route({ component, query, params, ...rest }: IsoRouteProps) {
   return h(component, { ...rest, searchParams: query, pathParams: params });
 }
 
+/**
+ * Write a pattern's static segments the way a URL path does, so `/docs/café`
+ * and `/docs/Getting Started` match the encoded path the browser sends. Param
+ * names are the app's own keys and stay as written.
+ */
+export function toUrlPattern(pattern: string): string {
+  if (!/[^!-~]/.test(pattern)) return pattern;
+  return pattern
+    .split('/')
+    .map((segment) =>
+      segment[0] === ':'
+        ? segment
+        : segment.replace(/[^!-~]+/g, encodeURIComponent)
+    )
+    .join('/');
+}
+
+type ChildProps = {
+  children?: ComponentChildren;
+  path?: string;
+  component?: AnyComponent<any>;
+};
+
 // A component may sit directly under a Router, without a Route around it. The
 // router then hands it the raw props, so give it the Route that renames them.
-function asRoute(child: ReturnType<typeof toChildArray>[number]): VNode[] {
+function asRoute(child: ReturnType<typeof toChildArray>[number]): VNode<any>[] {
   if (!isValidElement(child)) return [];
-  const { type, props, key } = child;
-  if (typeof type === 'string' || type === Route) return [child];
-  return [h<any>(Route, { ...props, key, component: type })];
+  const { type, key } = child;
+  const props: ChildProps = child.props;
+  if (typeof type === 'string') return [child];
+  const path = props.path && toUrlPattern(props.path);
+  if (type === Route && path === props.path) return [child];
+  const component = type === Route ? props.component : type;
+  return [h<any>(Route, { ...props, key, path, component })];
 }
 
 export function Router({
@@ -103,7 +130,7 @@ export function exec(
 ): RouterProps | undefined {
   const { path, searchParams, pathParams } = props;
   const matches = { path, query: searchParams, params: pathParams, rest: '' };
-  if (!isoExec(url, pattern, matches)) return undefined;
+  if (!isoExec(url, toUrlPattern(pattern), matches)) return undefined;
   const { query, params, ...rest } = matches;
   // The matcher also sets each param by name; one must not replace these two.
   return Object.assign(props, rest, { searchParams, pathParams });

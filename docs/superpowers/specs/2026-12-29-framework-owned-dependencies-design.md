@@ -19,7 +19,7 @@ A scaffolded app's `package.json` lives in a user's repository for years. It lis
 - `@babel/core` is a peer of `@preact/preset-vite`; Yarn Plug'n'Play refuses to load the preset unless `hono-preact` provides it.
 - `preact-iso` comes from npm. A git dependency is not viable here: pnpm 11 rejects one nested inside a package, and Yarn 4 blocks git sources by default.
 
-**Router adapter:** `packages/iso/src/internal/router.ts` is the only module that imports the `preact-iso` router. It maps `query` and `params` to `searchParams` and `pathParams`, and caches each mapped object so callers can compare by identity. `ViewProps` is declared there, and its three fields are documented.
+**Router adapter:** `packages/iso/src/internal/router.ts` is the only module that imports the `preact-iso` router. It maps `query` and `params` to `searchParams` and `pathParams`, and caches each mapped object so callers can compare by identity. `ViewProps` is declared there, and its three fields are documented. It URL-encodes the static segments of each pattern (`toUrlPattern`), and the server's pattern matcher uses the same function, so `/docs/café` matches at every nesting level.
 
 **Server render:** `renderPage` calls `renderToStringAsync` directly. The `prerender` helper in `preact-iso` appends a `<script type="isodata">` tag to every document.
 

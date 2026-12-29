@@ -39,9 +39,9 @@ const EXTERNAL_COUNTING_SIGNALS = EXTERNAL.filter(
   (e) => !e.startsWith('@preact/signals')
 );
 
-// Budget, gzip bytes. Measured at 7,479 B, with @preact/signals reachable from
+// Budget, gzip bytes. Measured at 7,564 B, with @preact/signals reachable from
 // no core module and the router counted, since hono-preact brings it. The
-// headroom (~700 B) absorbs ordinary churn in the eight core modules; the
+// headroom (~640 B) absorbs ordinary churn in the eight core modules; the
 // ~3,600 B that @preact/signals would add blows straight through it.
 //
 // Raising this is a deliberate act, not a rebase chore: put the new measured
@@ -49,7 +49,7 @@ const EXTERNAL_COUNTING_SIGNALS = EXTERNAL.filter(
 // signals reached core, the fix is the import, not the budget.
 const CORE_BUDGET_BYTES = 8_200;
 // core + `FEATURE_MODULES.runtime`, the real always-loaded floor. Measured at
-// 10,067 B with the router counted and the session-channel client store gated
+// 10,163 B with the router counted and the session-channel client store gated
 // behind an actual `defineSessionChannel()` call (#400): the always-loaded RPC
 // paths reach the store through an inert seam (`internal/channel-sink.js`), so
 // an app that declares no channel ships neither the store, the wire decoder,

@@ -113,3 +113,7 @@ export { collectFormData } from './internal/form-data.js';
 
 // For tests that render a component outside `<Routes>`, which mounts its own.
 export { LocationProvider } from './internal/router.js';
+
+// Shared with @hono-preact/server's pattern matcher, so it accepts the same
+// URLs as the client router.
+export { toUrlPattern } from './internal/router.js';

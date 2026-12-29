@@ -26,7 +26,7 @@ A page can read the current URL from its props, typed as `ViewProps`:
 
 | Prop                     | Type                     | Description                                                                               |
 | ------------------------ | ------------------------ | ----------------------------------------------------------------------------------------- |
-| `ViewProps.path`         | `string`                 | The path the page matched. Inside a layout group, the part below the layout.              |
+| `ViewProps.path`         | `string`                 | The path the page matched, URL-encoded. Inside a layout group, the part below the layout. |
 | `ViewProps.searchParams` | `Record<string, string>` | The query string, one value per name. A repeated name keeps its last value.               |
 | `ViewProps.pathParams`   | `Record<string, string>` | The values the route pattern captured. Use [`useParams`](/docs/layouts) for typed params. |
 
