@@ -4739,6 +4739,22 @@ html:active-view-transition-type(docs-within)::view-transition-new(
   font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
 }
+/* The virtualized demo: a fixed-height scroller with a sticky header. */
+.docs-table-wrap--virtual {
+  height: 22rem;
+  overflow-y: auto;
+  border: 1px solid var(--border-color);
+  border-radius: 0.5rem;
+  background: var(--surface);
+}
+.mdx-content .docs-table-wrap--virtual .docs-table__head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+  /* A collapsed border does not travel with a sticky cell; a shadow does. */
+  box-shadow: inset 0 -1px 0 var(--border-color);
+}
 .docs-table__caption {
   caption-side: bottom;
   padding-top: 0.75rem;

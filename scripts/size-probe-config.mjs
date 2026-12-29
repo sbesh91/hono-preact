@@ -193,4 +193,8 @@ export const COMPONENT_MODULES = {
   select: ['select/index.js'],
   combobox: ['combobox/index.js'],
   toast: ['toast/index.js'],
+  // The row-virtualization hook from the `hono-preact-ui/table` entry.
+  // `@tanstack/virtual-core` is an optional peer that nothing else in an app
+  // brings in, so it is left out of EXTERNAL and its bytes count in this row.
+  'virtual-rows': ['table/use-virtual-rows.js'],
 };

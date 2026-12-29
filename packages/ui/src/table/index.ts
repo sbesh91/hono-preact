@@ -1,6 +1,6 @@
 // Served from the `hono-preact-ui/table` subpath, not the main entry: it is
-// the only part of the package that needs `@tanstack/preact-table`, an
-// optional peer.
+// the only part of the package that needs `@tanstack/preact-table` and
+// `@tanstack/virtual-core`, both optional peers.
 import {
   TableRoot,
   TableHead,
@@ -27,6 +27,12 @@ export {
   TableHeaderCell,
   TableCell,
 };
+export { useVirtualRows } from './use-virtual-rows.js';
+export type {
+  UseVirtualRowsOptions,
+  VirtualRow,
+  VirtualRows,
+} from './use-virtual-rows.js';
 export type {
   TableRootProps,
   TableHeadProps,
