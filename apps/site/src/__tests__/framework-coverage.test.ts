@@ -75,11 +75,11 @@ const ALLOWLIST: Record<string, string> = {
   timeoutOutcome:
     'advanced timeout-outcome constructor; no demo loader or action times out',
   useLang:
-    'hoofd re-export for switching <html lang>; the demo is single-language and never calls it',
+    'head hook for switching <html lang>; the demo is single-language and never calls it',
   useRouteActive:
     'used by the site chrome (DocsLayout.tsx), outside the demo surface',
   useScript:
-    'hoofd re-export for injecting third-party <script> tags; the demo needs none',
+    'head hook for injecting third-party <script> tags; the demo needs none',
   useViewTransitionClass:
     'ref-callback hook form; the demo uses the ViewTransitionName component (Board.tsx), whose groupClass prop is built on it',
   ViewTransitionGroup:

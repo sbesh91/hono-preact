@@ -346,7 +346,18 @@ export type LayoutProps = {
 
 ### LinkOptions
 
-LinkOptions (re-export from 'hoofd/preact')
+```ts
+export interface LinkOptions {
+    rel: 'shortcut icon' | 'apple-touch-icon' | 'apple-touch-startup-image' | 'alternate' | 'fluid-icon' | 'icon' | 'stylesheet' | 'me' | 'canonical' | 'preload' | 'prefetch' | 'dns-prefetch' | 'preconnect' | 'modulepreload';
+    as?: 'audio' | 'document' | 'embed' | 'fetch' | 'font' | 'image' | 'object' | 'script' | 'style' | 'track' | 'video' | 'worker';
+    media?: string;
+    href?: string;
+    sizes?: string;
+    crossorigin?: 'anonymous' | 'use-credentials';
+    type?: string;
+    hreflang?: string;
+}
+```
 
 ### LoaderCache
 
@@ -452,7 +463,15 @@ export declare class LoaderValidationError extends Error {
 
 ### MetaOptions
 
-MetaOptions (re-export from 'hoofd/preact')
+```ts
+export interface MetaOptions {
+    name?: string;
+    httpEquiv?: string;
+    charset?: 'utf-8';
+    content?: string;
+    property?: string;
+}
+```
 
 ### Middleware
 
@@ -790,7 +809,19 @@ export type Scope = 'page' | 'loader' | 'action';
 
 ### ScriptOptions
 
-ScriptOptions (re-export from 'hoofd/preact')
+```ts
+export interface ScriptOptions {
+    src?: string;
+    id?: string;
+    text?: string;
+    type?: string;
+    async?: boolean;
+    defer?: boolean;
+    module?: boolean;
+    crossorigin?: 'anonymous' | 'use-credentials';
+    integrity?: string;
+}
+```
 
 ### Serialize
 
@@ -1603,11 +1634,15 @@ export declare function useFormStatus<TPayload = unknown, TResult = unknown>(stu
 
 ### useLang
 
-useLang (re-export from 'hoofd/preact')
+```ts
+export declare function useLang(language: string): void;
+```
 
 ### useLink
 
-useLink (re-export from 'hoofd/preact')
+```ts
+export declare function useLink(options: LinkOptions): void;
+```
 
 ### useLocation
 
@@ -1617,7 +1652,9 @@ export declare const useLocation: () => LocationHook;
 
 ### useMeta
 
-useMeta (re-export from 'hoofd/preact')
+```ts
+export declare function useMeta(options: MetaOptions): void;
+```
 
 ### useNavigate
 
@@ -1684,7 +1721,9 @@ export declare function useRouteMatch<R extends RoutePattern>(route: R, options?
 
 ### useScript
 
-useScript (re-export from 'hoofd/preact')
+```ts
+export declare function useScript(options: ScriptOptions): void;
+```
 
 ### useSignal
 
@@ -1702,11 +1741,15 @@ export declare function useSocket<R extends AnySocketRefShape>(ref: R, ...args: 
 
 ### useTitle
 
-useTitle (re-export from 'hoofd/preact')
+```ts
+export declare function useTitle(title: string, template?: boolean): void;
+```
 
 ### useTitleTemplate
 
-useTitleTemplate (re-export from 'hoofd/preact')
+```ts
+export declare function useTitleTemplate(template: string): void;
+```
 
 ### useViewTransitionClass
 

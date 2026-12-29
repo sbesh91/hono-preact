@@ -1,5 +1,5 @@
 import type { AppConfig } from '@hono-preact/iso';
-import type { ChannelSnapshot } from '@hono-preact/iso/internal';
+import type { ChannelSnapshot, HeadStatic } from '@hono-preact/iso/internal';
 import { fontMimeType } from './font-preload.js';
 import { speculationRulesTag } from './speculation-rules.js';
 
@@ -35,34 +35,37 @@ function toAttrs(obj: Record<string, string | undefined>): string {
 }
 
 /**
- * Remove the first `<title>…</title>` from the `<head>` so a freshly injected
- * one is the document's only title. The `<Head>` component always renders a
- * static `<title>`; callers apply this only when they are about to inject a
- * resolved title, so the two never coexist (see the `titleSource` note in
- * `assembleDocument` and issue #293).
+ * Remove the first `<title>…</title>` from the `<head>`, returning its text (as
+ * escaped HTML), so a freshly injected one is the document's only title. The
+ * `<Head>` component always renders a static `<title>`; callers apply this only
+ * when they are about to inject a resolved title, so the two never coexist (see
+ * the `titleSource` note in `assembleDocument` and issue #293).
  *
  * Scoped to before the first `</head>` (matched exactly as the injection's
  * `html.replace('</head>', …)` does) so a `<title>` inside a body inline-SVG,
  * which is valid SVG and legitimately part of the page, is never touched. The
  * `<title[\s>]` guard matches `<title>` and `<title lang="…">` but not a
- * hypothetical `<titlebar>`, and the empty-string replacement expands no
- * `$`-patterns, so no replacer function is needed here.
+ * hypothetical `<titlebar>`.
  */
-function stripHeadTitle(html: string): string {
-  const headEnd = html.indexOf('</head>');
-  if (headEnd === -1) return html;
-  const head = html.slice(0, headEnd);
-  const stripped = head.replace(/<title[\s>][\s\S]*?<\/title>/i, '');
-  return stripped === head ? html : stripped + html.slice(headEnd);
+function takeHeadTitle(html: string): { html: string; text: string } {
+  const head = html.slice(0, Math.max(html.indexOf('</head>'), 0));
+  const match = /<title(?:\s[^>]*)?>([\s\S]*?)<\/title>/i.exec(head);
+  if (!match) return { html, text: '' };
+  const end = match.index + match[0].length;
+  return { html: html.slice(0, match.index) + html.slice(end), text: match[1] };
 }
 
-/** The subset of `hoofd`'s `toStatic()` output the document shell consumes. */
-export type HeadStatic = {
-  title?: string;
-  lang?: string;
-  metas?: Record<string, string | undefined>[];
-  links?: Record<string, string | undefined>[];
-};
+/**
+ * Set `lang` on the document's `<html>` tag, recording the Layout's own value
+ * for the browser to restore when no page sets a language.
+ */
+function setHtmlLang(html: string, lang: string): string {
+  return html.replace(/<html(?:"[^"]*"|[^">])*>/i, (tag) => {
+    const own = /\slang="([^"]*)"/i.exec(tag);
+    const rest = (own ? tag.replace(own[0], '') : tag).slice('<html'.length);
+    return `<html lang="${escapeHtml(lang)}" data-hp-default-lang="${own?.[1] ?? ''}"${rest}`;
+  });
+}
 
 /**
  * Assemble the full HTML document from the prerendered tree plus the collected
@@ -131,25 +134,35 @@ export function assembleDocument(opts: {
   } = opts;
   const { title, lang, metas = [], links = [] } = head;
 
-  // Resolve the document's single title: hoofd's collected title when a page
+  // Resolve the document's single title: the collected title when a page
   // set one (useTitle/useTitleTemplate), else the caller's defaultTitle. Only
   // inject when one of those exists; a title-less render keeps the Layout's own
   // static <title> (from <Head defaultTitle>) as the fallback.
   //
   // When we DO inject, we first strip the Layout's static <title> below (see
-  // stripHeadTitle). The <Head> component always renders one, so injecting a
+  // takeHeadTitle). The <Head> component always renders one, so injecting a
   // second ships a duplicate; and because browsers use the FIRST <title>
   // element (not the last), the static fallback would otherwise shadow the real
   // page title in the pre-hydration/no-JS document (wrong title for crawlers
   // and social cards). See issue #293.
   const titleSource = title ?? defaultTitle;
+  const layout = titleSource != null ? takeHeadTitle(html) : { html, text: '' };
+  // A page's title carries the default, which the browser restores when a
+  // navigation leaves no page title mounted.
+  const fallbackTitle =
+    defaultTitle != null
+      ? escapeHtml(defaultTitle)
+      : layout.text.replace(/"/g, '&quot;');
+  const titleAttrs = title != null ? ` data-hp-default="${fallbackTitle}"` : '';
   // The Layout/user's own head tags, kept separate from framework-injected
   // preload hints so the latter can't manufacture the missing-</head> warning
   // below (see the guard).
   const userHeadTags = [
-    titleSource != null ? `<title>${escapeHtml(titleSource)}</title>` : '',
-    ...metas.map((m) => `<meta ${toAttrs(m)} />`),
-    ...links.map((l) => `<link ${toAttrs(l)} />`),
+    titleSource != null
+      ? `<title${titleAttrs}>${escapeHtml(titleSource)}</title>`
+      : '',
+    ...metas.map((m) => `<meta ${toAttrs({ ...m, 'data-hp-head': '' })} />`),
+    ...links.map((l) => `<link ${toAttrs({ ...l, 'data-hp-head': '' })} />`),
     speculationRulesTag(appConfig ?? {}),
   ].filter(Boolean);
 
@@ -200,16 +213,14 @@ export function assembleDocument(opts: {
     ...routeStyleTags,
   ].join('\n        ');
 
-  // Strip the Layout's own static <title> so the injected one (carried in
-  // userHeadTags) is the document's sole title. Guarded on titleSource: a
-  // title-less render injects no <title>, so the static fallback is left in
-  // place. Everything downstream (the <html> detection, the missing-</head>
-  // warning, and the </head> injection) operates on this stripped source.
-  const source = titleSource != null ? stripHeadTitle(html) : html;
+  // Without the Layout's own static <title> when one is injected above.
+  // Everything downstream (the <html> detection, the missing-</head> warning,
+  // and the </head> injection) operates on this source.
+  const source = layout.html;
 
   // If the rendered tree already starts with <html>, the user's Layout owns
-  // the document shell. Inject hoofd's lang into that <html> tag (if hoofd
-  // dispatched one) and emit only the doctype; do not double-wrap.
+  // the document shell. Set the collected lang on that <html> tag (if a
+  // hook gave one) and emit only the doctype; do not double-wrap.
   // Otherwise (custom server entry rendering a fragment) keep the framework's
   // <html lang> wrapper for backward compatibility.
   const startsWithHtml = /^\s*<html(\s|>)/i.test(source);
@@ -254,19 +265,8 @@ export function assembleDocument(opts: {
   // function return value is inserted verbatim, with no pattern expansion.
   const inner = source.replace('</head>', () => `${headTags}\n      </head>`);
 
-  const assembled = startsWithHtml
-    ? lang != null
-      ? // Same hazard as the </head> injection above (a replacer function,
-        // not a template string, so `lang` cannot expand `$`-patterns); the
-        // captured trailing character (`\s` or `>`) is threaded through the
-        // callback's own argument instead of a literal `$1` for the same
-        // reason.
-        inner.replace(
-          /<html(\s|>)/i,
-          (_match, tail: string) => `<html lang="${escapeHtml(lang)}"${tail}`
-        )
-      : inner
-    : `<html lang="${escapeHtml(lang ?? 'en-US')}">\n${inner}\n</html>`;
+  const doc = startsWithHtml ? inner : `<html lang="en-US">\n${inner}\n</html>`;
+  const assembled = lang != null ? setHtmlLang(doc, lang) : doc;
 
   // The channel bootstrap has to execute before the client entry does:
   // `bootClient()` seeds the channel store from `window.__HP_CHANNELS__`, and a
