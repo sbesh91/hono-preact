@@ -4,7 +4,7 @@ import { render, hydrate } from 'preact';
 import { act } from '@testing-library/preact';
 import { LocationProvider } from '@hono-preact/iso/internal/router';
 import prerender from 'preact-iso/prerender';
-import { defineLoader } from '../define-loader.js';
+import { makeLoaderRef } from '../define-loader.js';
 import { RouteLocationsProvider } from '../internal/route-locations.js';
 import { env } from '../is-browser.js';
 
@@ -38,7 +38,7 @@ describe('live loader.View: SSR no-hang + single-node hydration', () => {
     async function* live() {
       yield { n: 1 };
     }
-    const ref = defineLoader<{ n: number }>(live, {
+    const ref = makeLoaderRef<{ n: number }>(live, {
       __moduleKey: 'test-ssr-bigint',
       live: true,
     });
@@ -73,7 +73,7 @@ describe('live loader.View: SSR no-hang + single-node hydration', () => {
       invoked++;
       yield { n: 1 };
     }
-    const ref = defineLoader<{ n: number }>(live, {
+    const ref = makeLoaderRef<{ n: number }>(live, {
       __moduleKey: 'test-ssr-live-1',
       live: true,
     });
@@ -120,7 +120,7 @@ describe('live loader.View: SSR no-hang + single-node hydration', () => {
       invoked++;
       yield { n: 1 };
     }
-    const ref = defineLoader<{ n: number }>(live, {
+    const ref = makeLoaderRef<{ n: number }>(live, {
       __moduleKey: 'test-ssr-live-2',
       live: true,
     });
@@ -195,7 +195,7 @@ describe('non-live streaming loader: SSR renders connecting (no bake)', () => {
       yield { n: 1 };
       yield { n: 2 };
     }
-    const ref = defineLoader<{ n: number }>(finite, {
+    const ref = makeLoaderRef<{ n: number }>(finite, {
       __moduleKey: 'test-ssr-nonlive-acc',
       live: false,
     });

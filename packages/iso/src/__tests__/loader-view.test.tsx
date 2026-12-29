@@ -3,8 +3,11 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import type { FunctionComponent } from 'preact';
 import { render, waitFor, cleanup } from '@testing-library/preact';
 import { LocationProvider } from '@hono-preact/iso/internal/router';
-import { defineLoader } from '../define-loader.js';
-import { serverRoute } from '../server-route.js';
+import {
+  _defineRouteLoader,
+  makeLoaderRef,
+  toInternalLoaderRef,
+} from '../define-loader.js';
 import { RouteLocationsContext } from '../internal/route-locations.js';
 import { RouteLocationsProvider } from '../internal/route-locations.js';
 import type { LoaderRef } from '../define-loader.js';
@@ -26,7 +29,7 @@ vi.mock('../internal/loader-runner.js', () => ({
     _id: string,
     signal: AbortSignal
   ): Promise<T> => {
-    const invoke = loaderRef.fn as unknown as (arg: {
+    const invoke = toInternalLoaderRef(loaderRef).fn as unknown as (arg: {
       signal: AbortSignal;
       location: RouteHook;
     }) => Promise<T>;
@@ -47,7 +50,7 @@ describe('LoaderRef.Boundary', () => {
           resolveData = res;
         })
     );
-    const ref = defineLoader<{ value: number }>(fn, {
+    const ref = makeLoaderRef<{ value: number }>(fn, {
       __moduleKey: 'pages/test-boundary',
     });
 
@@ -98,7 +101,7 @@ describe('LoaderRef.View', () => {
           resolveData = res;
         })
     );
-    const ref = defineLoader<{ name: string }>(fn, {
+    const ref = makeLoaderRef<{ name: string }>(fn, {
       __moduleKey: 'pages/test-view-1',
     });
 
@@ -133,7 +136,7 @@ describe('LoaderRef.View', () => {
   });
 
   it('forwards arbitrary props to the render function', async () => {
-    const ref = defineLoader<{ value: number }>(async () => ({ value: 1 }), {
+    const ref = makeLoaderRef<{ value: number }>(async () => ({ value: 1 }), {
       __moduleKey: 'pages/test-view-2',
     });
     const View: FunctionComponent<{ label: string }> = ref.View<{
@@ -164,7 +167,7 @@ describe('LoaderRef.View', () => {
 
 describe('LoaderRef.Boundary: errorFallback', () => {
   it('renders errorFallback when the loader fn throws', async () => {
-    const ref = defineLoader<{ value: number }>(
+    const ref = makeLoaderRef<{ value: number }>(
       async () => {
         throw new Error('boom');
       },
@@ -191,7 +194,7 @@ describe('LoaderRef.Boundary: errorFallback', () => {
   });
 
   it('renders errorFallback from View opts when the loader fn throws', async () => {
-    const ref = defineLoader<{ value: number }>(
+    const ref = makeLoaderRef<{ value: number }>(
       async () => {
         throw new Error('view-boom');
       },
@@ -227,7 +230,8 @@ describe('LoaderRef.Boundary: errorFallback', () => {
 describe('LoaderRef.Boundary: reads location from RouteLocationsContext', () => {
   it('uses the location for its own moduleKey', async () => {
     const seen: { path: string }[] = [];
-    const ref = serverRoute('/movies/:id').loader<{ path: string }>(
+    const ref = _defineRouteLoader<{ path: string }>(
+      '/movies/:id',
       async ({ location }) => {
         seen.push({ path: location.path });
         return { path: location.path };

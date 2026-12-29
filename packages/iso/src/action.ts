@@ -85,6 +85,22 @@ export type DefineActionOptions<
    */
   timeoutMs?: number | false;
   /**
+   * Standard Schema validating the action payload. When provided, the handler
+   * receives the schema's validated output (`InferOutput`) and the client-facing
+   * stub's payload type is the same `InferOutput`. The server enforces it before
+   * the handler runs; a failure becomes `deny(422)` with issues. The framework
+   * does not coerce, the schema does (e.g. `z.coerce.number()`).
+   */
+  input?: StandardSchemaV1;
+};
+
+/** `DefineActionOptions` plus the fields the framework sets. */
+export type InternalActionOptions<
+  TChunk = never,
+  TResult = unknown,
+  U extends ActionUseElements = ActionUseElements,
+> = DefineActionOptions<TChunk, TResult, U> & {
+  /**
    * The module key the client-side `useAction` hook will reference in its
    * RPC envelope. Production wires this through the Vite plugin's
    * client-stub emission; test code can pass it directly to construct a
@@ -94,19 +110,11 @@ export type DefineActionOptions<
   /** The action name the client-side `useAction` hook will reference. */
   __action?: string;
   /**
-   * Standard Schema validating the action payload. When provided, the handler
-   * receives the schema's validated output (`InferOutput`) and the client-facing
-   * stub's payload type is the same `InferOutput`. The server enforces it before
-   * the handler runs; a failure becomes `deny(422)` with issues. The framework
-   * does not coerce, the schema does (e.g. `z.coerce.number()`).
-   */
-  input?: StandardSchemaV1;
-  /**
-   * Set by `serverRoute(r).action(fn)` via `_defineRouteAction`; not intended
-   * for user code. Threads the action's owning route pattern so the page-actions
-   * handler resolves its page-level `use` chain by that EXACT pattern rather
-   * than fuzzy-matching the request URL. Read server-side off the function in
-   * `extractActions` (`packages/server/src/page-action-resolvers.ts`).
+   * Set by `serverRoute(r).action(fn)` via `_defineRouteAction`. Threads the
+   * action's owning route pattern so the page-actions handler resolves its
+   * page-level `use` chain by that EXACT pattern rather than fuzzy-matching the
+   * request URL. Read server-side off the function in `extractActions`
+   * (`packages/server/src/page-action-resolvers.ts`).
    */
   __routeId?: string;
 };
@@ -145,10 +153,39 @@ export function defineAction<
   opts?: DefineActionOptions<TChunk, TResult, U>
 ): ActionRef<TPayload, TResult, TChunk, DenyOf<U>>;
 export function defineAction(
+  fn: ActionFn<unknown, unknown, unknown>,
+  opts?: InternalActionOptions<unknown, unknown>
+): ActionRef<unknown, unknown, unknown> {
+  return makeActionRef(fn, opts);
+}
+
+/**
+ * Builds every action ref. Overloads mirror `defineAction`, over the options
+ * the framework may set. Tests use it to build a stub with a module and name.
+ */
+export function makeActionRef<
+  TInput extends StandardSchemaV1,
+  TResult,
+  TChunk = never,
+  const U extends ActionUseElements = ActionUseElements,
+>(
+  fn: ActionFn<StandardSchemaV1.InferOutput<TInput>, TResult, TChunk>,
+  opts: InternalActionOptions<TChunk, TResult, U> & { input: TInput }
+): ActionRef<StandardSchemaV1.InferOutput<TInput>, TResult, TChunk, DenyOf<U>>;
+export function makeActionRef<
+  TPayload,
+  TResult,
+  TChunk = never,
+  const U extends ActionUseElements = ActionUseElements,
+>(
+  fn: ActionFn<TPayload, TResult, TChunk>,
+  opts?: InternalActionOptions<TChunk, TResult, U>
+): ActionRef<TPayload, TResult, TChunk, DenyOf<U>>;
+export function makeActionRef(
   // `unknown` widens the impl to accept all overloads; the permissive types are
   // bounded here and do not escape to callers (each overload narrows them).
   fn: ActionFn<unknown, unknown, unknown>,
-  opts?: DefineActionOptions<unknown, unknown>
+  opts?: InternalActionOptions<unknown, unknown>
 ): ActionRef<unknown, unknown, unknown> {
   validateTimeoutMs(opts?.timeoutMs, 'defineAction');
   // SHAPE NOTE: `ActionRef` describes the CLIENT-side shape produced by the
@@ -204,7 +241,7 @@ export function _defineRouteAction(
   fn: ActionFn<unknown, unknown, unknown>,
   opts?: DefineActionOptions<unknown, unknown>
 ): ActionRef<unknown, unknown, unknown> {
-  return defineAction(fn, { ...opts, __routeId: routeId });
+  return makeActionRef(fn, { ...opts, __routeId: routeId });
 }
 
 type UseActionOptionsCommon<TPayload, TChunk = never> = {

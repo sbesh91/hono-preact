@@ -2,6 +2,7 @@ import { useCallback, useContext } from 'preact/hooks';
 import { ReloadContext } from './reload-context.js';
 import { ActiveLoaderIdContext } from './internal/contexts.js';
 import type { AnyLoaderRef } from './define-loader.js';
+import { toInternalLoaderRef } from './internal/loader-ref.js';
 
 /**
  * How to update loader caches after an action commits. Two orthogonal
@@ -73,7 +74,8 @@ export function useInvalidate(): (
       assertInvalidateShape(invalidate);
       if (!invalidate) return;
       let clearedActive = false;
-      for (const ref of invalidate.clear ?? []) {
+      for (const loader of invalidate.clear ?? []) {
+        const ref = toInternalLoaderRef(loader);
         ref.invalidate();
         if (activeLoaderId && ref.__id === activeLoaderId) clearedActive = true;
       }

@@ -4,7 +4,7 @@ import { act, render, fireEvent, cleanup } from '@testing-library/preact';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 import { Form } from '../form.js';
 import { FieldError, useFieldErrors } from '../use-field-errors.js';
-import { defineAction } from '../action.js';
+import { makeActionRef } from '../action.js';
 import { clearLastActionResult } from '../internal/action-result-store.js';
 
 // Two independent required fields, so a submit produces errors on both `a`
@@ -28,7 +28,7 @@ const schema: StandardSchemaV1<unknown, { a: string; b: string }> = {
   },
 };
 
-const twoFieldAction = defineAction(async () => ({ ok: true }), {
+const twoFieldAction = makeActionRef(async () => ({ ok: true }), {
   input: schema,
   __module: 'pages/test.server',
   __action: 'twoField',

@@ -4,6 +4,7 @@ import { defineChannel } from '../define-channel.js';
 import { publish } from '../pubsub.js';
 import { inProcessBackend, installPubSubBackend } from '../internal/pubsub.js';
 import type { LoaderCtx } from '../define-loader.js';
+import { toInternalLoaderRef } from '../define-loader.js';
 
 afterEach(() => installPubSubBackend(inProcessBackend));
 
@@ -33,8 +34,12 @@ describe('channel-driven live loader (integration)', () => {
 
     const acA = new AbortController();
     const acB = new AbortController();
-    const a = ref.fn(makeCtx(acA.signal)) as AsyncGenerator<{ count: number }>;
-    const b = ref.fn(makeCtx(acB.signal)) as AsyncGenerator<{ count: number }>;
+    const a = toInternalLoaderRef(ref).fn(
+      makeCtx(acA.signal)
+    ) as AsyncGenerator<{ count: number }>;
+    const b = toInternalLoaderRef(ref).fn(
+      makeCtx(acB.signal)
+    ) as AsyncGenerator<{ count: number }>;
 
     expect((await a.next()).value).toEqual({ count: 0 }); // initial
     expect((await b.next()).value).toEqual({ count: 0 });

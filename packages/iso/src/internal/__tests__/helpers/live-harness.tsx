@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { vi } from 'vitest';
 import { LocationProvider } from '@hono-preact/iso/internal/router';
-import { defineLoader } from '../../../define-loader.js';
+import { makeLoaderRef } from '../../../define-loader.js';
 import { Loader } from '../../loader.js';
 import { useReload } from '../../../reload-context.js';
 
@@ -62,7 +62,7 @@ export function makeLiveLoaderHarness<T>() {
     /* the harness always takes the client fetch path */
   }
 
-  const loader = defineLoader<T>(neverInvoked, {
+  const loader = makeLoaderRef<T>(neverInvoked, {
     __moduleKey: moduleKey,
     live: true,
   });

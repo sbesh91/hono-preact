@@ -5,7 +5,7 @@
 // mode from what rendered.
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import type { RouteHook } from '@hono-preact/iso/internal/router';
-import { defineLoader } from '../../define-loader.js';
+import { makeLoaderRef } from '../../define-loader.js';
 import { createLoaderSession } from '../loader-session.js';
 import {
   buildLoaderReader,
@@ -57,7 +57,7 @@ describe('buildLoaderReader: mode dispatch', () => {
     const fetchSpy = vi.fn();
     vi.stubGlobal('fetch', fetchSpy);
 
-    const ref = defineLoader<{ n: number }>(async () => ({ n: 1 }), {
+    const ref = makeLoaderRef<{ n: number }>(async () => ({ n: 1 }), {
       __moduleKey: 'm',
     });
     const session = createLoaderSession<{ n: number }>();
@@ -86,7 +86,7 @@ describe('buildLoaderReader: mode dispatch', () => {
     const fetchSpy = vi.fn();
     vi.stubGlobal('fetch', fetchSpy);
 
-    const ref = defineLoader<{ n: number }>(async () => ({ n: 0 }), {
+    const ref = makeLoaderRef<{ n: number }>(async () => ({ n: 0 }), {
       __moduleKey: 'm',
     });
     const session = createLoaderSession<{ n: number }>();
@@ -113,7 +113,7 @@ describe('buildLoaderReader: mode dispatch', () => {
     // value". Getting this wrong reintroduces a hydration refetch flash.
     plantEnvelope('L3', { 'data-loader': 'null' });
 
-    const ref = defineLoader<null>(async () => null, { __moduleKey: 'm' });
+    const ref = makeLoaderRef<null>(async () => null, { __moduleKey: 'm' });
     const session = createLoaderSession<null>();
 
     buildLoaderReader({
@@ -133,7 +133,7 @@ describe('buildLoaderReader: mode dispatch', () => {
     const fetchSpy = vi.fn();
     vi.stubGlobal('fetch', fetchSpy);
 
-    const ref = defineLoader<{ n: number }>(async () => ({ n: 0 }), {
+    const ref = makeLoaderRef<{ n: number }>(async () => ({ n: 0 }), {
       __moduleKey: 'm',
     });
     ref.cache.set({ n: 42 }, 'k4');
@@ -162,7 +162,7 @@ describe('buildLoaderReader: mode dispatch', () => {
       vi.fn(() => new Promise<Response>(() => {}))
     );
 
-    const ref = defineLoader<{ n: number }>(async () => ({ n: 0 }), {
+    const ref = makeLoaderRef<{ n: number }>(async () => ({ n: 0 }), {
       __moduleKey: 'm',
     });
     const session = createLoaderSession<{ n: number }>();
@@ -196,7 +196,7 @@ describe('buildLoaderReader: mode dispatch', () => {
       )
     );
 
-    const ref = defineLoader<{ n: number }>(async () => ({ n: 0 }), {
+    const ref = makeLoaderRef<{ n: number }>(async () => ({ n: 0 }), {
       __moduleKey: 'm',
     });
     const session = createLoaderSession<{ n: number }>();
@@ -218,7 +218,7 @@ describe('buildLoaderReader: mode dispatch', () => {
   });
 
   it('takes the streaming subscription when a consumption accumulator is present', () => {
-    const ref = defineLoader<{ n: number }>(
+    const ref = makeLoaderRef<{ n: number }>(
       // eslint-disable-next-line require-yield
       async function* () {
         return;
@@ -251,7 +251,7 @@ describe('buildLoaderReader: mode dispatch', () => {
       'data-loader-deny': JSON.stringify({ message: 'denied' }),
     });
 
-    const ref = defineLoader<{ n: number }>(async () => ({ n: 0 }), {
+    const ref = makeLoaderRef<{ n: number }>(async () => ({ n: 0 }), {
       __moduleKey: 'm',
     });
     const session = createLoaderSession<{ n: number }>();
@@ -279,7 +279,7 @@ describe('buildLoaderReader: mode dispatch', () => {
     vi.stubGlobal('fetch', fetchSpy);
     plantEnvelope('L8', { 'data-loader': JSON.stringify({ n: 99 }) });
 
-    const ref = defineLoader<{ n: number }>(async () => ({ n: 0 }), {
+    const ref = makeLoaderRef<{ n: number }>(async () => ({ n: 0 }), {
       __moduleKey: 'm',
     });
     ref.cache.set({ n: 1 }, 'k8'); // a stale cache entry for the same key
@@ -311,7 +311,7 @@ describe('buildLoaderReader: mode dispatch', () => {
 // each mode then DOES.
 describe('selectReaderMode: the precedence table', () => {
   const ref = () =>
-    defineLoader<{ n: number }>(async () => ({ n: 0 }), { __moduleKey: 'm' });
+    makeLoaderRef<{ n: number }>(async () => ({ n: 0 }), { __moduleKey: 'm' });
   // A distinct locKey per case: loaders share a cache, so a key reused across
   // cases leaks a previous case's entry into this one.
   const pick = (

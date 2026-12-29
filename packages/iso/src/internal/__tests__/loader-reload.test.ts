@@ -6,7 +6,7 @@
 // bookkeeping are asserted straight off the session.
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import type { RouteHook } from '@hono-preact/iso/internal/router';
-import { defineLoader } from '../../define-loader.js';
+import { makeLoaderRef } from '../../define-loader.js';
 import { createLoaderSession } from '../loader-session.js';
 import type { LoaderPhaseOps } from '../loader-readers.js';
 import { runReload, requestReload } from '../loader-reload.js';
@@ -91,7 +91,7 @@ describe('runReload: entry transition', () => {
       'fetch',
       vi.fn(() => new Promise<Response>(() => {}))
     );
-    const ref = defineLoader<number>(async () => 0, { __moduleKey: 'm' });
+    const ref = makeLoaderRef<number>(async () => 0, { __moduleKey: 'm' });
 
     runReload({
       session,
@@ -115,7 +115,7 @@ describe('runReload: entry transition', () => {
       'fetch',
       vi.fn(() => new Promise<Response>(() => {}))
     );
-    const ref = defineLoader<number>(async () => 0, { __moduleKey: 'm' });
+    const ref = makeLoaderRef<number>(async () => 0, { __moduleKey: 'm' });
 
     runReload({
       session,
@@ -140,7 +140,7 @@ describe('runReload: entry transition', () => {
       'fetch',
       vi.fn(() => new Promise<Response>(() => {}))
     );
-    const ref = defineLoader<number>(async () => 0, { __moduleKey: 'm' });
+    const ref = makeLoaderRef<number>(async () => 0, { __moduleKey: 'm' });
 
     runReload({
       session,
@@ -164,7 +164,7 @@ describe('runReload: settle drains the queue', () => {
       'fetch',
       vi.fn(async () => new Response('42', { status: 200 }))
     );
-    const ref = defineLoader<number>(async () => 0, { __moduleKey: 'm' });
+    const ref = makeLoaderRef<number>(async () => 0, { __moduleKey: 'm' });
 
     let runs = 0;
     const deps = {
@@ -196,7 +196,7 @@ describe('runReload: streaming reload', () => {
     const session = createLoaderSession<number>();
     const ops = recordingOps<number>();
     // eslint-disable-next-line require-yield
-    const ref = defineLoader<number>(async function* () {}, {
+    const ref = makeLoaderRef<number>(async function* () {}, {
       __moduleKey: 'm',
     });
 

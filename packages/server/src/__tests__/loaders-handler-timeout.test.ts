@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
 import { loadersHandler } from '../loaders-handler.js';
-import { defineLoader, isTimeout } from '@hono-preact/iso';
+import { isTimeout } from '@hono-preact/iso';
+import { makeLoaderRef } from '@hono-preact/iso/internal';
 
 function makeApp(glob: Parameters<typeof loadersHandler>[0]) {
   const app = new Hono();
@@ -24,7 +25,7 @@ const location = { path: '/', pathParams: {}, searchParams: {} };
 
 describe('loadersHandler timeouts', () => {
   it('returns a timeout outcome when the loader exceeds its timeoutMs', async () => {
-    const ref = defineLoader(
+    const ref = makeLoaderRef(
       async ({ signal }) => {
         await new Promise((_resolve, reject) => {
           signal.addEventListener('abort', () => reject(signal.reason), {
@@ -51,7 +52,7 @@ describe('loadersHandler timeouts', () => {
   });
 
   it('uses the handler default when timeoutMs is undefined on the loader', async () => {
-    const ref = defineLoader(
+    const ref = makeLoaderRef(
       async ({ signal }) => {
         await new Promise((_resolve, reject) => {
           signal.addEventListener('abort', () => reject(signal.reason), {
@@ -94,7 +95,7 @@ describe('loadersHandler timeouts', () => {
 
   it('disables the timeout when timeoutMs is false (even when defaultTimeoutMs is small)', async () => {
     let aborted = false;
-    const ref = defineLoader(
+    const ref = makeLoaderRef(
       async ({ signal }) => {
         await new Promise((resolve) => setTimeout(resolve, 75));
         aborted = signal.aborted;
@@ -131,7 +132,7 @@ describe('loadersHandler timeouts', () => {
 
   it('signal.reason inside the loader is a TimeoutError DOMException', async () => {
     let observedReason: unknown;
-    const ref = defineLoader(
+    const ref = makeLoaderRef(
       async ({ signal }) => {
         await new Promise<void>((resolve) => {
           signal.addEventListener(

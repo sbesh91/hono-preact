@@ -21,22 +21,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const docsDir = resolve(here, '..');
 
 // Public runtime exports that are intentionally undocumented. Each entry is a
-// deliberate choice (advanced Vite plumbing, or a feature kept out of the docs);
-// add to this set ONLY with a one-line reason.
+// deliberate choice (a feature kept out of the docs); add to this set ONLY with a one-line reason.
 const INTENTIONALLY_UNDOCUMENTED = new Set<string>([
-  // Advanced Vite plugin internals (not part of the documented surface):
-  'serverLoaderValidationPlugin',
-  'serverOnlyPlugin',
-  'VITE_ROOT_ACCESSOR',
-  'moduleKeyPlugin',
-  'GENERATED_CORE_APP_RELATIVE',
-  'GENERATED_ENTRY_WRAPPER_RELATIVE',
-  'generatedCoreAppAbsPath',
-  'generatedEntryWrapperAbsPath',
-  'serverEntryPlugin',
-  'clientEntryPlugin',
-  'VIRTUAL_CLIENT_ENTRY_ID',
-  'guardStripPlugin',
   // Advanced / escape-hatch exports (triaged 2026-06-14): the documented API is
   // the higher-level one noted on each line.
   'ActionResultContext', // low-level SSR context; useActionResult() is the documented API

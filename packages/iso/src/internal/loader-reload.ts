@@ -1,5 +1,5 @@
 import type { RouteHook } from './router.js';
-import type { LoaderRef } from '../define-loader.js';
+import type { InternalLoaderRef } from '../define-loader.js';
 import { isBrowser } from '../is-browser.js';
 import { runLoader } from './loader-runner.js';
 import { resolveCurrentValue } from '../loader-state.js';
@@ -26,7 +26,7 @@ import { isStreamingMode, type LoaderMode } from './loader-mode.js';
 export type ReloadDeps<T> = {
   session: LoaderSession<T>;
   ops: LoaderPhaseOps<T>;
-  loaderRef: LoaderRef<T, boolean>;
+  loaderRef: InternalLoaderRef<T, boolean>;
   currentLocation: () => RouteHook;
   id: string;
   /**

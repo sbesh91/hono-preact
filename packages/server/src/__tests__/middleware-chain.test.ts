@@ -2,11 +2,10 @@ import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
 import {
   defineApp,
-  defineLoader,
   defineServerMiddleware,
   defineStreamObserver,
 } from '@hono-preact/iso';
-import { _defineRouteLoader } from '@hono-preact/iso/internal';
+import { _defineRouteLoader, makeLoaderRef } from '@hono-preact/iso/internal';
 import { loadersHandler } from '../loaders-handler.js';
 import { pageActionsHandler } from '../page-actions-handler.js';
 import { makePageActionResolvers } from '../page-action-resolvers.js';
@@ -99,7 +98,7 @@ describe('stream observer fanout (E20)', () => {
       onAbort: () => events.push('abort'),
     });
 
-    const streamLoader = defineLoader<number>(
+    const streamLoader = makeLoaderRef<number>(
       async function* () {
         yield 10;
         yield 20;
@@ -213,7 +212,7 @@ describe('stream observer fanout (E20)', () => {
         events.push(`error:${(err as Error).message}:${info.chunks}`),
     });
 
-    const streamLoader = defineLoader<number>(
+    const streamLoader = makeLoaderRef<number>(
       async function* () {
         yield 1;
         throw new Error('boom');

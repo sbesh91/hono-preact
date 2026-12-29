@@ -9,9 +9,9 @@ import {
 } from '@testing-library/preact';
 import { renderToString } from 'preact-render-to-string';
 import { Form } from '../form.js';
-import { defineAction } from '../action.js';
+import { makeActionRef } from '../action.js';
 import type { ActionRef } from '../action.js';
-import { defineLoader } from '../define-loader.js';
+import { makeLoaderRef } from '../define-loader.js';
 import { FORM_MODULE_FIELD, FORM_ACTION_FIELD } from '../internal/contract.js';
 import {
   clearLastActionResult,
@@ -75,7 +75,7 @@ describe('<Form>', () => {
     // must surface as concrete hidden inputs in the server-rendered HTML, so a
     // no-JS or pre-hydration native POST reaches the right action. If any link
     // in defineAction -> Form -> server render breaks, this one named test fails.
-    const action = defineAction(async () => ({}), {
+    const action = makeActionRef(async () => ({}), {
       __module: 'm',
       __action: 'a',
     });
@@ -204,7 +204,7 @@ describe('<Form>', () => {
     // loader caches, so nothing invalidated client-side can affect it.
     // <Form>'s navigated sink must skip invalidation the same way useAction's
     // navigated arm does.
-    const loader = defineLoader(async () => ({ n: 1 }));
+    const loader = makeLoaderRef(async () => ({ n: 1 }));
     loader.cache.set({ n: 1 });
     const invalidateSpy = vi.spyOn(loader, 'invalidate');
 

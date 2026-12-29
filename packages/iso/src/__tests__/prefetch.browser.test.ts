@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { defineLoader, _defineRouteLoader } from '../define-loader.js';
+import { _defineRouteLoader, makeLoaderRef } from '../define-loader.js';
 import { prefetch } from '../prefetch.js';
 
 afterEach(() => vi.restoreAllMocks());
@@ -139,7 +139,7 @@ describe('prefetch (browser)', () => {
     );
     vi.stubGlobal('fetch', fetchMock);
 
-    const ref = defineLoader(async () => ({ ok: true }), {
+    const ref = makeLoaderRef(async () => ({ ok: true }), {
       __moduleKey: 'mod',
       __loaderName: 'detail',
     });

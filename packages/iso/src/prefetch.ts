@@ -2,6 +2,7 @@ import type { RouteHook } from './internal/router.js';
 import { exec } from './internal/router.js';
 import type { LoaderCache } from './cache.js';
 import type { LoaderRef } from './define-loader.js';
+import { toInternalLoaderRef } from './internal/loader-ref.js';
 import { isBrowser } from './is-browser.js';
 import { runLoader } from './internal/loader-runner.js';
 import { serializeLocationForCache } from './internal/cache-key.js';
@@ -50,9 +51,10 @@ export async function prefetch<T>(
   ref: LoaderRef<T, boolean>,
   opts: PrefetchOptions<T> = {}
 ): Promise<T> {
+  const loaderRef = toInternalLoaderRef(ref);
   const location =
     opts.location ?? buildLocation({ url: opts.url, route: opts.route });
-  const cache = opts.cache ?? ref.cache;
+  const cache = opts.cache ?? loaderRef.cache;
   // Compute the cache key the loader runtime would use, so a warm cache for
   // THIS specific location short-circuits the fetch. Without this check, a
   // hover handler that fires repeatedly (mouse over → off → back over the
@@ -60,7 +62,7 @@ export async function prefetch<T>(
   // prefetch scheduled twice) would issue a redundant request every time.
   // The docs already promise no-op-on-cache-hit behavior; this makes the
   // code match.
-  const locKey = serializeLocationForCache(location, ref.cacheKeyParams);
+  const locKey = serializeLocationForCache(location, loaderRef.cacheKeyParams);
   if (cache?.has(locKey)) {
     const cached = cache.get(locKey);
     if (cached !== null) return cached;
@@ -69,7 +71,7 @@ export async function prefetch<T>(
   const id = `prefetch:${++prefetchSeq}`;
   const signal = new AbortController().signal;
 
-  const result = await runLoader<T>(ref, location, id, signal, {
+  const result = await runLoader<T>(loaderRef, location, id, signal, {
     onChunk: (v) => {
       cache?.set(v, locKey);
     },

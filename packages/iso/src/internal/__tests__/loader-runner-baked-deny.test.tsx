@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, act, cleanup, waitFor } from '@testing-library/preact';
 import type { RouteHook } from '@hono-preact/iso/internal/router';
-import { defineLoader } from '../../define-loader.js';
+import { makeLoaderRef } from '../../define-loader.js';
 import { useLoaderRunner } from '../use-loader-runner.js';
 
 // Spy on the cold-fetch path so we can assert NO network call happens when a
@@ -63,7 +63,7 @@ describe('useLoaderRunner seeds coldError from an SSR-baked deny marker', () => 
   it('renders a coldError with fromBakedDeny and does not fetch', () => {
     seedDenyMarker('gone');
     const fn = vi.fn(() => Promise.resolve({ ok: true }));
-    const ref = defineLoader<Data>(fn);
+    const ref = makeLoaderRef<Data>(fn);
 
     render(<Harness loaderRef={ref} />);
 
@@ -80,7 +80,7 @@ describe('useLoaderRunner seeds coldError from an SSR-baked deny marker', () => 
   it('reload() clears the seed and runs a real fetch', async () => {
     seedDenyMarker('gone');
     const fn = vi.fn(() => Promise.resolve({ ok: true }));
-    const ref = defineLoader<Data>(fn);
+    const ref = makeLoaderRef<Data>(fn);
 
     render(<Harness loaderRef={ref} />);
     expect(captured.view.kind).toBe('coldError');

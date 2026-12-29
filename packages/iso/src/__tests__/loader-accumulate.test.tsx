@@ -10,7 +10,7 @@ import { render, cleanup, waitFor } from '@testing-library/preact';
 import type { RouteHook } from '@hono-preact/iso/internal/router';
 import { LocationProvider } from '@hono-preact/iso/internal/router';
 import prerender from 'preact-iso/prerender';
-import { defineLoader } from '../define-loader.js';
+import { defineLoader, makeLoaderRef } from '../define-loader.js';
 import { useLoaderRunner } from '../internal/use-loader-runner.js';
 import { resolveLoaderMode } from '../internal/loader-mode.js';
 import { env } from '../is-browser.js';
@@ -59,7 +59,7 @@ describe('non-streaming loader + accumulate: SSR', () => {
 
 describe('non-streaming loader + accumulate: client', () => {
   it('projects the StreamState and folds the resolved value through reduce', async () => {
-    const ref = defineLoader<number>(async () => 41);
+    const ref = makeLoaderRef<number>(async () => 41);
     type Captured = ReturnType<typeof useLoaderRunner<number>>;
     let captured: Captured;
 
@@ -101,7 +101,7 @@ describe('non-streaming loader + accumulate: client', () => {
 // next stream folds onto the last one.
 describe('non-streaming loader + accumulate: a mutating reducer is rejected', () => {
   it('surfaces the mutation as a stream error, not a silent duplication', async () => {
-    const ref = defineLoader<number>(async () => 41);
+    const ref = makeLoaderRef<number>(async () => 41);
     const mutating = {
       initial: [] as unknown,
       reduce: (acc: unknown, chunk: unknown) => {
@@ -143,7 +143,7 @@ describe('non-streaming loader + accumulate: a mutating reducer is rejected', ()
 // `initial` should be rejected.
 describe('non-streaming loader + accumulate: a filtering reducer is legal', () => {
   it('folds normally when the first chunk is filtered out', async () => {
-    const ref = defineLoader<number>(async () => 41);
+    const ref = makeLoaderRef<number>(async () => 41);
     const filtering = {
       initial: [] as unknown,
       reduce: (acc: unknown, chunk: unknown) =>

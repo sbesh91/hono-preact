@@ -3,7 +3,6 @@ import { Hono } from 'hono';
 import { h, type ComponentChildren } from 'preact';
 import {
   defineServerMiddleware,
-  defineLoader,
   defineChannel,
   defineRoom,
   type RoutesManifest,
@@ -12,6 +11,7 @@ import {
   _defineRouteLoader,
   _defineRouteSocket,
   _defineRouteRoom,
+  makeLoaderRef,
 } from '@hono-preact/iso/internal';
 import { SOCKETS_RPC_PATH } from '@hono-preact/iso/internal/runtime';
 import { createServerEntry } from '../create-server-entry.js';
@@ -98,7 +98,7 @@ describe('createServerEntry', () => {
       await next();
     });
 
-    const loader = defineLoader<string>(
+    const loader = makeLoaderRef<string>(
       async () => {
         loadersRan = true;
         return 'ok';
@@ -134,7 +134,7 @@ describe('createServerEntry', () => {
   });
 
   it('works without an api app', async () => {
-    const loader = defineLoader<string>(async () => 'ok', {
+    const loader = makeLoaderRef<string>(async () => 'ok', {
       __moduleKey: 'test/m',
       __loaderName: 'l',
       use: [],

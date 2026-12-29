@@ -393,19 +393,7 @@ export type LoaderFn<T, Live extends boolean = false, TParams = StandaloneCtxMar
 
 ```ts
 export interface LoaderRef<T, Live extends boolean = false> {
-    readonly __id: symbol;
-    readonly __moduleKey?: string;
-    readonly __loaderName?: string;
-    readonly __routeId?: string;
-    readonly __routeBound: boolean;
-    readonly fn: Loader<T>;
-    readonly cache: LoaderCache<T>;
-    readonly cacheKeyParams: string[] | '*';
-    readonly searchSchema?: StandardSchemaV1;
-    readonly paramsSchema?: StandardSchemaV1;
-    readonly live: boolean;
-    readonly timeoutMs?: number | false;
-    readonly use: ReadonlyArray<Middleware | StreamObserver<unknown, never>>;
+    readonly [LOADER_DATA]?: T;
     useData: Live extends true ? <Acc>(initial: Acc, reduce: (acc: Acc, chunk: Serialize<T>) => Acc) => ReadonlySignal<StreamState<Acc>> : () => ReadonlySignal<LoaderState<Serialize<T>>>;
     useError(): Error | null;
     invalidate(): void;
@@ -1881,18 +1869,6 @@ export type ClientAssetSource = () => string | Uint8Array | Promise<string | Uin
 export type ClientAssets = Record<string, ClientAssetSource>;
 ```
 
-### GENERATED_CORE_APP_RELATIVE
-
-```ts
-export declare const GENERATED_CORE_APP_RELATIVE = "node_modules/.vite/hono-preact/core-app.tsx";
-```
-
-### GENERATED_ENTRY_WRAPPER_RELATIVE
-
-```ts
-export declare const GENERATED_ENTRY_WRAPPER_RELATIVE = "node_modules/.vite/hono-preact/server-entry.tsx";
-```
-
 ### HonoPreactAdapter
 
 ```ts
@@ -1915,70 +1891,10 @@ export interface HonoPreactAdapterContext {
 }
 ```
 
-### VIRTUAL_CLIENT_ENTRY_ID
-
-```ts
-export declare const VIRTUAL_CLIENT_ENTRY_ID = "virtual:hono-preact/client";
-```
-
-### VITE_ROOT_ACCESSOR
-
-```ts
-export declare const VITE_ROOT_ACCESSOR: unique symbol;
-```
-
-### clientEntryPlugin
-
-```ts
-export declare function clientEntryPlugin(opts: ClientEntryPluginOptions): Plugin;
-```
-
-### generatedCoreAppAbsPath
-
-```ts
-export declare function generatedCoreAppAbsPath(cwd?: string): string;
-```
-
-### generatedEntryWrapperAbsPath
-
-```ts
-export declare function generatedEntryWrapperAbsPath(cwd?: string): string;
-```
-
-### guardStripPlugin
-
-```ts
-export declare function guardStripPlugin(): Plugin;
-```
-
 ### honoPreact
 
 ```ts
 export declare function honoPreact(options: HonoPreactOptions): Plugin[];
-```
-
-### moduleKeyPlugin
-
-```ts
-export declare function moduleKeyPlugin(): Plugin;
-```
-
-### serverEntryPlugin
-
-```ts
-export declare function serverEntryPlugin(opts: ServerEntryPluginOptions): Plugin;
-```
-
-### serverLoaderValidationPlugin
-
-```ts
-export declare function serverLoaderValidationPlugin(): Plugin;
-```
-
-### serverOnlyPlugin
-
-```ts
-export declare function serverOnlyPlugin(): Plugin;
 ```
 
 ## hono-preact/adapter-cloudflare
@@ -2142,25 +2058,13 @@ export type BuildParams<Path extends string> = Path extends `${string}:${infer P
 type ChannelPrimitive = string | number | boolean | null;
 ```
 
-### ClientEntryPluginOptions
-
-```ts
-export interface ClientEntryPluginOptions {
-    routes: string;
-    cssGlobal?: string;
-}
-```
-
 ### DefineActionOptions
 
 ```ts
 export type DefineActionOptions<TChunk = never, TResult = unknown, U extends ActionUseElements = ActionUseElements> = {
     use?: U & ActionUse<TChunk, TResult, boolean>;
     timeoutMs?: number | false;
-    __module?: string;
-    __action?: string;
     input?: StandardSchemaV1;
-    __routeId?: string;
 };
 ```
 
@@ -2172,10 +2076,6 @@ export type DefineLoaderOptions<T> = {
     cache?: LoaderCache<T>;
     timeoutMs?: number | false;
     use?: LoaderUse<T, boolean>;
-    __moduleKey?: string;
-    __loaderName?: string;
-    __routeId?: string;
-    __routeBound?: boolean;
     cacheKeyParams?: string[] | '*';
     searchSchema?: StandardSchemaV1;
     paramsSchema?: StandardSchemaV1;
@@ -2405,6 +2305,12 @@ type KeyOption<P> = keyof P extends never ? {
 };
 ```
 
+### LOADER_DATA
+
+```ts
+declare const LOADER_DATA: unique symbol;
+```
+
 ### LazyImport
 
 ```ts
@@ -2425,12 +2331,6 @@ export type LazyServerImport = () => Promise<unknown>;
 type LiteralExhaustiveHandlers<S extends {
     status: string;
 }, R> = string extends S['status'] ? never : ExhaustiveHandlers<S, R>;
-```
-
-### Loader
-
-```ts
-export type Loader<T, TParams = Record<string, string>, TSearch = Record<string, string>> = LoaderFn<T, boolean, TParams, TSearch> | ((ctx: LoaderCtx<TParams, TSearch>) => Promise<ReadableStream<T>>);
 ```
 
 ### LoaderCtxBase
@@ -2692,15 +2592,6 @@ type RoomRefShape<Incoming, Outgoing, State, Params> = {
 };
 ```
 
-### RootRef
-
-```ts
-export interface RootRef {
-    set(userConfig: Pick<UserConfig, 'root'>): string;
-    get(): string;
-}
-```
-
 ### RouteHook
 
 ```ts
@@ -2757,22 +2648,6 @@ type SerializeObject<T> = Flatten<{
 } & {
     [K in keyof T as undefined extends T[K] ? IsDropped<T[K]> extends true ? never : K : never]?: Serialize<T[K]>;
 }>;
-```
-
-### ServerEntryPluginOptions
-
-```ts
-export interface ServerEntryPluginOptions {
-    layout: string;
-    routes: string;
-    api: string;
-    appConfig: string;
-    serverDir: string;
-    adapter: HonoPreactAdapter;
-    rootRef?: RootRef;
-    cssGlobal?: string;
-    assetNames?: readonly string[];
-}
 ```
 
 ### ServerMiddlewareFn

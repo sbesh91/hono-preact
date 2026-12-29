@@ -1,6 +1,7 @@
 import type { Context } from 'hono';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
-import type { LoaderRef } from './define-loader.js';
+import type { InternalLoaderRef, LoaderRef } from './define-loader.js';
+import { isInternalLoaderRef } from './internal/loader-ref.js';
 import type { ActionRef } from './action.js';
 import { isOutcome, type Outcome } from './outcomes.js';
 import {
@@ -109,16 +110,10 @@ function classifiedUse(
   return partitionUse(use ?? [], source).middleware;
 }
 
-function isLoaderRef(ref: unknown): ref is LoaderRef<unknown, boolean> {
-  return (
-    typeof ref === 'object' && ref !== null && 'fn' in ref && '__id' in ref
-  );
-}
-
 export function createCaller(c: Context): ServerCaller {
   const caller: ServerCaller = {
     call: ((ref: unknown, arg?: unknown) =>
-      isLoaderRef(ref)
+      isInternalLoaderRef(ref)
         ? callLoader(
             c,
             caller,
@@ -148,7 +143,7 @@ async function inScope<T>(c: Context, inner: () => Promise<T>): Promise<T> {
 async function callLoader<T>(
   c: Context,
   caller: ServerCaller,
-  ref: LoaderRef<T, boolean>,
+  ref: InternalLoaderRef<T, boolean>,
   opts: CallStreamOptions | undefined
 ): Promise<CallResult<T>> {
   const location = opts?.location;
@@ -209,6 +204,12 @@ async function callAction<TResult>(
   ref: ServerActionView,
   payload: unknown
 ): Promise<CallResult<TResult>> {
+  if (typeof ref !== 'function') {
+    throw new Error(
+      'hono-preact: call() expected a loader or an action, but got a value ' +
+        'that is neither.'
+    );
+  }
   const serverMw = classifiedUse(ref.use, "the action's own `use`").filter(
     (m): m is ServerMiddleware<'action'> => m.runs === 'server'
   );

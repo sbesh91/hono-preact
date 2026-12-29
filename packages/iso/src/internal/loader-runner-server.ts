@@ -1,6 +1,6 @@
 import type { Context } from 'hono';
 import type { RouteHook } from './router.js';
-import type { LoaderRef } from '../define-loader.js';
+import type { InternalLoaderRef } from '../define-loader.js';
 import { getRequestHonoContext } from '../cache.js';
 import { registerServerStreamingLoader } from './streaming-ssr.js';
 import type {
@@ -47,7 +47,7 @@ export class StreamingLoaderResult extends Error {}
  * and `StreamingLoaderResult` is thrown, with no observer notified.
  */
 export async function runLoaderServer<T>(
-  loaderRef: LoaderRef<T, boolean>,
+  loaderRef: InternalLoaderRef<T, boolean>,
   location: RouteHook,
   id: string,
   signal: AbortSignal,

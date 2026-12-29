@@ -98,7 +98,7 @@ Bind an action to the route its module is registered on. Route-binding pins the 
 
 ## Registering the handler
 
-You do not register the action handler directly. The framework's Vite plugin generates the server entry, which mounts a page POST handler alongside the loader RPC and SSR catch-all, and exports it as the worker's default. The handler routes by `mod.__moduleKey` (the path-derived key injected into each `.server.*` file by `moduleKeyPlugin`).
+You do not register the action handler directly. The framework's Vite plugin generates the server entry, which mounts a page POST handler alongside the loader RPC and SSR catch-all, and exports it as the worker's default. The handler routes by module key, which `honoPreact()` derives from each `.server.*` file's path.
 
 If you ever need a custom server entry, see [`renderPage`](/docs/render-page) for the manual wiring contract.
 
@@ -831,7 +831,7 @@ surfaces as a `TimeoutError` instance (with `kind: 'timeout'` and the original
 
 ## The server/client boundary
 
-`serverOnlyPlugin` rewrites `serverActions` imports in the client bundle with a Proxy: each property access returns an `ActionRef` with the module and action name. `serverLoaderValidationPlugin` enforces that `.server.*` files only export `serverLoaders`, `serverActions`, `serverRooms`, or `serverSockets`. See [Overview: The server/client boundary](/docs#the-serverclient-boundary) for the full explanation.
+`honoPreact()` rewrites `serverActions` imports in the client bundle with a Proxy: each property access returns an `ActionRef` with the module and action name. It also enforces that `.server.*` files only export `serverLoaders`, `serverActions`, `serverRooms`, or `serverSockets`. See [Overview: The server/client boundary](/docs#the-serverclient-boundary) for the full explanation.
 
 ## Security: SameSite cookies on form posts
 
