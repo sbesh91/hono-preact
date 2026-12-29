@@ -8,6 +8,7 @@ import {
   toInternalLoaderRef,
   makeLoaderRef,
 } from '../../define-loader.js';
+import { prefetch } from '../../prefetch.js';
 import { useLoaderRunner } from '../use-loader-runner.js';
 import * as preload from '../preload.js';
 import { env } from '../../is-browser.js';
@@ -204,6 +205,18 @@ describe('useLoaderRunner exposes data/loading state without throwing', () => {
     await waitFor(() => expect(viewData(captured)).toEqual({ msg: 'fetched' }));
     expect(fn).toHaveBeenCalledTimes(1);
     expect(viewLoading(captured)).toBe(false);
+  });
+
+  it('data given to prefetch renders at once, then is revalidated', async () => {
+    const fn = vi.fn(() => Promise.resolve({ msg: 'fetched' }));
+    const ref = defineLoader<Data>(fn);
+    void prefetch(ref, { url: '/state', data: { msg: 'from the list' } });
+
+    render(<Probe loaderRef={ref} />);
+
+    expect(viewData(captured)).toEqual({ msg: 'from the list' });
+    await waitFor(() => expect(viewData(captured)).toEqual({ msg: 'fetched' }));
+    expect(fn).toHaveBeenCalledTimes(1);
   });
 
   // #360: a param change reuses the mounted session, and going back to a key

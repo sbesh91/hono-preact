@@ -30,6 +30,25 @@ The result is written into the loader's cache (when one is configured), and a na
 
 The cache holds one entry per location, so a set of destinations can be warm at once: prefetching `/movies/41` and then `/movies/42` leaves both ready. Navigating to a warm destination renders it immediately and refetches in the background, so prefetching removes the loading state, not the request.
 
+## Storing data you already have
+
+Pass `data` when the page already holds the destination's value: a full record from a list, the record an action returned, or a message from a socket. `prefetch` stores it for that location without a request.
+
+```ts
+import { prefetch } from 'hono-preact';
+import { serverLoaders } from './pages/movie.server.js';
+
+const movieLoader = serverLoaders.default;
+
+function onMovieCreated(movie: { id: number; title: string }) {
+  prefetch(movieLoader, { url: `/movies/${movie.id}`, data: movie });
+}
+```
+
+The destination renders the value immediately and refetches in the background, like any warm destination. `data` replaces a value already cached for that location. It does not update a component already showing the location; use [optimistic UI](/docs/optimistic-ui) or [reload](/docs/reloading) there.
+
+`data` has the full type that `useData()` reads, so a list row missing fields the destination needs is a type error. When `data` is `undefined`, `prefetch` fetches as usual, so the result of a lookup can be passed directly. `data` needs a `url` or a `location`; without one, `prefetch` rejects. Streaming loaders do not read the cache, so `data` has no effect on them.
+
 ## Why pass `url` and `route`?
 
 Loaders receive a `RouteHook` location (`{ path, searchParams, pathParams }`). When your loader reads `location.pathParams.id` or `location.searchParams.q`, prefetching with no location would crash or return the wrong data. Pass the URL the user is about to navigate to, plus the route pattern, and `prefetch` derives a complete `RouteHook` for you:
@@ -47,6 +66,7 @@ If you don't read any of those fields, omit both arguments and `prefetch(loader)
 | `route`    | `string`         | Route pattern (e.g. `/movies/:id`). Combined with `url` to derive `pathParams`.            |
 | `location` | `RouteHook`      | Escape hatch: pass a fully-formed `RouteHook` directly. Overrides `url`/`route`.           |
 | `cache`    | `LoaderCache<T>` | Override the cache the result is written to. Defaults to the cache attached to the loader. |
+| `data`     | `Serialize<T>`   | A value to store for the location in place of a request.                                   |
 
 ## See also
 

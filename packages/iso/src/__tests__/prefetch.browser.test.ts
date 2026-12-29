@@ -150,3 +150,55 @@ describe('prefetch (browser)', () => {
     expect(body.loader).toBe('detail');
   });
 });
+
+describe('prefetch with data (browser)', () => {
+  const movieLoader = (moduleKey: string) =>
+    _defineRouteLoader(
+      '/movies/:id',
+      async ({ location }): Promise<{ id: string; title?: string }> => ({
+        id: location.pathParams.id,
+      }),
+      { __moduleKey: moduleKey, cacheKeyParams: ['lang'] }
+    );
+
+  it('stores the data under the location key without a request', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const ref = movieLoader('prefetch-data');
+    const data = { id: '42', title: 'Dune' };
+
+    const pending = prefetch(ref, { url: '/movies/42/?lang=en&x=1', data });
+    // Stored before the promise settles, so a handler can seed then navigate.
+    expect(ref.cache.get('/movies/42?lang=en')).toBe(data);
+    expect(await pending).toBe(data);
+    expect(ref.cache.has('/movies/41?lang=en')).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('replaces the value already cached for that location', async () => {
+    const ref = movieLoader('prefetch-data-replace');
+    await prefetch(ref, { url: '/movies/42', data: { id: '42', title: 'a' } });
+    await prefetch(ref, { url: '/movies/42', data: { id: '42', title: 'b' } });
+    expect(ref.cache.get('/movies/42?')).toEqual({ id: '42', title: 'b' });
+  });
+
+  it('fetches when data is undefined, so a failed lookup still warms', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ id: '42' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const ref = movieLoader('prefetch-data-undefined');
+    await prefetch(ref, { url: '/movies/42', data: undefined });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects data with no location, which no page would read', async () => {
+    const ref = movieLoader('prefetch-data-no-location');
+    await expect(prefetch(ref, { data: { id: '42' } })).rejects.toThrow(
+      /`data` needs a `url` or `location`/
+    );
+  });
+});

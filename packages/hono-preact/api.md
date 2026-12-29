@@ -2514,6 +2514,7 @@ export interface PrefetchOptions<T> {
     route?: string;
     location?: RouteHook;
     cache?: LoaderCache<T>;
+    data?: Serialize<T>;
 }
 ```
 

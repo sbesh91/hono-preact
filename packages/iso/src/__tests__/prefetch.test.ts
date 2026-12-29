@@ -96,4 +96,20 @@ describe('prefetch (direct-fn path)', () => {
     const result = await prefetch(ref);
     expect(result).toEqual({ path: '', pathParams: {}, searchParams: {} });
   });
+
+  it('returns given data without running the loader or writing a cache', async () => {
+    let ran = false;
+    const ref = _defineRouteLoader(
+      '/movies/:id',
+      async () => {
+        ran = true;
+        return { id: '42' };
+      },
+      { __moduleKey: 'prefetch-data-server' }
+    );
+    const data = { id: '42' };
+    expect(await prefetch(ref, { url: '/movies/42', data })).toBe(data);
+    expect(ran).toBe(false);
+    expect(ref.cache.has('/movies/42?')).toBe(false);
+  });
 });
