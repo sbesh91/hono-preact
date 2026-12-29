@@ -10,23 +10,20 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, cleanup, act } from '@testing-library/preact';
 import { useOptimistic } from '../optimistic.js';
+import { manualAction } from './submission-harness.js';
 
 afterEach(cleanup);
 
 describe('useOptimistic with an inline reducer', () => {
   it('does not loop while an optimistic entry is pending', async () => {
+    const { action, begin: dispatch } = manualAction<number>();
     let renders = 0;
-    let dispatch!: (p: number) => unknown;
 
     function Host() {
       renders++;
       if (renders > 40) throw new Error(`render loop: ${renders} renders`);
       // Inline arrow: a new reducer identity on every single render.
-      const [view, add] = useOptimistic<number[], number>([1, 2], (cur, p) => [
-        ...cur,
-        p,
-      ]);
-      dispatch = add;
+      const view = useOptimistic(action, [1, 2], (cur, p) => [...cur, p]);
       return <span>{view.value.join(',')}</span>;
     }
 
@@ -50,14 +47,10 @@ describe('useOptimistic with an inline reducer', () => {
   });
 
   it('CONTROL: the pending entry is actually projected', async () => {
+    const { action, begin: dispatch } = manualAction<number>();
     let seen = '';
-    let dispatch!: (p: number) => unknown;
     function Host() {
-      const [view, add] = useOptimistic<number[], number>([1, 2], (cur, p) => [
-        ...cur,
-        p,
-      ]);
-      dispatch = add;
+      const view = useOptimistic(action, [1, 2], (cur, p) => [...cur, p]);
       seen = view.value.join(',');
       return null;
     }
@@ -69,14 +62,13 @@ describe('useOptimistic with an inline reducer', () => {
   });
 
   it('a reducer closing over changing props still folds with the latest one', async () => {
+    const { action, begin: dispatch } = manualAction<number>();
     let seen = '';
-    let dispatch!: (p: number) => unknown;
     function Host({ mult }: { mult: number }) {
-      const [view, add] = useOptimistic<number[], number>([], (cur, p) => [
+      const view = useOptimistic(action, [] as number[], (cur, p) => [
         ...cur,
         p * mult,
       ]);
-      dispatch = add;
       seen = view.value.join(',');
       return null;
     }
@@ -92,19 +84,15 @@ describe('useOptimistic with an inline reducer', () => {
 
 describe('useOptimistic: an inline reducer and a bound leaf', () => {
   it('does not re-render the leaf when nothing about the projection changed', async () => {
+    const { action, begin: dispatch } = manualAction<number>();
     let leafRenders = 0;
-    let dispatch!: (p: number) => unknown;
 
     function Leaf({ view }: { view: { value: number[] } }) {
       leafRenders++;
       return <span>{view.value.join(',')}</span>;
     }
     function Host({ tick }: { tick: number }) {
-      const [view, add] = useOptimistic<number[], number>([1, 2], (cur, p) => [
-        ...cur,
-        p,
-      ]);
-      dispatch = add;
+      const view = useOptimistic(action, [1, 2], (cur, p) => [...cur, p]);
       return (
         <div data-tick={tick}>
           <Leaf view={view} />

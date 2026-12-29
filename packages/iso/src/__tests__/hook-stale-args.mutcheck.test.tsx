@@ -6,8 +6,7 @@
  * refreshed but never re-invoked absent a tracked-signal write.
  *
  * The third block checks whether the same staleness reproduces for
- * `useOptimistic`'s `reducer`, which `optimistic.ts:70-75` also captures as a
- * plain closure (while mirroring `base` into a tracked signal 30 lines above).
+ * `useOptimistic`'s `reducer`.
  */
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, act, cleanup } from '@testing-library/preact';
@@ -19,6 +18,7 @@ import {
   clearLastActionResult,
 } from '../internal/action-result-store.js';
 import { useOptimistic } from '../optimistic.js';
+import { manualAction } from './submission-harness.js';
 
 const createTodo = { __module: 'pages/todos.server', __action: 'create' };
 const updateTodo = { __module: 'pages/todos.server', __action: 'update' };
@@ -92,12 +92,9 @@ describe('P1-5 useActionResult stale stub', () => {
 
 describe('P1-5 useOptimistic stale reducer', () => {
   it('folds the queue with the CURRENT reducer after the reducer prop changes', () => {
+    const { action, begin } = manualAction<number>();
     function Reader({ mult }: { mult: number }) {
-      const [value, dispatch] = useOptimistic<number, number>(
-        0,
-        (acc, p) => acc + p * mult
-      );
-      (Reader as unknown as { dispatch?: unknown }).dispatch = dispatch;
+      const value = useOptimistic(action, 0, (acc, p) => acc + p * mult);
       return <span>{String(value.value)}</span>;
     }
 
@@ -105,7 +102,7 @@ describe('P1-5 useOptimistic stale reducer', () => {
     expect(container.textContent).toBe('0');
 
     act(() => {
-      (Reader as unknown as { dispatch: (p: number) => unknown }).dispatch(5);
+      begin(5);
     });
     expect(container.textContent).toBe('5');
 

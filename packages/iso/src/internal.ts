@@ -25,7 +25,6 @@ export {
 } from './internal/loader-mode.js';
 export { Envelope } from './internal/envelope.js';
 export { RouteBoundary } from './internal/route-boundary.js';
-export { OptimisticOverlay } from './internal/optimistic-overlay.js';
 
 export {
   serializeActionOutcome,

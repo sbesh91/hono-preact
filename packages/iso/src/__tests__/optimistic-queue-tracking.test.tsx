@@ -6,23 +6,21 @@
 // next dispatch anyway, which is the granularity it was trying to keep.
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, cleanup, act } from '@testing-library/preact';
+import type { ReadonlySignal } from '@preact/signals';
 import { useOptimistic } from '../optimistic.js';
+import { manualAction } from './submission-harness.js';
 
 afterEach(cleanup);
 
 describe('holding the signal does not subscribe the host to the queue', () => {
   it('does not re-render the caller on dispatch after `base` changed', async () => {
+    const { action, begin: dispatch } = manualAction<number>();
     let hostRenders = 0;
-    let dispatch!: (p: number) => unknown;
 
     function Host({ base }: { base: number[] }) {
       hostRenders++;
       // Holds the signal; never reads `.value`. A leaf would read it.
-      const [, add] = useOptimistic(base, (cur: number[], p: number) => [
-        ...cur,
-        p,
-      ]);
-      dispatch = add;
+      useOptimistic(action, base, (cur, p) => [...cur, p]);
       return null;
     }
 
@@ -41,16 +39,12 @@ describe('holding the signal does not subscribe the host to the queue', () => {
   });
 
   it('CONTROL: a component that READS the signal still updates', async () => {
+    const { action, begin: dispatch } = manualAction<number>();
     // Stops the test above from passing against a hook that stopped notifying
     // anyone at all.
     let seen: number[] = [];
-    let dispatch!: (p: number) => unknown;
     function Leaf({ base }: { base: number[] }) {
-      const [view, add] = useOptimistic(base, (cur: number[], p: number) => [
-        ...cur,
-        p,
-      ]);
-      dispatch = add;
+      const view = useOptimistic(action, base, (cur, p) => [...cur, p]);
       seen = view.value;
       return null;
     }
@@ -59,5 +53,34 @@ describe('holding the signal does not subscribe the host to the queue', () => {
       dispatch(9);
     });
     expect(seen).toEqual([1, 9]);
+  });
+
+  it('re-renders only the leaf that reads the signal', async () => {
+    let hostRenders = 0;
+    let leafRenders = 0;
+    let leafSaw: number[] = [];
+    const { action, begin } = manualAction<number>();
+
+    function Leaf({ items }: { items: ReadonlySignal<number[]> }) {
+      leafRenders++;
+      leafSaw = items.value;
+      return null;
+    }
+    function Host() {
+      hostRenders++;
+      return (
+        <Leaf items={useOptimistic(action, [1], (cur, p) => [...cur, p])} />
+      );
+    }
+
+    render(<Host />);
+    const before = { host: hostRenders, leaf: leafRenders };
+    await act(async () => {
+      begin(2);
+    });
+
+    expect(hostRenders).toBe(before.host);
+    expect(leafRenders).toBeGreaterThan(before.leaf);
+    expect(leafSaw).toEqual([1, 2]);
   });
 });

@@ -13,6 +13,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { render, cleanup, act } from '@testing-library/preact';
 import type { ReadonlySignal } from '@preact/signals';
 import { useOptimistic } from '../optimistic.js';
+import { manualAction } from './submission-harness.js';
 
 afterEach(cleanup);
 
@@ -20,6 +21,7 @@ const append = (cur: number[], p: number): number[] => [...cur, p];
 
 describe('useOptimistic: an unstable `base` reference is inert', () => {
   it('does not notify a bound leaf when a fresh `base` holds the same items', () => {
+    const { action } = manualAction<number>();
     let leafRenders = 0;
 
     function Leaf({ view }: { view: ReadonlySignal<number[]> }) {
@@ -29,7 +31,8 @@ describe('useOptimistic: an unstable `base` reference is inert', () => {
 
     // Rebuilds `base` every render, exactly as `data?.movies ?? []` does.
     function Host({ items }: { items: number[] }) {
-      const [view] = useOptimistic(
+      const view = useOptimistic(
+        action,
         items.filter(() => true),
         append
       );
@@ -48,6 +51,7 @@ describe('useOptimistic: an unstable `base` reference is inert', () => {
   });
 
   it('CONTROL: a genuinely changed `base` still reaches the leaf', () => {
+    const { action } = manualAction<number>();
     let seen = '';
 
     function Leaf({ view }: { view: ReadonlySignal<number[]> }) {
@@ -56,7 +60,8 @@ describe('useOptimistic: an unstable `base` reference is inert', () => {
     }
 
     function Host({ items }: { items: number[] }) {
-      const [view] = useOptimistic(
+      const view = useOptimistic(
+        action,
         items.filter(() => true),
         append
       );
@@ -71,15 +76,15 @@ describe('useOptimistic: an unstable `base` reference is inert', () => {
   });
 
   it('CONTROL: dispatch still folds over the latest `base`', async () => {
+    const { action, begin: dispatch } = manualAction<number>();
     let seen = '';
-    let dispatch!: (p: number) => unknown;
 
     function Host({ items }: { items: number[] }) {
-      const [view, add] = useOptimistic(
+      const view = useOptimistic(
+        action,
         items.filter(() => true),
         append
       );
-      dispatch = add;
       seen = view.value.join(',');
       return null;
     }
@@ -95,6 +100,7 @@ describe('useOptimistic: an unstable `base` reference is inert', () => {
   });
 
   it('does not loop when the component both builds `base` inline and reads the signal', async () => {
+    const { action } = manualAction<number>();
     // The documented footgun as its own component: the host reads `.value` (so
     // a `base` notification re-renders it) and rebuilds `base` on every render
     // (so that re-render notifies again). It takes a second render to enter the
@@ -107,7 +113,7 @@ describe('useOptimistic: an unstable `base` reference is inert', () => {
       // A render cap rather than letting the suite hang: a loop surfaces as an
       // exceeded budget with a readable count, not a timeout.
       if (renders > 25) throw new Error(`render loop: ${renders} renders`);
-      const [view] = useOptimistic<number[], number>([], append);
+      const view = useOptimistic(action, [] as number[], append);
       return <span>{view.value.length}</span>;
     }
 

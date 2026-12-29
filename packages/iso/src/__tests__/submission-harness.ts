@@ -1,6 +1,10 @@
 import { act } from '@testing-library/preact';
 import { vi } from 'vitest';
-import { makeActionRef } from '../action.js';
+import { makeActionRef, type UseActionResult } from '../action.js';
+import {
+  createSubmissionChannel,
+  registerActionInternals,
+} from '../internal/action-internals.js';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -76,4 +80,35 @@ export function uniqueStub<TPayload, TResult = { id: number }>() {
     },
     { __module: 'submission-test', __action: `action-${stubs++}` }
   );
+}
+
+export type ManualSubmission = { settle(): void; revert(): void };
+
+/** An action whose submissions the test starts and ends itself. */
+export function manualAction<TPayload>() {
+  const channel = createSubmissionChannel<TPayload>();
+  const mutate = async () => {
+    throw new Error('start submissions with begin()');
+  };
+  const action: UseActionResult<TPayload, unknown> = {
+    mutate,
+    pending: false,
+    error: null,
+    data: null,
+  };
+  registerActionInternals(action.mutate, {
+    module: 'submission-test',
+    action: 'manual',
+    schema: undefined,
+    submit: mutate,
+    inFlight: channel.inFlight,
+    subscribe: channel.subscribe,
+  });
+  return {
+    action,
+    begin(payload: TPayload): ManualSubmission {
+      const end = channel.begin(payload);
+      return { settle: () => end('settled'), revert: () => end('reverted') };
+    },
+  };
 }

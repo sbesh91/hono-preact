@@ -13,8 +13,8 @@
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { render, act } from '@testing-library/preact';
-import type { ReadonlySignal } from '@preact/signals';
-import { useOptimistic, type OptimisticHandle } from '../optimistic.js';
+import { useOptimistic } from '../optimistic.js';
+import { manualAction, type ManualSubmission } from './submission-harness.js';
 
 // A DEFERRING startViewTransition: the update callback is parked and only runs
 // when the test explicitly flushes, modelling the >=1-frame delay a real
@@ -57,19 +57,15 @@ afterEach(() => {
 const BASE_1: string[] = ['server'];
 const BASE_2: string[] = ['server', 'saved-x'];
 
-type Harness = {
-  value: ReadonlySignal<string[]>;
-  dispatch: (p: string) => OptimisticHandle;
-};
-let h!: Harness;
+let h = manualAction<string>();
+beforeEach(() => {
+  h = manualAction<string>();
+});
 
 function Probe({ base }: { base: string[] }) {
-  const [value, dispatch] = useOptimistic<string[], string>(
-    base,
-    (acc, p) => [...acc, p],
-    { transition: true }
-  );
-  h = { value, dispatch };
+  const value = useOptimistic(h.action, base, (acc, p) => [...acc, p], {
+    transition: true,
+  });
   return <span>{value.value.join('|')}</span>;
 }
 
@@ -78,9 +74,9 @@ describe('P1-3 useOptimistic settle() pre-transition snapshot', () => {
     const { container } = render(<Probe base={BASE_1} />);
     expect(container.textContent).toBe('server');
 
-    let hx!: OptimisticHandle;
+    let hx!: ManualSubmission;
     act(() => {
-      hx = h.dispatch('x');
+      hx = h.begin('x');
     });
     expect(container.textContent).toBe('server|x');
 
@@ -88,7 +84,7 @@ describe('P1-3 useOptimistic settle() pre-transition snapshot', () => {
     act(() => hx.settle());
     // ...and a second optimistic mutation lands before the frame flushes.
     act(() => {
-      h.dispatch('y');
+      h.begin('y');
     });
     expect(container.textContent).toBe('server|x|y');
 
@@ -103,13 +99,13 @@ describe('P1-3 useOptimistic settle() pre-transition snapshot', () => {
   it('S2: two concurrent settles in the same frame both reach `ready` (loser is not stuck active forever)', async () => {
     const { container, rerender } = render(<Probe base={BASE_1} />);
 
-    let hx!: OptimisticHandle;
-    let hy!: OptimisticHandle;
+    let hx!: ManualSubmission;
+    let hy!: ManualSubmission;
     act(() => {
-      hx = h.dispatch('x');
+      hx = h.begin('x');
     });
     act(() => {
-      hy = h.dispatch('y');
+      hy = h.begin('y');
     });
     expect(container.textContent).toBe('server|x|y');
 

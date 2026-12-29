@@ -146,8 +146,8 @@ export const serverActions = {
     { input: NewTaskSchema }
   ),
 
-  // One action drives both moves and priority changes so a single
-  // useOptimisticAction can cover drag + menu interactions. The schema
+  // One action drives both moves and priority changes, so one optimistic
+  // projection covers drag + menu interactions. The schema
   // types the payload; no generics needed.
   patchTask: route.action(
     async (ctx, input): Promise<{ ok: true }> => {

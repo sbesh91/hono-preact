@@ -23,7 +23,6 @@ describe('hono-preact root export (iso runtime)', () => {
     expect(typeof m.redirect).toBe('function');
     expect(typeof m.deny).toBe('function');
     expect(typeof m.useAction).toBe('function');
-    expect(typeof m.useOptimisticAction).toBe('function');
     expect(typeof m.useReload).toBe('function');
     expect(typeof m.useLocation).toBe('function');
     expect(typeof m.Form).toBe('function');

@@ -17,20 +17,17 @@ import { describe, it, expect } from 'vitest';
 import { render, act } from '@testing-library/preact';
 import { useEffect } from 'preact/hooks';
 import { useOptimistic } from '../optimistic.js';
+import { manualAction } from './submission-harness.js';
 
 const BASE = 0;
 
 describe('P1-10 signal in a dep array', () => {
   it('TRAP: an effect keyed on the returned SIGNAL is pinned at mount', () => {
+    const { action, begin: dispatch } = manualAction<number>();
     const effectSaw: number[] = [];
-    let dispatch!: (p: number) => unknown;
 
     function Probe() {
-      const [value, add] = useOptimistic<number, number>(
-        BASE,
-        (acc, p) => acc + p
-      );
-      dispatch = add;
+      const value = useOptimistic(action, BASE, (acc, p) => acc + p);
       // The shape a dev writes after a mechanical `.value` migration: the
       // hook's return is still the variable they had before, so it lands in
       // the dep array unchanged. Dep identity is stable => never re-runs.
@@ -59,15 +56,11 @@ describe('P1-10 signal in a dep array', () => {
   });
 
   it('CORRECT SPELLING: keying on `signal.value` re-runs the effect', () => {
+    const { action, begin: dispatch } = manualAction<number>();
     const effectSaw: number[] = [];
-    let dispatch!: (p: number) => unknown;
 
     function Probe() {
-      const [value, add] = useOptimistic<number, number>(
-        BASE,
-        (acc, p) => acc + p
-      );
-      dispatch = add;
+      const value = useOptimistic(action, BASE, (acc, p) => acc + p);
       useEffect(() => {
         effectSaw.push(value.value);
       }, [value.value]);
@@ -85,17 +78,13 @@ describe('P1-10 signal in a dep array', () => {
   });
 
   it('TRAP: coercion sinks render correct output while the effect beside them is frozen', () => {
+    const { action, begin: dispatch } = manualAction<number>();
     const effectSaw: string[] = [];
-    let dispatch!: (p: number) => unknown;
 
     function sink(_x: unknown): void {}
 
     function Probe() {
-      const [value, add] = useOptimistic<number, number>(
-        BASE,
-        (acc, p) => acc + p
-      );
-      dispatch = add;
+      const value = useOptimistic(action, BASE, (acc, p) => acc + p);
       // Every one of these compiles with NO `.value` and produces the right
       // characters: Signal.prototype.toString / toJSON / valueOf.
       sink(value);

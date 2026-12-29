@@ -2,6 +2,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/preact';
 import { useOptimistic } from '../optimistic.js';
+import { manualAction, type ManualSubmission } from './submission-harness.js';
 
 // A synchronous stand-in for the real API: runs the update callback inline and
 // hands back a settled `ViewTransition`, so `useOptimistic`'s transition branch
@@ -36,42 +37,42 @@ describe('useOptimistic transition option', () => {
   });
 
   it('does not wrap settle/revert when transition is omitted (default)', () => {
+    const { action, begin: dispatch } = manualAction<number>();
     const spy = makeSvtSpy();
     document.startViewTransition = spy;
 
-    const { result } = renderHook(() =>
-      useOptimistic<number, number>(0, (acc, p) => acc + p)
-    );
-    let handle!: ReturnType<(typeof result.current)[1]>;
+    renderHook(() => useOptimistic(action, 0, (acc, p) => acc + p));
+    let handle!: ManualSubmission;
     act(() => {
-      handle = result.current[1](5);
+      handle = dispatch(5);
     });
     act(() => handle.settle());
     act(() => {
-      result.current[1](2).revert();
+      dispatch(2).revert();
     });
     expect(spy).not.toHaveBeenCalled();
   });
 
   it('wraps settle and revert when transition is true, but not the initial mutate', () => {
+    const { action, begin: dispatch } = manualAction<number>();
     const spy = makeSvtSpy();
     document.startViewTransition = spy;
 
-    const { result } = renderHook(() =>
-      useOptimistic<number, number>(0, (acc, p) => acc + p, {
+    renderHook(() =>
+      useOptimistic(action, 0, (acc, p) => acc + p, {
         transition: true,
       })
     );
-    let handle!: ReturnType<(typeof result.current)[1]>;
+    let handle!: ManualSubmission;
     act(() => {
-      handle = result.current[1](5);
+      handle = dispatch(5);
     });
     // mutate path: no transition
     expect(spy).not.toHaveBeenCalled();
     act(() => handle.settle());
     expect(spy).toHaveBeenCalledTimes(1);
     act(() => {
-      const handle2 = result.current[1](3);
+      const handle2 = dispatch(3);
       handle2.revert();
     });
     // mutate (no), revert (yes) => one more call
@@ -79,17 +80,18 @@ describe('useOptimistic transition option', () => {
   });
 
   it('no-ops gracefully when startViewTransition is unavailable', () => {
+    const { action, begin: dispatch } = manualAction<number>();
     Reflect.deleteProperty(document, 'startViewTransition');
     const { result } = renderHook(() =>
-      useOptimistic<number, number>(0, (acc, p) => acc + p, {
+      useOptimistic(action, 0, (acc, p) => acc + p, {
         transition: true,
       })
     );
-    let handle!: ReturnType<(typeof result.current)[1]>;
+    let handle!: ManualSubmission;
     act(() => {
-      handle = result.current[1](5);
+      handle = dispatch(5);
     });
     act(() => handle.settle());
-    expect(result.current[0].value).toBe(5);
+    expect(result.current.value).toBe(5);
   });
 });

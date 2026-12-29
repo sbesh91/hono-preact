@@ -527,15 +527,6 @@ export interface NavigateOptions {
 export type Next = () => Promise<void>;
 ```
 
-### OptimisticHandle
-
-```ts
-export type OptimisticHandle = {
-    settle: () => void;
-    revert: () => void;
-};
-```
-
 ### Outcome
 
 ```ts
@@ -1080,29 +1071,6 @@ export type UseActionResult<TPayload, TResult, TDenyData = unknown> = {
 };
 ```
 
-### UseOptimisticActionOptions
-
-```ts
-export type UseOptimisticActionOptions<TPayload, TResult, TBase, TChunk = never> = Omit<UseActionOptions<TPayload, TResult, TChunk>, 'invalidate' | 'onMutate' | 'onError' | 'onSuccess'> & {
-    base: TBase;
-    apply: (current: TBase, payload: TPayload) => TBase;
-    invalidate?: InvalidateInput;
-    onSuccess?: (data: Serialize<TResult>) => void;
-    onError?: (err: Error) => void;
-    transition?: boolean;
-};
-```
-
-### UseOptimisticActionResult
-
-```ts
-export type UseOptimisticActionResult<TPayload, TResult, TBase> = ActionRef<TPayload, TResult, never> & UseActionResult<TPayload, TResult> & {
-    readonly value: TBase;
-    readonly valueSignal: ReadonlySignal<TBase>;
-    readonly [OPTIMISTIC_BRAND]: OptimisticBinding<TPayload, TBase>;
-};
-```
-
 ### UseOptimisticOptions
 
 ```ts
@@ -1636,16 +1604,7 @@ export declare function useNavigate(): (path: string, options?: NavigateOptions)
 ### useOptimistic
 
 ```ts
-export declare function useOptimistic<TBase, TPayload>(base: TBase, reducer: (current: TBase, payload: TPayload) => TBase, options?: UseOptimisticOptions): [
-    ReadonlySignal<TBase>,
-    (payload: TPayload) => OptimisticHandle
-];
-```
-
-### useOptimisticAction
-
-```ts
-export declare function useOptimisticAction<TPayload, TResult, TBase, TChunk = never>(stub: ActionRef<TPayload, TResult, TChunk>, options: UseOptimisticActionOptions<TPayload, TResult, TBase, TChunk>): UseOptimisticActionResult<TPayload, TResult, TBase>;
+export declare function useOptimistic<TPayload, TResult, TDenyData, TBase>(action: UseActionResult<TPayload, TResult, TDenyData>, base: TBase, apply: (current: TBase, payload: TPayload) => TBase, options?: UseOptimisticOptions): ReadonlySignal<TBase>;
 ```
 
 ### useParams
@@ -2435,21 +2394,6 @@ type NodeSubtrees<R, Parent extends string> = R extends {
 
 ```ts
 type NonSerializable = undefined | symbol | bigint | ((...args: never[]) => unknown);
-```
-
-### OPTIMISTIC_BRAND
-
-```ts
-export declare const OPTIMISTIC_BRAND: unique symbol;
-```
-
-### OptimisticBinding
-
-```ts
-export type OptimisticBinding<TPayload, TBase> = {
-    apply: (current: TBase, payload: TPayload) => TBase;
-    addOptimistic: (payload: TPayload) => OptimisticHandle;
-};
 ```
 
 ### Outgoing

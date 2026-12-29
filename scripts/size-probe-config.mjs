@@ -50,7 +50,6 @@ export const FEATURE_MODULES = {
     'action.js',
     'form.js',
     'optimistic.js',
-    'optimistic-action.js',
     'action-result-context.js',
     'use-action-result.js',
     'use-form-status.js',

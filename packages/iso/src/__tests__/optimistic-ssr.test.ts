@@ -3,9 +3,11 @@ import { describe, it, expect } from 'vitest';
 import { h } from 'preact';
 import prerender from 'preact-iso/prerender';
 import { useOptimistic } from '../optimistic.js';
+import { manualAction } from './submission-harness.js';
 
 describe('useOptimistic SSR with transition: true', () => {
   it('renders without throwing when transition: true in SSR (node) environment', async () => {
+    const { action } = manualAction<number>();
     // Critical assertion: prove document is undefined in the node environment.
     // This demonstrates that the feature-detection guard in runWithTransition
     // (typeof document !== 'undefined') is genuinely being exercised.
@@ -13,9 +15,10 @@ describe('useOptimistic SSR with transition: true', () => {
 
     // Component that uses useOptimistic with transition: true.
     function Component() {
-      const [value] = useOptimistic(
+      const value = useOptimistic(
+        action,
         [1, 2, 3],
-        (current: number[], p: number) => [...current, p],
+        (current, p) => [...current, p],
         {
           transition: true,
         }
@@ -34,6 +37,7 @@ describe('useOptimistic SSR with transition: true', () => {
   });
 
   it('transition: true with manual settle/revert in prerender context', async () => {
+    const { action } = manualAction<number>();
     // In SSR, event handlers that call settle/revert typically don't execute
     // during prerender (no user interaction). However, we can test that the
     // hook's runWithTransition guard is properly set up by verifying the
@@ -41,9 +45,10 @@ describe('useOptimistic SSR with transition: true', () => {
     expect(typeof document).toBe('undefined');
 
     function Component() {
-      const [value] = useOptimistic(
+      const value = useOptimistic(
+        action,
         [0],
-        (current: number[], p: number) => [...current, p],
+        (current, p) => [...current, p],
         {
           transition: true,
         }

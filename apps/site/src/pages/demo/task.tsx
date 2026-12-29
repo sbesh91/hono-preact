@@ -2,7 +2,8 @@ import {
   definePage,
   Form,
   useFormStatus,
-  useOptimisticAction,
+  useAction,
+  useOptimistic,
   useParams,
   usePrefetch,
   useReload,
@@ -79,19 +80,12 @@ const TaskHeaderAndActions: FunctionComponent<{
   const backHref = `/demo/projects/${projectSlug}`;
   const prefetchBoard = usePrefetch(backHref, boardLoaders.default);
 
-  // useOptimisticAction keeps the applied patch in place until the loader's
-  // base value (task.status) actually reflects it. On error the framework
-  // reverts the patch automatically so the badge snaps back to task.status;
-  // surface the error message inline so the user knows why (most likely:
-  // the action-guard 403 for a non-author/non-assignee moving a task to Done).
+  // The badge shows the new status at once and keeps it until the loader's
+  // task.status reflects it. If the action fails the badge snaps back; surface
+  // the error message inline so the user knows why (most likely: the
+  // action-guard 403 for a non-author/non-assignee moving a task to Done).
   const [error, setError] = useState<string | null>(null);
-  const {
-    mutate,
-    pending,
-    value: status,
-  } = useOptimisticAction(serverActions.setStatus, {
-    base: task.status,
-    apply: (_current, payload) => payload.status,
+  const setStatus = useAction(serverActions.setStatus, {
     invalidate: { clear: [activityLoader, boardLoaders.default] },
     onSuccess: () => {
       setError(null);
@@ -99,6 +93,11 @@ const TaskHeaderAndActions: FunctionComponent<{
     },
     onError: (err) => setError(err.message),
   });
+  const status = useOptimistic(
+    setStatus,
+    task.status,
+    (_current, payload) => payload.status
+  ).value;
 
   const done = status === 'done';
 
@@ -182,10 +181,14 @@ const TaskHeaderAndActions: FunctionComponent<{
             <div class="w-48">
               <StatusSelect
                 value={status}
-                onChange={(next) => mutate({ taskId: task.id, status: next })}
+                onChange={(next) =>
+                  setStatus.mutate({ taskId: task.id, status: next })
+                }
               />
             </div>
-            {pending && <span class="text-xs text-muted">Saving…</span>}
+            {setStatus.pending && (
+              <span class="text-xs text-muted">Saving…</span>
+            )}
           </div>
           {error && <p class="text-sm text-danger">{error}</p>}
         </div>
@@ -200,10 +203,9 @@ TaskHeaderAndActions.displayName = 'TaskHeaderAndActions';
 // section only; the header/body above and the activity aside below stay
 // stable.
 
-// Optimistic appends: when the user posts a comment, useOptimisticAction
-// keeps the new entry in the rendered list. The optimistic entry stays
-// applied until the loader's base value (next mount / nav) contains the
-// server-confirmed comment.
+// Optimistic appends: a posted comment joins the rendered list at once and
+// stays until the loader's base value (next mount / nav) contains the
+// server-confirmed one.
 
 const CommentsSection: FunctionComponent<{
   comments: CommentData[];
@@ -213,10 +215,13 @@ const CommentsSection: FunctionComponent<{
   // The optimistic entry stays applied until the loader's base value contains
   // the server-confirmed comment, on the next mount or nav; `invalidate` clears
   // the cache so that fetch is fresh.
-  const addComment = useOptimisticAction(serverActions.addComment, {
+  const addComment = useAction(serverActions.addComment, {
     invalidate: { clear: [commentsLoader] },
-    base: comments,
-    apply: (current, payload) => {
+  });
+  const allComments = useOptimistic(
+    addComment,
+    comments,
+    (current, payload) => {
       const optimistic: CommentData = {
         id: `pending-${current.length}`,
         taskId: payload.taskId,
@@ -226,8 +231,8 @@ const CommentsSection: FunctionComponent<{
         author: null,
       };
       return [...current, optimistic];
-    },
-  });
+    }
+  ).value;
   const { pending } = useFormStatus(serverActions.addComment).value;
 
   // Live draft preview over the route-bound duplex socket. The params are
@@ -247,10 +252,10 @@ const CommentsSection: FunctionComponent<{
       <h3 class="text-base font-semibold text-foreground">
         Comments
         <span class="ml-2 text-sm font-normal text-muted">
-          {addComment.value.length}
+          {allComments.length}
         </span>
       </h3>
-      <CommentList comments={addComment.value} />
+      <CommentList comments={allComments} />
       <Form
         action={addComment}
         reset

@@ -49,7 +49,7 @@ export function publish<T>(
  * copy of it: `foldStream`'s retained `last` (a filtering `reduce` returns the
  * accumulator untouched on a heartbeat, and without retention every consumer
  * re-rendered on every heartbeat anyway) and `useOptimistic`'s projection (an
- * inline reducer invalidates the computed on every render of the caller).
+ * inline `apply` invalidates the computed on every render of the caller).
  *
  * Distinct from `publish` and NOT a substitute for it. `publish` decides
  * whether to WRITE a signal; this decides which object a computed RETURNS.
