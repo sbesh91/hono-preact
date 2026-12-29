@@ -116,7 +116,10 @@ describe('a streaming host whose connecting stream is interrupted by a navigatio
   it('fold: the old target’s late first chunk never enters the new fold', async () => {
     const { ref, release } = gatedStream();
     const FOLD = resolveLoaderMode(
-      { initial: [] as string[], reduce: (acc, c) => [...acc, c] },
+      {
+        initial: [] as string[],
+        reduce: (acc, c) => (Array.isArray(acc) ? [...acc, c] : [c]),
+      },
       true
     );
     type Captured = ReturnType<typeof useLoaderRunner<string[]>>;
