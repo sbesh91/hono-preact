@@ -1,1 +1,2 @@
-See @AGENTS.md for how to use the hono-preact framework correctly.
+@AGENTS.md
+@node_modules/hono-preact/agents/guide.md

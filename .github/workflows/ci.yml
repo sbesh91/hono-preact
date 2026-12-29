@@ -59,9 +59,9 @@ jobs:
       - name: API report is current
         run: pnpm api:check
 
-      # The scaffolder ships a bundled docs corpus (templates/agents/llms-full.txt)
-      # that is generated, not committed. Regenerate it before tests so the
-      # corpus-presence gate and the scaffold copy test see a fresh file.
+      # hono-preact publishes a docs corpus (agents/llms-full.txt) that is
+      # generated, not committed. Regenerate it before tests so the
+      # corpus-presence gate sees a fresh file.
       - name: Generate bundled agents corpus
         run: pnpm gen:agents-corpus
 
@@ -144,10 +144,6 @@ jobs:
       # whatever is on the public registry.
       - name: Build framework packages
         run: pnpm --filter '@hono-preact/*' --filter hono-preact --filter hono-preact-ui build
-
-      # The scaffold copies templates/agents/llms-full.txt, which is generated.
-      - name: Generate bundled agents corpus
-        run: pnpm gen:agents-corpus
 
       # The scaffolded app's `npm install` has to resolve the template's
       # `hono-preact` pin. Resolving it from the PUBLIC registry is wrong twice

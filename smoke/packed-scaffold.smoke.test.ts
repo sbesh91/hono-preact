@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
 import {
+  existsSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -167,6 +168,12 @@ describe.each(CELLS)('packed-package smoke: $adapter app, $pm', (cell) => {
 
   afterAll(() => {
     if (workDir) rmSync(workDir, { recursive: true, force: true });
+  });
+
+  it('installs the agent guide that AGENTS.md points to', () => {
+    const agents = join(app, 'node_modules/hono-preact/agents');
+    for (const file of ['guide.md', 'skills/add-a-page.md', 'llms-full.txt'])
+      expect(existsSync(join(agents, file)), file).toBe(true);
   });
 
   it('typechecks', () => {

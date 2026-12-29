@@ -12,8 +12,8 @@ import * as node from 'hono-preact/adapter-node';
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, '../../..');
 
-const agentsMd = readFileSync(
-  resolve(here, '..', 'templates', 'agents', 'AGENTS.md'),
+const guide = readFileSync(
+  resolve(repoRoot, 'packages/hono-preact/agents/guide.md'),
   'utf8'
 );
 const pkg = JSON.parse(
@@ -29,7 +29,7 @@ function publicSubpaths(): string[] {
 }
 
 // The real runtime export surface of each documentable subpath, keyed by the
-// subpath string as it appears in AGENTS.md. Resolved through the vitest
+// subpath string as it appears in guide.md. Resolved through the vitest
 // aliases in the root config (same mechanism as exports-coverage), so this is
 // the live barrel, not a hand-maintained list.
 const BARRELS: Record<string, Record<string, unknown>> = {
@@ -50,7 +50,7 @@ const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 // IDENTIFIER; only genuine export citations are collected. Names cited as bare
 // identifiers here MUST be real runtime exports of that subpath's barrel.
 function citedExportsBySubpath(
-  md: string = agentsMd
+  md: string = guide
 ): Array<{ subpath: string; names: string[] }> {
   const section = md
     .slice(md.indexOf('## Public entry points'))
@@ -81,17 +81,17 @@ function citedExportsBySubpath(
   }));
 }
 
-describe('AGENTS.md public entry-point appendix', () => {
+describe('guide.md public entry-point appendix', () => {
   it('lists every public subpath as a code span', () => {
     for (const subpath of publicSubpaths()) {
-      expect(agentsMd, `missing \`${subpath}\``).toContain(`\`${subpath}\``);
+      expect(guide, `missing \`${subpath}\``).toContain(`\`${subpath}\``);
     }
   });
 
   it('does not reference a non-existent subpath', () => {
     const allowed = new Set(publicSubpaths());
     const referenced = [
-      ...agentsMd.matchAll(/`(hono-preact(?:\/[a-z-]+)?)`/g),
+      ...guide.matchAll(/`(hono-preact(?:\/[a-z-]+)?)`/g),
     ].map((m) => m[1]);
     for (const ref of referenced) {
       expect(allowed.has(ref), `unknown subpath \`${ref}\``).toBe(true);
@@ -120,7 +120,7 @@ describe('AGENTS.md public entry-point appendix', () => {
       for (const name of names) {
         expect(
           real.has(name),
-          `AGENTS.md cites \`${name}\` under \`${subpath}\`, which does not export it`
+          `guide.md cites \`${name}\` under \`${subpath}\`, which does not export it`
         ).toBe(true);
       }
     }

@@ -11,10 +11,7 @@ import * as node from 'hono-preact/adapter-node';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, '../../../../../..');
-const skillsDir = resolve(
-  repoRoot,
-  'packages/create-hono-preact/templates/agents/skills'
-);
+const skillsDir = resolve(repoRoot, 'packages/hono-preact/agents/skills');
 
 const names = (m: Record<string, unknown>) =>
   Object.keys(m).filter((k) => k !== 'default');

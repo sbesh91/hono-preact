@@ -92,4 +92,4 @@ signed-in user.
 ## Reference
 
 - Access control in depth: see "Middleware" and "CSRF Protection" in `../llms-full.txt`.
-- Framework conventions: `../../AGENTS.md`.
+- Framework conventions: `../guide.md`.

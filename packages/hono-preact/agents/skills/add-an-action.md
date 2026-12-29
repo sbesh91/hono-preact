@@ -93,4 +93,4 @@
 ## Reference
 
 - Actions in depth: see "Server Actions" and "Optimistic UI" in `../llms-full.txt`.
-- Framework conventions: `../../AGENTS.md`.
+- Framework conventions: `../guide.md`.

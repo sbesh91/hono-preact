@@ -1,6 +1,6 @@
 // apps/site/scripts/generate-bundled-corpus.ts
-// Generates the docs corpus bundled into scaffolded projects
-// (packages/create-hono-preact/templates/agents/llms-full.txt). Reuses the
+// Generates the docs corpus published with the framework
+// (packages/hono-preact/agents/llms-full.txt). Reuses the
 // site's pure generateLlmsFiles. Run from the repo root via:
 //   pnpm gen:agents-corpus
 // Node runs this .ts directly via native type-stripping.
@@ -14,7 +14,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const docsDir = resolve(here, '../src/pages/docs');
 const outFile = resolve(
   here,
-  '../../../packages/create-hono-preact/templates/agents/llms-full.txt'
+  '../../../packages/hono-preact/agents/llms-full.txt'
 );
 
 const { llmsFullTxt } = generateLlmsFiles(nav, docsDir);
