@@ -60,6 +60,11 @@ describe('contentRoutes integration', () => {
     expect(queryByText('SITE 404')).toBeNull();
   });
 
+  it('renders the catch-all at `/` when no route claims it', async () => {
+    const { findByText } = renderAt('/');
+    expect(await findByText('SITE 404')).toBeTruthy();
+  });
+
   it('keeps the docs layout mounted across docs-to-docs navigation', async () => {
     let route!: (path: string) => void;
     const Grab = () => {

@@ -2,6 +2,7 @@ import { exec, type RouteHook, type RouterProps } from './router.js';
 import {
   composeUse,
   deriveLayoutLocation,
+  isCatchAllPath,
   subtreePatternOf,
   type LazyServerImport,
   type RouteDef,
@@ -35,9 +36,10 @@ type LevelEntry = {
 };
 
 // The entries one Router registers, in registration order. Mirrors
-// `walkRouteTree` in define-routes.tsx branch for branch: a view is one entry,
-// a layout group is two (its bare path and its subtree wildcard), and a bare
-// grouping contributes its children with its `use` folded in.
+// `walkRouteTree` in define-routes.tsx branch for branch: a view is one entry (a
+// catch-all is two: its level's own path and the wildcard), a layout group is
+// two (its bare path and its subtree wildcard), and a bare grouping contributes
+// its children with its `use` folded in.
 function levelEntries(
   defs: ReadonlyArray<RouteDef>,
   absoluteParent: string,
@@ -50,6 +52,9 @@ function levelEntries(
     const absolute = joinRoutePath(absoluteParent, def.path);
     const use = composeUse(inheritedUse, def.use);
     if (def.view) {
+      if (isCatchAllPath(def.path)) {
+        out.push({ path: parentPath || '/', absolute, def, use });
+      }
       out.push({ path, absolute, def, use });
     } else if (def.layout && def.children) {
       out.push({ path, absolute, def, use });

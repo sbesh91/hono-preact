@@ -41,7 +41,7 @@ it('shows the movie and links to About', async () => {
 ```
 
 - **Path params** come from the pattern, so give the route the same `path` it has in your app.
-- **A component that doesn't read params** can use `path: '/'` at the URL `/`. If it navigates and should stay on screen, use `path: '*'`, which matches every URL except `/`.
+- **A component that doesn't read params** can use `path: '*'`, which matches every URL.
 - **A layout** goes in the table too: `{ path, layout, children }`, with a stub page as the child.
 - **To pass props**, make the view a small component that renders yours with them.
 - **A listener added in an effect**, such as a keyboard shortcut on `window`, is attached just after the component appears. Give that small component its own `useEffect`, which runs after your component's, and wait for it before firing the event.

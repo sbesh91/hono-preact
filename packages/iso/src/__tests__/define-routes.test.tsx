@@ -466,7 +466,11 @@ describe('flatten — flat (no layouts)', () => {
       { path: '/about', view: noopView },
       { path: '*', view: noopView },
     ]);
-    expect(m.flat.map((f) => f.path)).toEqual(['/', '/about', '*']);
+    expect(m.flat.map((f) => f.path)).toEqual(['/', '/about', '/', '*']);
+    // One component at both of the catch-all's paths, so moving between two
+    // unmatched URLs does not remount it.
+    expect(m.flat[2].component).toBe(m.flat[3].component);
+    expect(m.flat[2].key).toBe(m.flat[3].key);
   });
 
   it('preserves source order in the flat list', () => {
@@ -536,7 +540,7 @@ describe('flatten — layout groups', () => {
       },
       { path: '*', view: noopView },
     ]);
-    expect(m.flat.map((f) => f.path)).toEqual(['/', '/x', '/x/*', '*']);
+    expect(m.flat.map((f) => f.path)).toEqual(['/', '/x', '/x/*', '/', '*']);
   });
 
   it('registers a root layout group at / and /* (not //*)', () => {
