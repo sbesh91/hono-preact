@@ -122,6 +122,12 @@ If you need to customize the client or server entry (rare), pass a path override
 
 Every `view` and `layout` (and any explicit `server`) is `() => import('./path')`. The arrow shape is required for code-splitting: bundlers create a separate chunk per `import()` call site. A helper that takes a string (`view: lazy('./pages/home')`) would either lose splitting or require a transform plugin. The five characters of `() => ` per route is the trade for zero magic and full bundler support.
 
+## When a route's script fails to load
+
+A tab that was open during a deploy asks for scripts the new build no longer has. When a link leads to a route whose script fails to load, the framework loads the destination URL as a full document, so the visitor gets the page from the current build. Client state on the old page is lost, as with any full page load.
+
+The document's own URL is never reloaded this way, so a script that stays missing cannot cause a reload loop. The server-rendered page stays on screen, and its links work as normal page loads.
+
 ## Sharing references for non-layout routes
 
 When two leaves point at the same component (e.g. mounting one page at multiple paths), hoist the import thunk to a const so the framework's `lazy()` memoization sees the same identity and produces one shared component reference:

@@ -8,7 +8,6 @@ import type {
 } from 'preact';
 import {
   exec,
-  lazy,
   Route,
   Router,
   LocationProvider,
@@ -16,6 +15,7 @@ import {
 } from './internal/router.js';
 import { joinRoutePath } from './internal/contract.js';
 import type { RouteHook, RouterProps, ViewProps } from './internal/router.js';
+import { lazyRouteModule } from './internal/lazy-route.js';
 import { RouteLocationsProvider } from './internal/route-locations.js';
 import { RouteManifestContext } from './internal/route-manifest.js';
 import { makeRouterLoadTracker } from './internal/route-change.js';
@@ -179,10 +179,9 @@ export type RoutesManifest<
 const asRouteComponent = (c: ComponentType<any>): AnyComponent<any> =>
   c as AnyComponent<any>;
 
-// preact-iso's `lazy()` returns a wrapper whose component-type generic is
-// loose. We know the underlying default export conforms to `ViewProps` (or to
-// our layout-group wrapper which renders an inner Router); assert that here so
-// `FlatRoute.component` stays strongly typed.
+// A user module's default export is a component of any props. A route's view
+// receives `ViewProps`; assert that here so `FlatRoute.component` stays
+// strongly typed.
 const asViewComponent = (c: ComponentType<any>): ComponentType<ViewProps> =>
   c as ComponentType<ViewProps>;
 
@@ -216,21 +215,20 @@ function preloadLevel(
   return undefined;
 }
 
-// preact-iso's `lazy`, registered for preloading. `inside` continues into the
+// A lazily loaded route component, registered for preloading. `inside` continues into the
 // Router the loaded component renders, when it renders one.
 function lazyRoute(
   load: () => Promise<{ default: ComponentType<any> }>,
   inside?: (rest: string) => Promise<unknown> | undefined
 ): ComponentType<ViewProps> {
-  const loaded = lazy(load);
-  const component = asViewComponent(loaded);
+  const { component, preload } = lazyRouteModule(load);
   // Once loaded there is nothing to wait for, so a warm route preloads
   // synchronously (a server settles every request through here).
   let ready = false;
   preloaders.set(component, (rest) =>
     ready
       ? inside?.(rest)
-      : loaded.preload().then(() => {
+      : preload().then(() => {
           ready = true;
           return inside?.(rest);
         })
