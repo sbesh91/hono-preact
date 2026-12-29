@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { serverLoaderValidationPlugin } from '../index.js';
+import { serverLoaderValidationPlugin } from '../server-loader-validation.js';
 import type { Plugin } from 'vite';
 
 type TransformFn = (code: string, id: string) => void;

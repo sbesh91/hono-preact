@@ -1,7 +1,7 @@
 import preact from '@preact/preset-vite';
 import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
-import { serverOnlyPlugin } from '../../../index.js';
+import { serverOnlyPlugin } from '../../../server-only.js';
 
 // Minimal fixture vite config used by the build-bundle-leak test.
 //

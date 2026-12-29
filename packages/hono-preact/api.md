@@ -1852,18 +1852,6 @@ export type ClientAssetSource = () => string | Uint8Array | Promise<string | Uin
 export type ClientAssets = Record<string, ClientAssetSource>;
 ```
 
-### GENERATED_CORE_APP_RELATIVE
-
-```ts
-export declare const GENERATED_CORE_APP_RELATIVE = "node_modules/.vite/hono-preact/core-app.tsx";
-```
-
-### GENERATED_ENTRY_WRAPPER_RELATIVE
-
-```ts
-export declare const GENERATED_ENTRY_WRAPPER_RELATIVE = "node_modules/.vite/hono-preact/server-entry.tsx";
-```
-
 ### HonoPreactAdapter
 
 ```ts
@@ -1886,70 +1874,10 @@ export interface HonoPreactAdapterContext {
 }
 ```
 
-### VIRTUAL_CLIENT_ENTRY_ID
-
-```ts
-export declare const VIRTUAL_CLIENT_ENTRY_ID = "virtual:hono-preact/client";
-```
-
-### VITE_ROOT_ACCESSOR
-
-```ts
-export declare const VITE_ROOT_ACCESSOR: unique symbol;
-```
-
-### clientEntryPlugin
-
-```ts
-export declare function clientEntryPlugin(opts: ClientEntryPluginOptions): Plugin;
-```
-
-### generatedCoreAppAbsPath
-
-```ts
-export declare function generatedCoreAppAbsPath(cwd?: string): string;
-```
-
-### generatedEntryWrapperAbsPath
-
-```ts
-export declare function generatedEntryWrapperAbsPath(cwd?: string): string;
-```
-
-### guardStripPlugin
-
-```ts
-export declare function guardStripPlugin(): Plugin;
-```
-
 ### honoPreact
 
 ```ts
 export declare function honoPreact(options: HonoPreactOptions): Plugin[];
-```
-
-### moduleKeyPlugin
-
-```ts
-export declare function moduleKeyPlugin(): Plugin;
-```
-
-### serverEntryPlugin
-
-```ts
-export declare function serverEntryPlugin(opts: ServerEntryPluginOptions): Plugin;
-```
-
-### serverLoaderValidationPlugin
-
-```ts
-export declare function serverLoaderValidationPlugin(): Plugin;
-```
-
-### serverOnlyPlugin
-
-```ts
-export declare function serverOnlyPlugin(): Plugin;
 ```
 
 ## hono-preact/adapter-cloudflare
@@ -2111,15 +2039,6 @@ export type BuildParams<Path extends string> = Path extends `${string}:${infer P
 
 ```ts
 type ChannelPrimitive = string | number | boolean | null;
-```
-
-### ClientEntryPluginOptions
-
-```ts
-export interface ClientEntryPluginOptions {
-    routes: string;
-    cssGlobal?: string;
-}
 ```
 
 ### DefineActionOptions
@@ -2639,15 +2558,6 @@ type RoomRefShape<Incoming, Outgoing, State, Params> = {
 };
 ```
 
-### RootRef
-
-```ts
-export interface RootRef {
-    set(userConfig: Pick<UserConfig, 'root'>): string;
-    get(): string;
-}
-```
-
 ### RoutePattern
 
 ```ts
@@ -2698,22 +2608,6 @@ type SerializeObject<T> = Flatten<{
 } & {
     [K in keyof T as undefined extends T[K] ? IsDropped<T[K]> extends true ? never : K : never]?: Serialize<T[K]>;
 }>;
-```
-
-### ServerEntryPluginOptions
-
-```ts
-export interface ServerEntryPluginOptions {
-    layout: string;
-    routes: string;
-    api: string;
-    appConfig: string;
-    serverDir: string;
-    adapter: HonoPreactAdapter;
-    rootRef?: RootRef;
-    cssGlobal?: string;
-    assetNames?: readonly string[];
-}
 ```
 
 ### ServerMiddlewareFn
