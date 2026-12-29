@@ -116,20 +116,25 @@ describe('action internals', () => {
     expect(internals.inFlight().map((s) => s.payload.title)).toEqual(['b']);
   });
 
-  it('ends every listener inside one wrapper', async () => {
+  it('reverts every listener inside one wrapper, and settles without it', async () => {
     const { result, internals } = mount();
     const order: string[] = [];
-    const wrapEnd = vi.fn((run: () => void) => {
+    const wrapRevert = vi.fn((run: () => void) => {
       order.push('open');
       run();
       order.push('close');
     });
-    internals.subscribe({ begin() {}, end: () => order.push('1'), wrapEnd });
-    internals.subscribe({ begin() {}, end: () => order.push('2'), wrapEnd });
+    internals.subscribe({ begin() {}, end: () => order.push('1'), wrapRevert });
+    internals.subscribe({ begin() {}, end: () => order.push('2'), wrapRevert });
     await act(() => void result.current.mutate({ title: 'a' }));
     await sent[0]!.answer(answers.success());
+    expect(order).toEqual(['1', '2']);
+
+    order.length = 0;
+    await act(() => void result.current.mutate({ title: 'b' }));
+    await sent[1]!.answer(answers.error());
     expect(order).toEqual(['open', '1', '2', 'close']);
-    expect(wrapEnd).toHaveBeenCalledTimes(1);
+    expect(wrapRevert).toHaveBeenCalledTimes(1);
   });
 
   it('stops announcing after unsubscribe', async () => {

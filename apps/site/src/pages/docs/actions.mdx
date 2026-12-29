@@ -387,7 +387,9 @@ const publish = useAction(serverActions.publish, {
 });
 ```
 
-An error thrown inside `onMutate` or `onSuccess` counts as a failure too: `mutate` resolves to the `error` arm and `onError` runs.
+With a `schema`, callbacks receive its output, so a coerced number is a number. Without one, they receive the payload as it was submitted: a form gives strings, and a repeated field with one value is not an array.
+
+An error your own callback throws is a bug to surface, not a result. If `onMutate` throws, nothing is sent and the submission fails like any other. If `onSuccess` or `onError` throws, `mutate` rejects with that error. The server has already saved by the time `onSuccess` runs, so `invalidate` still applies and `error` stays unset.
 
 ### Return value
 

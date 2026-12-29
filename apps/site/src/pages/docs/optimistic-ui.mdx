@@ -53,8 +53,8 @@ There are two pieces:
 | -------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------- |
 | `action`             | the value `useAction` returns | The submissions to follow. It can come from a parent, so a child can show changes its parent's form made. |
 | `base`               | `TBase`                       | The confirmed value, usually loader data.                                                                 |
-| `apply`              | `(current, payload) => TBase` | Returns `current` with one submission applied. `payload` has the action's payload type.                   |
-| `options.transition` | `boolean`                     | Runs the server's answer in a [view transition](#view-transitions).                                       |
+| `apply`              | `(current, payload) => TBase` | Returns `current` with one submission applied. `payload` is what the action's callbacks receive.          |
+| `options.transition` | `boolean`                     | Animates a failed change as it leaves, in a [view transition](#view-transitions).                         |
 
 It returns a `ReadonlySignal<TBase>`: `base` with `apply` run once for each submission, oldest first. On the server it holds `base`.
 
@@ -125,6 +125,8 @@ const visible = useOptimistic(removeTask, added.value, (list, { id }) =>
 ```
 
 Every `addTask` change applies before every `removeTask` change, whatever order they were sent in.
+
+The second call cannot tell a new optimistic change in its `base` from fresh data. So a successful removal that is still waiting for its refetch shows its row again if `addTask` is submitted in that moment, until the refetch lands. If your users make both changes in quick succession, use one action with the operation in its payload.
 
 ### Narrowing re-renders
 
@@ -216,13 +218,13 @@ function retry(message: { text: string }) {
 
 ## View transitions
 
-Pass `transition: true` to animate the server's answer with [`document.startViewTransition`](https://developer.mozilla.org/en-US/docs/Web/API/Document/startViewTransition):
+Pass `transition: true` to animate a failed or cancelled change as it leaves, with [`document.startViewTransition`](https://developer.mozilla.org/en-US/docs/Web/API/Document/startViewTransition):
 
 ```tsx
 const movies = useOptimistic(addMovie, base, apply, { transition: true });
 ```
 
-The first optimistic paint is never animated, so it stays instant. One outcome starts one transition, however many values it updates. A browser without view transitions updates without the animation.
+The optimistic paint is never animated, so it stays instant, and a success changes nothing on screen. One failure starts one transition, however many values it updates. A browser without view transitions updates without the animation.
 
 Give a row its own animation with `view-transition-name`. See [View Transitions](/docs/view-transitions) for named elements and lifecycle hooks.
 

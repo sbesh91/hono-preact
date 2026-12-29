@@ -39,6 +39,8 @@ export type SentRequest = {
   readonly aborted: boolean;
   /** Answer the request, then let the resulting work finish. */
   answer(response: Response): Promise<void>;
+  /** Answer the request outside `act`, so renders keep their real order. */
+  answerNow(response: Response): void;
 };
 
 export const settle = () =>
@@ -65,6 +67,7 @@ export function holdRequests(): SentRequest[] {
             resolve(response);
             await settle();
           },
+          answerNow: resolve,
         });
       })
   );

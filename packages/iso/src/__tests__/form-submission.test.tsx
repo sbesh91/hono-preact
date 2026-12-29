@@ -274,6 +274,91 @@ describe('<Form> submission', () => {
     expect(sent).toHaveLength(1);
   });
 
+  it('resets when onSuccess switches the form to another action', async () => {
+    const create = uniqueStub<Task>();
+    const update = uniqueStub<Task>();
+    const switched = vi.fn();
+    function Page() {
+      const [editing, setEditing] = useState(true);
+      if (!editing) switched();
+      const creating = useAction(create);
+      const updating = useAction(update, {
+        onSuccess: () => setEditing(false),
+      });
+      return (
+        <Form action={editing ? updating : creating} reset>
+          <input name="title" />
+        </Form>
+      );
+    }
+    const { container } = render(<Page />);
+    const title = container.querySelector<HTMLInputElement>('[name=title]')!;
+    title.value = 'edited';
+    // No `act` from here on: it holds the re-render back until the submission
+    // has finished, and in a browser the re-render comes first.
+    fireEvent.submit(forms(container)[0]!);
+    await waitFor(() => expect(sent).toHaveLength(1));
+    sent[0]!.answerNow(answers.success());
+    await waitFor(() => expect(switched).toHaveBeenCalled());
+    await waitFor(() => expect(title.value).toBe(''));
+  });
+
+  /** A form whose schema rejects a short title, already past its first submit. */
+  const editedForm = async () => {
+    const schema = schemaThat(async (value) =>
+      (value as Task).title.length > 2
+        ? { value: value as Task }
+        : { issues: [{ message: 'Required', path: ['title'] }] }
+    );
+    const create = uniqueStub<Task>();
+    const update = uniqueStub<Task>();
+    let edit!: () => void;
+    function Page() {
+      const [editing, setEditing] = useState(false);
+      edit = () => setEditing(true);
+      const creating = useAction(create, { schema });
+      const updating = useAction(update, { schema });
+      return (
+        <Form action={editing ? updating : creating} reset>
+          <input name="title" />
+          <FieldError name="title" />
+        </Form>
+      );
+    }
+    const { container } = render(<Page />);
+    const title = container.querySelector<HTMLInputElement>('[name=title]')!;
+    const type = (value: string) => {
+      title.value = value;
+      fireEvent.input(title);
+    };
+    await submit(forms(container)[0]!);
+    expect(container.textContent).toBe('Required');
+    return { container, type, edit: () => edit() };
+  };
+  const pastDebounce = () =>
+    act(async () => void (await new Promise((r) => setTimeout(r, 200))));
+
+  it("does not show the old action's pending field check on the new one", async () => {
+    const { container, type, edit } = await editedForm();
+    await act(async () => type('x'));
+    await act(() => edit());
+    expect(container.textContent).toBe('');
+    await pastDebounce();
+    expect(container.textContent).toBe('');
+  });
+
+  it('does not show a field check from before the reset', async () => {
+    const { container, type } = await editedForm();
+    type('long enough');
+    fireEvent.submit(forms(container)[0]!);
+    // Typed while the schema was still validating.
+    type('long enough!');
+    await waitFor(() => expect(sent).toHaveLength(1));
+    await sent[0]!.answer(answers.success());
+    await pastDebounce();
+    expect(container.textContent).toBe('');
+  });
+
   it('follows a changed action and drops the old field errors', async () => {
     const create = uniqueStub<Task>();
     const update = uniqueStub<Task>();

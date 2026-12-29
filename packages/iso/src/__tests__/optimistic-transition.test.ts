@@ -53,7 +53,7 @@ describe('useOptimistic transition option', () => {
     expect(spy).not.toHaveBeenCalled();
   });
 
-  it('wraps settle and revert when transition is true, but not the initial mutate', () => {
+  it('wraps only a revert when transition is true', () => {
     const { action, begin: dispatch } = manualAction<number>();
     const spy = makeSvtSpy();
     document.startViewTransition = spy;
@@ -70,13 +70,13 @@ describe('useOptimistic transition option', () => {
     // mutate path: no transition
     expect(spy).not.toHaveBeenCalled();
     act(() => handle.settle());
-    expect(spy).toHaveBeenCalledTimes(1);
+    // A settle changes nothing on screen, so there is nothing to animate.
+    expect(spy).not.toHaveBeenCalled();
     act(() => {
       const handle2 = dispatch(3);
       handle2.revert();
     });
-    // mutate (no), revert (yes) => one more call
-    expect(spy).toHaveBeenCalledTimes(2);
+    expect(spy).toHaveBeenCalledTimes(1);
   });
 
   it('no-ops gracefully when startViewTransition is unavailable', () => {

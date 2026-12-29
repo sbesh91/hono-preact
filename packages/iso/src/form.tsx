@@ -178,6 +178,16 @@ function ActionValueForm<TPayload, TResult, TDenyData>({
   // Sequence guard so a stale async revalidation cannot overwrite a newer one.
   const inputSeq = useRef(0);
 
+  // Drops a revalidation that is waiting or running, so it cannot overwrite what
+  // happens next.
+  const cancelRevalidation = () => {
+    inputSeq.current += 1;
+    if (debounceTimerRef.current !== null) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+  };
+
   // Clear the debounce timer on unmount so a pending revalidation cannot call
   // setClientErrors after the component has been torn down.
   useEffect(
@@ -193,7 +203,7 @@ function ActionValueForm<TPayload, TResult, TDenyData>({
   const identityRef = useRef(identity);
   if (identityRef.current !== identity) {
     identityRef.current = identity;
-    inputSeq.current += 1;
+    cancelRevalidation();
     hasSubmittedRef.current = false;
     setClientErrors(NO_ERRORS);
     setSubmitErrors(null);
@@ -240,21 +250,13 @@ function ActionValueForm<TPayload, TResult, TDenyData>({
     submittingRef.current = true;
     // Validating mode begins at first submit.
     hasSubmittedRef.current = true;
-    // Invalidate any in-flight debounced revalidation. A debounce whose timer
-    // has already fired but whose async validate has not resolved yet will see
-    // its captured seq become stale and bail without calling setClientErrors,
-    // so the submit's own state writes always win.
-    inputSeq.current += 1;
-    // Cancel any pending debounced revalidation.
-    if (debounceTimerRef.current !== null) {
-      clearTimeout(debounceTimerRef.current);
-      debounceTimerRef.current = null;
-    }
+    cancelRevalidation();
 
     const formEl = e.currentTarget as HTMLFormElement;
     const body = new FormData(formEl);
     const payload = collectFormData(body) as TPayload;
     const submittedTo = identityRef.current;
+    const fields = resetRef.current;
 
     let started = false;
     let result: MutateResult<TResult, TDenyData>;
@@ -264,6 +266,8 @@ function ActionValueForm<TPayload, TResult, TDenyData>({
         onStart: () => {
           started = true;
           setPending(true);
+          // The user may have typed while the schema was validating.
+          cancelRevalidation();
           setClientErrors(NO_ERRORS);
         },
       });
@@ -272,12 +276,11 @@ function ActionValueForm<TPayload, TResult, TDenyData>({
       setPending(false);
     }
 
-    // The form moved on to another action while this one ran.
+    // Before the check below: `onSuccess` often switches the action itself, and
+    // the next one must not start with this one's values.
+    if (result.kind === 'success' && fields) resetFormFields(formEl, fields);
+    // The form moved on to another action, whose errors these are not.
     if (identityRef.current !== submittedTo) return;
-    if (result.kind === 'success') {
-      const fields = resetRef.current;
-      if (fields) resetFormFields(formEl, fields);
-    }
     if (result.kind === 'aborted') return;
     const issues =
       result.kind === 'deny' && result.deny.issues

@@ -48,7 +48,7 @@ describe('runSchemaGate: proceed', () => {
       signal: undefined,
       recorder: r,
     });
-    expect(decision).toEqual({ kind: 'proceed' });
+    expect(decision).toEqual({ kind: 'proceed', payload });
     expect(r.recorded).toBe(false);
     expect(stored()).toBeNull();
   });
@@ -105,7 +105,7 @@ describe('runSchemaGate: fails open', () => {
         signal: undefined,
         recorder: r,
       });
-      expect(decision).toEqual({ kind: 'proceed' });
+      expect(decision).toEqual({ kind: 'proceed', payload });
       expect(r.recorded).toBe(false);
     } finally {
       warn.mockRestore();

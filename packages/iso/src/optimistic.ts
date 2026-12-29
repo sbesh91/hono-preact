@@ -18,10 +18,11 @@ const asActive = <TPayload>(
 
 export type UseOptimisticOptions = {
   /**
-   * When true, the settle and revert paths are wrapped in
-   * `document.startViewTransition`. The initial optimistic update is never
-   * wrapped (it must paint same-frame). Falls back to a synchronous update
-   * when `document.startViewTransition` is unavailable.
+   * When true, a change that fails or is cancelled leaves inside
+   * `document.startViewTransition`. The optimistic update itself is never
+   * wrapped (it must paint same-frame), and a success changes nothing on screen.
+   * Falls back to a synchronous update when `document.startViewTransition` is
+   * unavailable.
    */
   transition?: boolean;
 };
@@ -196,8 +197,8 @@ export function useOptimistic<TPayload, TResult, TDenyData, TBase>(
       begin(submission) {
         queue.value = [...queue.peek(), asActive(submission)];
       },
-      // Read the queue here and not before `wrapEnd`: a view transition runs
-      // this a frame or more later, and by then another submission may have
+      // Read the queue here and not before `wrapRevert`: a view transition
+      // runs this a frame or more later, and by then another submission may have
       // joined or ended.
       end(id, outcome) {
         queue.value =
@@ -208,7 +209,7 @@ export function useOptimistic<TPayload, TResult, TDenyData, TBase>(
                 .map((e) => (e.id === id ? { ...e, status: 'ready' } : e));
       },
       // A getter, since `transition` can change between submissions.
-      get wrapEnd() {
+      get wrapRevert() {
         return transitionRef.current ? runInTransition : undefined;
       },
     };

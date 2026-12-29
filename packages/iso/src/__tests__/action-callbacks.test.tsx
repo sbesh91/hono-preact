@@ -5,6 +5,7 @@ import {
   cleanup,
   fireEvent,
   render,
+  renderHook,
   waitFor,
 } from '@testing-library/preact';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
@@ -14,7 +15,9 @@ import {
   type UseActionResult,
 } from '../action.js';
 import { Form } from '../form.js';
+import { getActionInternals } from '../internal/action-internals.js';
 import { useOptimistic } from '../optimistic.js';
+import { ReloadContext } from '../reload-context.js';
 import {
   answers,
   holdRequests,
@@ -53,8 +56,14 @@ function renderList(options: UseActionOptions<Payload, Result>) {
       </Form>
     );
   }
-  const { container } = render(<List />);
+  const reload = vi.fn();
+  const { container } = render(
+    <ReloadContext.Provider value={{ reload, reloading: false }}>
+      <List />
+    </ReloadContext.Provider>
+  );
   return {
+    reload,
     get action() {
       return action;
     },
@@ -167,16 +176,32 @@ describe('a callback that throws', () => {
     expect(list.action.pending).toBe(false);
   });
 
-  it('keeps the settled entry and unlocks the form when onSuccess throws', async () => {
-    const list = renderList({ onSuccess: failsWith('bug in onSuccess') });
-    await list.submit();
-    expect(list.fieldset.disabled).toBe(true);
-    await sent[0]!.answer(answers.success());
+  it('still invalidates, and rejects mutate, when onSuccess throws', async () => {
+    const onError = vi.fn();
+    const rejection = catchRejection();
+    try {
+      const list = renderList({
+        invalidate: { refetchActive: true },
+        onSuccess: failsWith('bug in onSuccess'),
+        onError,
+      });
+      await list.submit();
+      expect(list.fieldset.disabled).toBe(true);
+      await sent[0]!.answer(answers.success());
 
-    expect(list.rows).toEqual(['saved', 'a']);
-    expect(list.fieldset.disabled).toBe(false);
-    expect(list.action.pending).toBe(false);
-    expect(list.action.error?.message).toBe('bug in onSuccess');
+      expect(list.reload).toHaveBeenCalledOnce();
+      expect(list.rows).toEqual(['saved', 'a']);
+      expect(list.fieldset.disabled).toBe(false);
+      expect(list.action.pending).toBe(false);
+      // The server saved it, so nothing may report a failed mutation.
+      expect(list.action.error).toBeNull();
+      expect(onError).not.toHaveBeenCalled();
+      expect(rejection.seen).toEqual([
+        expect.objectContaining({ message: 'bug in onSuccess' }),
+      ]);
+    } finally {
+      rejection.restore();
+    }
   });
 
   it('reverts the entry and unlocks the form when onError throws', async () => {
@@ -195,5 +220,137 @@ describe('a callback that throws', () => {
     } finally {
       rejection.restore();
     }
+  });
+});
+
+describe('a submission that outlives a render', () => {
+  const heldSchema = <T,>(output: (value: unknown) => T) => {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const schema: StandardSchemaV1<unknown, T> = {
+      '~standard': {
+        version: 1,
+        vendor: 'test',
+        validate: async (value) => {
+          await held;
+          return { value: output(value) };
+        },
+      },
+    };
+    return { schema, release };
+  };
+
+  it('goes to the action it was submitted to when the action changes during validation', async () => {
+    const { schema, release } = heldSchema((value) => value as Payload);
+    const create = uniqueStub<Payload>();
+    const update = uniqueStub<Payload>();
+    const created = vi.fn();
+    const updated = vi.fn();
+    const { result, rerender } = renderHook(
+      ({ editing }: { editing: boolean }) =>
+        useAction(editing ? update : create, {
+          schema,
+          onSuccess: editing ? updated : created,
+        }),
+      { initialProps: { editing: false } }
+    );
+    const submittedTo = getActionInternals(result.current.mutate).action;
+    void result.current.mutate({ title: 'a' });
+    rerender({ editing: true });
+    release();
+    await waitFor(() => expect(sent).toHaveLength(1));
+
+    const { action } = JSON.parse(String(sent[0]!.init.body));
+    expect(action).toBe(submittedTo);
+    await sent[0]!.answer(answers.success());
+    expect(created).toHaveBeenCalledOnce();
+    expect(updated).not.toHaveBeenCalled();
+  });
+
+  it('sends nothing when the component unmounts during validation', async () => {
+    const { schema, release } = heldSchema((value) => value as Payload);
+    const { result, unmount } = renderHook(() =>
+      useAction(uniqueStub<Payload>(), { schema })
+    );
+    const outcome = result.current.mutate({ title: 'a' });
+    unmount();
+    release();
+    expect((await outcome).kind).toBe('aborted');
+    expect(sent).toHaveLength(0);
+  });
+
+  it('is not pending while only validation is running', async () => {
+    const { schema, release } = heldSchema((value) => value as Payload);
+    const stub = uniqueStub<Payload>();
+    const { result, rerender } = renderHook(
+      ({ validate }: { validate: boolean }) =>
+        useAction(stub, { schema: validate ? schema : undefined }),
+      { initialProps: { validate: false } }
+    );
+    await act(async () => void result.current.mutate({ title: 'sent' }));
+    rerender({ validate: true });
+    await act(async () => void result.current.mutate({ title: 'validating' }));
+    await sent[0]!.answer(answers.success());
+    expect(result.current.pending).toBe(false);
+    release();
+    await waitFor(() => expect(sent).toHaveLength(2));
+  });
+
+  it('clears an older error when an overlapping stream ends without a result', async () => {
+    const stub = uniqueStub<Payload>();
+    const { result } = renderHook(() => useAction(stub));
+    await act(async () => {
+      void result.current.mutate({ title: 'a' });
+      void result.current.mutate({ title: 'b' });
+    });
+    await sent[0]!.answer(answers.error());
+    expect(result.current.error?.message).toBe('boom');
+    await sent[1]!.answer(answers.emptyStream());
+    // The stream decoder loads on first use.
+    await waitFor(() => expect(result.current.error).toBeNull());
+  });
+
+  it('gives callbacks and projections the schema output, and sends the raw form', async () => {
+    type Order = { count: number; tags: string[] };
+    const schema: StandardSchemaV1<unknown, Order> = {
+      '~standard': {
+        version: 1,
+        vendor: 'test',
+        validate: (value) => {
+          const raw = value as { count: string; tags: string | string[] };
+          return {
+            value: { count: Number(raw.count), tags: [raw.tags].flat() },
+          };
+        },
+      },
+    };
+    const onMutate = vi.fn();
+    const onSuccess = vi.fn();
+    const stub = uniqueStub<Order>();
+    let shown: readonly Order[] = [];
+    function OrderForm() {
+      const action = useAction(stub, { schema, onMutate, onSuccess });
+      shown = useOptimistic(action, [] as Order[], (list, order) => [
+        ...list,
+        order,
+      ]).value;
+      return (
+        <Form action={action}>
+          <input name="count" value="5" />
+          <input name="tags" value="red" />
+        </Form>
+      );
+    }
+    const { container } = render(<OrderForm />);
+    await act(async () => {
+      fireEvent.submit(container.querySelector('form')!);
+      await waitFor(() => expect(sent).toHaveLength(1));
+    });
+    const order = { count: 5, tags: ['red'] };
+    expect(shown).toEqual([order]);
+    expect(onMutate).toHaveBeenCalledWith(order);
+    expect((sent[0]!.init.body as FormData).get('count')).toBe('5');
+    await sent[0]!.answer(answers.success({ id: 1 }));
+    expect(onSuccess).toHaveBeenCalledWith({ id: 1 }, order);
   });
 });

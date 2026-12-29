@@ -1,15 +1,8 @@
 // @vitest-environment happy-dom
 /**
- * P1-3 mutation check: `useOptimistic().settle()` captures `queue.signal.value`
- * BEFORE `runWithTransition`, then writes `current.map(...)` from inside the
- * deferred mutator, clobbering anything enqueued in between. `revert` reads
- * FRESH inside the mutator and is immune.
- *
- * The existing suite (`optimistic-transition.test.ts:31-38`, `:57-64`) stubs
- * `document.startViewTransition` so the callback runs SYNCHRONOUSLY, which is
- * not a behaviour any browser has -- the spec runs the update callback in a
- * later "update the DOM" step. That synchronous stub is exactly why the
- * existing suite is green. The stub below genuinely DEFERS.
+ * `useOptimistic` with `transition: true` under a `startViewTransition` that
+ * runs its callback later, as browsers do. A stub that runs it at once hides
+ * every ordering bug between an outcome and the queue write it causes.
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { render, act } from '@testing-library/preact';
@@ -69,34 +62,38 @@ function Probe({ base }: { base: string[] }) {
   return <span>{value.value.join('|')}</span>;
 }
 
-describe('P1-3 useOptimistic settle() pre-transition snapshot', () => {
-  it('S1: a mutation enqueued between settle() and the deferred flush survives', async () => {
+describe('useOptimistic outcomes under a deferred view transition', () => {
+  it('keeps a submission that starts between a revert and its transition', async () => {
     const { container } = render(<Probe base={BASE_1} />);
-    expect(container.textContent).toBe('server');
-
     let hx!: ManualSubmission;
     act(() => {
       hx = h.begin('x');
     });
-    expect(container.textContent).toBe('server|x');
-
-    // settle() parks its mutator...
-    act(() => hx.settle());
-    // ...and a second optimistic mutation lands before the frame flushes.
+    act(() => hx.revert());
     act(() => {
       h.begin('y');
     });
-    expect(container.textContent).toBe('server|x|y');
-
     await act(async () => {
       await flushTransitions();
     });
-
-    // 'y' is still pending: it must not be erased by x's settle.
-    expect(container.textContent).toBe('server|x|y');
+    expect(container.textContent).toBe('server|y');
   });
 
-  it('S2: two concurrent settles in the same frame both reach `ready` (loser is not stuck active forever)', async () => {
+  it('drops a settled entry when the base changes in the same tick', async () => {
+    const { container, rerender } = render(<Probe base={BASE_1} />);
+    let hx!: ManualSubmission;
+    act(() => {
+      hx = h.begin('saved-x');
+    });
+    act(() => hx.settle());
+    rerender(<Probe base={BASE_2} />);
+    await act(async () => {
+      await flushTransitions();
+    });
+    expect(container.textContent).toBe('server|saved-x');
+  });
+
+  it('drops both of two entries that settled in the same frame', async () => {
     const { container, rerender } = render(<Probe base={BASE_1} />);
 
     let hx!: ManualSubmission;
@@ -109,7 +106,6 @@ describe('P1-3 useOptimistic settle() pre-transition snapshot', () => {
     });
     expect(container.textContent).toBe('server|x|y');
 
-    // Both settle in the same frame, before either mutator has run.
     act(() => hx.settle());
     act(() => hy.settle());
 

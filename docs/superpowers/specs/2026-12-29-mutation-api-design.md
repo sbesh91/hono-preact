@@ -49,6 +49,10 @@ each. `UseActionResult` keeps `mutate`, `pending`, `error` and `data`.
 - `onError` receives the failing arm that `mutate` resolves to: `deny`, `error`
   or `aborted`. It does not run when the client `schema` rejects the payload,
   because nothing was submitted.
+- With a `schema`, callbacks and projections receive its output. The request
+  carries the raw payload, which the server validates itself.
+- A submission keeps the action and options it started with, even if a render
+  changes them during validation. Unmounting during validation cancels it.
 - `pending` is true while any submission from this hook is in flight.
 - `error` and `data` describe the submission that finished last. `error` clears
   when a new submission starts, and a cancelled submission sets neither.
@@ -78,10 +82,12 @@ first. `apply`'s payload type comes from the action.
   hook value. One that mounts mid-flight includes the submissions still running.
 - Projections compose: the signal's value can be the `base` of another. They
   apply in nesting order, not submission order. Actions that set opposite values
-  on one field should be one action with the value in its payload.
-- `transition: true` wraps settling and reverting in a view transition; the
-  first optimistic paint is never wrapped. One outcome starts at most one view
-  transition, however many projections it updates.
+  on one field should be one action with the value in its payload. A new
+  submission in the inner projection counts as a `base` change for the outer
+  one, so it also drops the outer one's successful entries.
+- `transition: true` wraps reverting in a view transition. The optimistic paint
+  is never wrapped, and settling changes nothing on screen. One outcome starts at
+  most one view transition, however many projections it updates.
 - On the server the signal holds `base`.
 
 ### `<Form>`
@@ -94,7 +100,8 @@ reset?: boolean | (keyof TPayload & string)[];
 `onSuccess`, `onError`, `invalidate` and `schema` are not props of `<Form>`.
 Passing a stub is the same as passing `useAction(stub)`.
 
-- `reset` runs after a successful submission. `true` resets the whole form; an
+- `reset` runs after a successful submission, also when `onSuccess` switched the
+  form to another action. `true` resets the whole form; an
   array resets the named fields.
 - A form locks its fieldset while its own submission runs. Other forms using the
   same action stay enabled.
@@ -137,9 +144,10 @@ the payload.
 On success, in order: record the result for `useActionResult`, settle the
 projections, run `onSuccess`, apply `invalidate`, reset the form. On failure:
 record the result unless the submission was cancelled, revert the projections,
-set `error` unless cancelled, run `onError`. An error thrown by `onMutate` or
-`onSuccess` is a failure too. An error thrown by `onError` rejects `mutate`. In
-every case `pending` clears and the form unlocks.
+set `error` unless cancelled, run `onError`. An error thrown by `onMutate` is a
+failure too, because nothing was sent. An error thrown by `onSuccess` or
+`onError` rejects `mutate`; the server has saved by the time `onSuccess` runs, so
+`invalidate` still applies and no failure is reported. In every case `pending` clears and the form unlocks.
 
 A response that is not an action envelope is an `error` for both callers. The
 form keeps what the user typed.

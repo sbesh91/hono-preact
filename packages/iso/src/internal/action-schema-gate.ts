@@ -10,13 +10,14 @@ import type { ActionOutcomeRecorder } from './action-outcome-recorder.js';
 /**
  * What the client-side schema gate decided.
  *
- * `proceed` is the only arm that lets `mutate` continue; the other two are
+ * `proceed` is the only arm that lets `mutate` continue. Its payload is the
+ * schema's output, or the input when the gate failed open. The other two are
  * terminal and carry everything the caller needs to build its `MutateResult`.
  * A union rather than a nullable so the aborted and denied cases stay distinct
  * -- they settle to different `kind`s and only one of them sets error state.
  */
-export type SchemaGateDecision =
-  | { kind: 'proceed' }
+export type SchemaGateDecision<TPayload> =
+  | { kind: 'proceed'; payload: TPayload }
   | { kind: 'aborted' }
   | { kind: 'denied'; message: string; issues: ValidationIssue[] };
 
@@ -46,7 +47,7 @@ export async function runSchemaGate<TPayload>(options: {
   payload: TPayload;
   signal: AbortSignal | undefined;
   recorder: ActionOutcomeRecorder;
-}): Promise<SchemaGateDecision> {
+}): Promise<SchemaGateDecision<TPayload>> {
   const { schema, payload, signal, recorder } = options;
 
   let validated: ValidationResult<TPayload> | undefined;
@@ -87,5 +88,5 @@ export async function runSchemaGate<TPayload>(options: {
     };
   }
 
-  return { kind: 'proceed' };
+  return { kind: 'proceed', payload: validated ? validated.value : payload };
 }

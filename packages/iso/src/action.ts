@@ -473,28 +473,51 @@ export function useAction<
   const submit = useCallback<
     ActionInternals<TPayload, TResult, TDenyData>['submit']
   >(async (payload, opts) => {
+    // One submission keeps the action and options it started with, even when a
+    // render changes them while it runs.
+    const currentStub = stubRef.current;
+    const currentOptions = optionsRef.current;
+
+    // Created before validation, so an unmount cancels a submission that is
+    // still being validated.
+    const controller = new AbortController();
+    inflightRef.current.add(controller);
+    const onCallerAbort = () => controller.abort();
+    if (opts?.signal) {
+      if (opts.signal.aborted) controller.abort();
+      else opts.signal.addEventListener('abort', onCallerAbort);
+    }
+    const release = () => {
+      inflightRef.current.delete(controller);
+      opts?.signal?.removeEventListener('abort', onCallerAbort);
+    };
+
+    // What callbacks and projections receive. The request carries the raw
+    // `payload`, which the server validates itself.
+    let typedPayload = payload;
+
     // Client pre-validation gate: see `internal/action-schema-gate.ts`.
     // The `!aborted` guard is load-bearing: a signal that was already
     // aborted before mutate was called must fall through to the request
     // path, which unwinds the abort through the in-flight machinery.
-    const gateStub = stubRef.current;
-    const schema = optionsRef.current?.schema;
-    if (schema && !opts?.signal?.aborted) {
+    const schema = currentOptions?.schema;
+    if (schema && !controller.signal.aborted) {
       const decision = await runSchemaGate({
         schema,
         payload,
-        signal: opts?.signal,
+        signal: controller.signal,
         recorder: createActionOutcomeRecorder(
-          gateStub.__module,
-          gateStub.__action,
+          currentStub.__module,
+          currentStub.__action,
           payload
         ),
       });
+      if (decision.kind !== 'proceed') release();
       if (decision.kind === 'aborted') {
         return {
           ok: false,
           kind: 'aborted',
-          error: toError(opts?.signal?.reason),
+          error: toError(opts?.signal?.reason ?? controller.signal.reason),
         };
       }
       if (decision.kind === 'denied') {
@@ -515,29 +538,13 @@ export function useAction<
           },
         };
       }
+      typedPayload = decision.payload;
     }
-
-    const controller = new AbortController();
-    inflightRef.current.add(controller);
-    const onCallerAbort = () => controller.abort();
-    if (opts?.signal) {
-      if (opts.signal.aborted) controller.abort();
-      else opts.signal.addEventListener('abort', onCallerAbort);
-    }
-
-    // Drop this submission, and stay pending while any other is in flight.
-    const finish = () => {
-      inflightRef.current.delete(controller);
-      setPending(inflightRef.current.size > 0);
-    };
 
     setPending(true);
     setError(null);
     opts?.onStart?.();
-    const endSubmission = channel.begin(payload);
-
-    const currentStub = stubRef.current;
-    const currentOptions = optionsRef.current;
+    const endSubmission = channel.begin(typedPayload);
 
     const target =
       typeof window !== 'undefined'
@@ -545,6 +552,9 @@ export function useAction<
         : '/';
 
     let finalResult: Serialize<TResult> | undefined;
+    // What the app's `onSuccess` threw. The server has saved by then, so it is
+    // rethrown at the end and never reported as a failed mutation.
+    const callbackErrors: unknown[] = [];
     // Set by the deny sink below, read by `failure` after the invocation
     // unwinds. A deny still THROWS (that is what keeps `error` state and
     // `onError` firing, and what unwinds past `applyInvalidate`); this local
@@ -570,9 +580,21 @@ export function useAction<
       currentStub.__action,
       payload
     );
+    const succeed = (result: Serialize<TResult>) => {
+      recorder.success(result);
+      endSubmission('settled');
+      setData(result);
+      setError(null);
+      finalResult = result;
+      try {
+        currentOptions?.onSuccess?.(result, typedPayload);
+      } catch (e) {
+        callbackErrors.push(e);
+      }
+    };
     beginSubmit(currentStub.__module, currentStub.__action);
     try {
-      currentOptions?.onMutate?.(payload);
+      currentOptions?.onMutate?.(typedPayload);
 
       let response: Response;
       const fd =
@@ -621,12 +643,7 @@ export function useAction<
           throw streamError;
         }
         if (resultValue !== undefined) {
-          recorder.success(resultValue);
-          endSubmission('settled');
-          setData(resultValue);
-          setError(null);
-          finalResult = resultValue;
-          currentOptions?.onSuccess?.(resultValue, payload);
+          succeed(resultValue);
         } else {
           // Streaming action closed without emitting a `result` event;
           // resolve with `data: undefined`. `onSuccess` is not called
@@ -635,6 +652,7 @@ export function useAction<
           // with a real value).
           finalResult = undefined;
           endSubmission('settled');
+          setError(null);
         }
       } else {
         // Uniform envelope path. All non-streaming responses carry a JSON
@@ -645,15 +663,7 @@ export function useAction<
         // navigated arm without invalidating.
         const decoded = await decodeActionResponse(response);
         const navigated = applyDecodedOutcome(decoded, {
-          success: (data) => {
-            const result = data as Serialize<TResult>;
-            recorder.success(result);
-            endSubmission('settled');
-            setData(result);
-            setError(null);
-            finalResult = result;
-            currentOptions?.onSuccess?.(result, payload);
-          },
+          success: (data) => succeed(data as Serialize<TResult>),
           navigated: () => endSubmission('settled'),
           crossOriginRedirect: (message) => {
             throw new Error(message);
@@ -701,15 +711,16 @@ export function useAction<
       }
       endSubmission('reverted');
       if (failure.kind !== 'aborted') setError(e);
-      currentOptions?.onError?.(failure, payload);
+      currentOptions?.onError?.(failure, typedPayload);
       return failure;
     } finally {
       // Here so that every way out clears `pending`, including a redirect that
       // never leaves the page and a callback that throws.
-      finish();
-      opts?.signal?.removeEventListener('abort', onCallerAbort);
+      release();
+      setPending(channel.inFlight().length > 0);
       endSubmit(currentStub.__module, currentStub.__action);
     }
+    if (callbackErrors.length > 0) throw callbackErrors[0];
     return { ok: true, kind: 'success', data: finalResult };
   }, []);
 

@@ -13,11 +13,13 @@ export type SubmissionListener<TPayload> = {
   begin(submission: Submission<TPayload>): void;
   end(id: number, outcome: SubmissionOutcome): void;
   /**
-   * Runs the `end` calls of every listener, e.g. inside a view transition. The
-   * first listener that has one wraps the whole group, so one outcome never
-   * starts two transitions that cancel each other.
+   * Runs every listener's `end` for a reverted submission, e.g. inside a view
+   * transition. The first listener that has one wraps the whole group, so one
+   * outcome never starts two transitions that cancel each other. A settled
+   * submission ends at once: the confirmed data may arrive in the same tick, and
+   * has to find the entry already settled.
    */
-  wrapEnd?(run: () => void): void;
+  wrapRevert?(run: () => void): void;
 };
 
 /** Tells listeners when a hook's submissions start and end. */
@@ -47,8 +49,10 @@ export function createSubmissionChannel<
           for (const listener of listeners)
             listener.end(submission.id, outcome);
         };
-        for (const listener of listeners) {
-          if (listener.wrapEnd) return listener.wrapEnd(run);
+        if (outcome === 'reverted') {
+          for (const listener of listeners) {
+            if (listener.wrapRevert) return listener.wrapRevert(run);
+          }
         }
         run();
       };
