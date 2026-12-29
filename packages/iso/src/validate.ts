@@ -82,7 +82,7 @@ export function mapIssuesToFields(
 /**
  * Fail-open log for when a client-side schema's validate throws or rejects: the
  * request proceeds to server-side validation rather than dead-ending. Shared by
- * `<Form schema>` and `useAction({ schema })` so the message cannot drift.
+ * submission and `<Form>`'s live revalidation so the message cannot drift.
  */
 export function logClientSchemaThrew(err: unknown): void {
   console.error(

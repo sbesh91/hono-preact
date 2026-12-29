@@ -209,14 +209,12 @@ const CommentsSection: FunctionComponent<{
   comments: CommentData[];
   taskId: string;
 }> = ({ comments, taskId }) => {
-  // Drive the optimistic list AND the form submit from the SAME action object.
-  // Passing it to <Form> is what makes <Form> call addOptimistic on submit, so
-  // the new comment paints immediately; a bare `serverActions.addComment` stub
-  // never triggers the optimistic append (that was the bug: the comment only
-  // appeared after a full reload). The optimistic entry stays applied until the
-  // loader's base value contains the server-confirmed comment on the next mount
-  // or nav; invalidate() below busts the cache so that refetch is fresh.
+  // The form submits through this action, so a posted comment paints at once.
+  // The optimistic entry stays applied until the loader's base value contains
+  // the server-confirmed comment, on the next mount or nav; `invalidate` clears
+  // the cache so that fetch is fresh.
   const addComment = useOptimisticAction(serverActions.addComment, {
+    invalidate: { clear: [commentsLoader] },
     base: comments,
     apply: (current, payload) => {
       const optimistic: CommentData = {
@@ -256,7 +254,6 @@ const CommentsSection: FunctionComponent<{
       <Form
         action={addComment}
         reset
-        invalidate={{ clear: [commentsLoader] }}
         class="space-y-2.5 border-t border-border pt-4"
       >
         <input type="hidden" name="taskId" value={taskId} />

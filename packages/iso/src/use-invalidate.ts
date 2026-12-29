@@ -61,7 +61,7 @@ function assertInvalidateShape(invalidate: unknown): void {
 
 /**
  * Reads the enclosing `ReloadContext` + `ActiveLoaderIdContext` and returns a
- * stable apply function shared by `useAction` and `<Form>`. Must be called at
+ * stable apply function. Must be called at
  * the top level of a component/hook (it uses `useContext`).
  */
 export function useInvalidate(): (

@@ -5,19 +5,15 @@ import type { DenyCode } from '../outcomes.js';
 
 /**
  * The message surfaced when a `redirect()` outcome targets another origin.
- * Verbatim in both action consumers; one source so a reword cannot desync.
  */
 export function crossOriginRedirectMessage(to: string): string {
   return `Refused cross-origin redirect to ${to}. redirect() must target a same-origin path (e.g. "/dashboard"), not an absolute URL to another origin.`;
 }
 
 /**
- * Consumer-supplied handlers for each decoded action outcome. The two callers
- * (`useAction`, `<Form>`) diverge in their side effects AND control flow
- * (useAction throws failures to a surrounding catch; `<Form>` records a result
- * and returns; `malformed` reloads vs throws), so that all lives in the sink.
- * `applyDecodedOutcome` owns only what IS shared: the dispatch over the seven
- * kinds, the same-origin redirect attempt, and the canonical messages.
+ * The handlers for each decoded action outcome. Recording a result, settling and
+ * throwing are the sink's; `applyDecodedOutcome` owns the dispatch over the
+ * seven kinds, the same-origin redirect attempt, and the canonical messages.
  */
 export interface OutcomeSink {
   /** Envelope reported `success`; `data` is the raw decoded result. */
@@ -43,10 +39,7 @@ export interface OutcomeSink {
 /**
  * Dispatch a decoded action envelope to a consumer's {@link OutcomeSink}.
  * Returns `true` when a same-origin redirect was issued, so the caller can
- * settle rather than park: both `useAction` and `<Form>` stop without
- * invalidating (useAction returns a `navigated` result; `<Form>` falls through
- * to its `finally`). Failure handling, throw or record-and-return, is entirely
- * the sink's, as is the `malformed` policy.
+ * settle without invalidating. Failure handling is entirely the sink's.
  */
 export function applyDecodedOutcome(
   decoded: DecodedEnvelope,

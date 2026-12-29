@@ -268,12 +268,12 @@ type UseActionOptionsCommon<TPayload, TChunk = never> = {
   // Chunks arrive over the wire as JSON, so the client sees `Serialize<TChunk>`.
   onChunk?: (chunk: Serialize<TChunk>) => void;
   /**
-   * Opt-in client-side Standard Schema pre-validation, the imperative parity of
-   * `<Form schema>`. Pass the SAME Standard Schema the action declares as its
+   * Opt-in client-side Standard Schema pre-validation, for `mutate` and for a
+   * `<Form>` given this action. Pass the SAME Standard Schema the action declares as its
    * `input` (author it in a shared, non-`.server` module so the browser can
    * import it); it is typed to the action's payload, so a mismatched schema is a
-   * compile error. When set, `mutate` validates the payload before the request
-   * and, on failure, rejects it locally as the same `deny(422)` the server would
+   * compile error. When set, the payload is validated before the request
+   * and, on failure, rejected locally as the same `deny(422)` the server would
    * produce (no round-trip). Fails open: if the schema's validate throws, the
    * request proceeds and the server validates authoritatively. The client never
    * coerces the sent payload; the server re-validates and coerces.

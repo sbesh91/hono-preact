@@ -277,7 +277,7 @@ export type ForProps<T> = {
 ### Form
 
 ```ts
-export declare function Form<TPayload, TResult>({ action, children, onSuccess, onError, invalidate, reset, schema, onInput: consumerOnInput, ...rest }: FormProps<TPayload, TResult>): JSX.Element;
+export declare function Form<TPayload, TResult, TDenyData = unknown>({ action, ...rest }: FormProps<TPayload, TResult, TDenyData>): JSX.Element;
 ```
 
 ### FormStatus
@@ -2214,22 +2214,16 @@ type Flatten<T> = {
 ### FormActionInput
 
 ```ts
-type FormActionInput<TPayload, TResult> = ActionRef<TPayload, TResult, never> | UseOptimisticActionResult<TPayload, TResult, unknown>;
+type FormActionInput<TPayload, TResult, TDenyData> = ActionRef<TPayload, TResult, never> | UseActionResult<TPayload, TResult, TDenyData>;
 ```
 
 ### FormProps
 
 ```ts
-export type FormProps<TPayload, TResult> = DistributiveOmit<JSX.IntrinsicElements['form'], 'action' | 'method' | 'onSubmit' | 'enctype'> & {
-    action: FormActionInput<TPayload, TResult>;
+export type FormProps<TPayload, TResult, TDenyData = unknown> = DistributiveOmit<JSX.IntrinsicElements['form'], 'action' | 'method' | 'onSubmit' | 'enctype'> & {
+    action: FormActionInput<TPayload, TResult, TDenyData>;
     children?: ComponentChildren;
-    onSuccess?: (data: Serialize<TResult>, helpers: {
-        reset: (fields?: string[]) => void;
-    }) => void;
-    onError?: (err: Error) => void;
-    invalidate?: InvalidateInput;
-    reset?: boolean;
-    schema?: StandardSchemaV1<unknown, TPayload>;
+    reset?: boolean | (keyof NoInfer<TPayload> & string)[];
 };
 ```
 

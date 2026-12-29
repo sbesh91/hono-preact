@@ -8,9 +8,10 @@ import {
   waitFor,
 } from '@testing-library/preact';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
-import { Form } from '../form.js';
+import { Form, type FormProps } from '../form.js';
 import { FieldError, useFieldErrorProps } from '../use-field-errors.js';
-import { makeActionRef } from '../action.js';
+import { makeActionRef, useAction, type ActionRef } from '../action.js';
+import { settle } from './submission-harness.js';
 import { clearLastActionResult } from '../internal/action-result-store.js';
 import { VALIDATION_ISSUES_KEY } from '../internal/contract.js';
 import { ActionResultContext } from '../action-result-context.js';
@@ -88,6 +89,25 @@ const serverDenyAction = makeActionRef(async () => ({ ok: true }), {
   __action: 'serverDeny',
 });
 
+// A form whose action validates in the browser before it submits.
+function SchemaForm<TPayload, TResult>({
+  action,
+  schema,
+  ...rest
+}: Omit<FormProps<TPayload, TResult>, 'action'> & {
+  action: ActionRef<TPayload, TResult>;
+  schema: StandardSchemaV1<unknown, TPayload>;
+}) {
+  return <Form {...rest} action={useAction(action, { schema })} />;
+}
+
+// Submitting settles over several ticks, since `useAction` loads the validator
+// on demand.
+const submit = (form: HTMLFormElement) => {
+  fireEvent.submit(form);
+  return settle();
+};
+
 // Helper: wait for the 150ms debounce to fire.
 const waitForDebounce = () =>
   act(async () => {
@@ -111,11 +131,11 @@ describe('Form client pre-validation', () => {
     }
     function OneForm() {
       return (
-        <Form action={create} schema={schema}>
+        <SchemaForm action={create} schema={schema}>
           <TitleField />
           <FieldError name="title" />
           <button type="submit">Save</button>
-        </Form>
+        </SchemaForm>
       );
     }
     const { container } = render(
@@ -126,9 +146,7 @@ describe('Form client pre-validation', () => {
     );
     const forms = container.querySelectorAll('form');
     for (const f of forms) {
-      await act(async () => {
-        fireEvent.submit(f);
-      });
+      await submit(f);
     }
 
     const errs = container.querySelectorAll('[data-field-error="title"]');
@@ -147,30 +165,26 @@ describe('Form client pre-validation', () => {
   it('blocks the POST and shows field errors when invalid', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
     const { getByText, container } = render(
-      <Form action={create} schema={schema}>
+      <SchemaForm action={create} schema={schema}>
         <input name="title" />
         <FieldError name="title" />
         <button type="submit">Save</button>
-      </Form>
+      </SchemaForm>
     );
-    await act(async () => {
-      fireEvent.submit(container.querySelector('form')!);
-    });
+    await submit(container.querySelector('form')!);
     expect(getByText('Title is required')).toBeTruthy();
     expect(fetchSpy).not.toHaveBeenCalled(); // POST blocked
   });
 
   it('clears a field error on input once it becomes valid (after debounce)', async () => {
     const { getByText, queryByText, container } = render(
-      <Form action={create} schema={schema}>
+      <SchemaForm action={create} schema={schema}>
         <input name="title" />
         <FieldError name="title" />
         <button type="submit">Save</button>
-      </Form>
+      </SchemaForm>
     );
-    await act(async () => {
-      fireEvent.submit(container.querySelector('form')!);
-    });
+    await submit(container.querySelector('form')!);
     expect(getByText('Title is required')).toBeTruthy();
 
     const input = container.querySelector('input[name="title"]')!;
@@ -186,11 +200,11 @@ describe('Form client pre-validation', () => {
   it('does not trigger live revalidation before the first submit', async () => {
     // Before first submit, handleInput should stay quiet.
     const { queryByText, container } = render(
-      <Form action={create} schema={schema}>
+      <SchemaForm action={create} schema={schema}>
         <input name="title" />
         <FieldError name="title" />
         <button type="submit">Save</button>
-      </Form>
+      </SchemaForm>
     );
     const input = container.querySelector('input[name="title"]')!;
     (input as HTMLInputElement).value = 'Hello';
@@ -209,30 +223,26 @@ describe('Form client pre-validation', () => {
       })
     );
     const { container } = render(
-      <Form action={create} schema={schema}>
+      <SchemaForm action={create} schema={schema}>
         <input name="title" value="Hello" />
         <button type="submit">Save</button>
-      </Form>
+      </SchemaForm>
     );
-    await act(async () => {
-      fireEvent.submit(container.querySelector('form')!);
-    });
+    await submit(container.querySelector('form')!);
     expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
 
   it('fires the consumer onInput handler alongside the framework handler', async () => {
     const spy = vi.fn();
     const { container } = render(
-      <Form action={create} schema={schema} onInput={spy}>
+      <SchemaForm action={create} schema={schema} onInput={spy}>
         <input name="title" />
         <FieldError name="title" />
         <button type="submit">Save</button>
-      </Form>
+      </SchemaForm>
     );
     // Trigger an error first so we are in validating mode.
-    await act(async () => {
-      fireEvent.submit(container.querySelector('form')!);
-    });
+    await submit(container.querySelector('form')!);
     const input = container.querySelector('input[name="title"]')!;
     await act(async () => {
       fireEvent.input(input);
@@ -245,18 +255,16 @@ describe('Form client pre-validation', () => {
   // editing A so B becomes newly-invalid surfaces B's error live.
   it('clears cross-field stale errors on all errored fields when one field becomes valid', async () => {
     const { getByText, queryByText, container } = render(
-      <Form action={crossFieldAction} schema={crossFieldSchema}>
+      <SchemaForm action={crossFieldAction} schema={crossFieldSchema}>
         <input name="password" />
         <FieldError name="password" />
         <input name="confirm" />
         <FieldError name="confirm" />
         <button type="submit">Save</button>
-      </Form>
+      </SchemaForm>
     );
     // Submit with both fields empty -> both error.
-    await act(async () => {
-      fireEvent.submit(container.querySelector('form')!);
-    });
+    await submit(container.querySelector('form')!);
     expect(getByText('Password required')).toBeTruthy();
     expect(getByText('Confirm required')).toBeTruthy();
 
@@ -287,13 +295,13 @@ describe('Form client pre-validation', () => {
   // break matching by editing one field so the BOTH fields show an error live.
   it('surfaces a newly-invalid cross-field error on full revalidation', async () => {
     const { queryAllByText, queryByText, container } = render(
-      <Form action={crossFieldAction} schema={crossFieldSchema}>
+      <SchemaForm action={crossFieldAction} schema={crossFieldSchema}>
         <input name="password" />
         <FieldError name="password" />
         <input name="confirm" />
         <FieldError name="confirm" />
         <button type="submit">Save</button>
-      </Form>
+      </SchemaForm>
     );
     const passwordInput = container.querySelector(
       'input[name="password"]'
@@ -313,9 +321,7 @@ describe('Form client pre-validation', () => {
         }
       )
     );
-    await act(async () => {
-      fireEvent.submit(container.querySelector('form')!);
-    });
+    await submit(container.querySelector('form')!);
     // Wait for submit to complete (async fetch chain).
     await waitFor(() =>
       expect(
@@ -357,16 +363,14 @@ describe('Form client pre-validation', () => {
       )
     );
     const { getByText, container } = render(
-      <Form action={serverDenyAction} schema={schema}>
+      <SchemaForm action={serverDenyAction} schema={schema}>
         <input name="title" defaultValue="Valid title" />
         <FieldError name="title" />
         <button type="submit">Save</button>
-      </Form>
+      </SchemaForm>
     );
     // Submit valid client payload; server returns 422.
-    await act(async () => {
-      fireEvent.submit(container.querySelector('form')!);
-    });
+    await submit(container.querySelector('form')!);
     // Wait for the async fetch chain to complete (deny result stored -> re-render).
     await waitFor(() => expect(getByText('Title too long')).toBeTruthy());
   });
@@ -394,18 +398,16 @@ describe('Form client pre-validation', () => {
       )
     );
     const { getByText, queryByText, container } = render(
-      <Form action={serverDenyAction} schema={schema}>
+      <SchemaForm action={serverDenyAction} schema={schema}>
         <input name="title" defaultValue="Valid title" />
         <FieldError name="title" />
         <input name="other" />
         <FieldError name="other" />
         <button type="submit">Save</button>
-      </Form>
+      </SchemaForm>
     );
     // Submit; server returns deny with two field errors.
-    await act(async () => {
-      fireEvent.submit(container.querySelector('form')!);
-    });
+    await submit(container.querySelector('form')!);
     // Wait for the full async fetch + deny result to render.
     await waitFor(() => expect(getByText('Title too long')).toBeTruthy());
     expect(getByText('Other error')).toBeTruthy();
@@ -450,10 +452,10 @@ describe('Form client pre-validation', () => {
     );
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const { container } = render(
-      <Form action={throwingAction} schema={throwingSchema}>
+      <SchemaForm action={throwingAction} schema={throwingSchema}>
         <input name="title" value="Hello" />
         <button type="submit">Save</button>
-      </Form>
+      </SchemaForm>
     );
     // Submit must not throw or leave an unhandled rejection.
     await act(async () => {
@@ -492,10 +494,10 @@ describe('Form client pre-validation', () => {
     );
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const { container } = render(
-      <Form action={rejectingAction} schema={rejectingSchema}>
+      <SchemaForm action={rejectingAction} schema={rejectingSchema}>
         <input name="title" value="Hello" />
         <button type="submit">Save</button>
-      </Form>
+      </SchemaForm>
     );
     await act(async () => {
       fireEvent.submit(container.querySelector('form')!);
@@ -512,15 +514,13 @@ describe('Form client pre-validation', () => {
   // after a keystroke must not throw or produce a state-update-after-unmount.
   it('does not error when unmounted during the debounce window after a keystroke', async () => {
     const { container, unmount } = render(
-      <Form action={create} schema={schema}>
+      <SchemaForm action={create} schema={schema}>
         <input name="title" />
         <button type="submit">Save</button>
-      </Form>
+      </SchemaForm>
     );
     // Enter validating mode so handleInput arms the debounce timer.
-    await act(async () => {
-      fireEvent.submit(container.querySelector('form')!);
-    });
+    await submit(container.querySelector('form')!);
     const input = container.querySelector('input[name="title"]')!;
     (input as HTMLInputElement).value = 'Hello';
     await act(async () => {
@@ -563,17 +563,15 @@ describe('Form client pre-validation', () => {
     });
 
     const { queryByText, getByText, container } = render(
-      <Form action={racyAction} schema={primingSchema}>
+      <SchemaForm action={racyAction} schema={primingSchema}>
         <input name="title" />
         <FieldError name="title" />
         <button type="submit">Save</button>
-      </Form>
+      </SchemaForm>
     );
 
     // Submit once to enter validating mode.
-    await act(async () => {
-      fireEvent.submit(container.querySelector('form')!);
-    });
+    await submit(container.querySelector('form')!);
     expect(getByText('Initial error')).toBeTruthy();
 
     // Phase 2: swap schema so the debounce call is async (held open) and the
@@ -614,9 +612,7 @@ describe('Form client pre-validation', () => {
     // Submit while the debounced validation is in flight. handleSubmit bumps
     // inputSeq BEFORE its own validate call, so the in-flight debounce .then
     // will see seq !== inputSeq.current and bail without writing state.
-    await act(async () => {
-      fireEvent.submit(container.querySelector('form')!);
-    });
+    await submit(container.querySelector('form')!);
     // Submit's own validate (debounceCallCount=2) ran and showed 'Submit error'.
     expect(debounceCallCount).toBe(2);
     expect(getByText('Submit error')).toBeTruthy();
@@ -649,11 +645,11 @@ describe('Form client pre-validation', () => {
     };
     const { getByText } = render(
       <ActionResultContext.Provider value={ctxValue}>
-        <Form action={serverDenyAction} schema={schema}>
+        <SchemaForm action={serverDenyAction} schema={schema}>
           <input name="title" />
           <FieldError name="title" />
           <button type="submit">Save</button>
-        </Form>
+        </SchemaForm>
       </ActionResultContext.Provider>
     );
     // No submit was fired; error must come from ActionResultContext (SSR path).
@@ -676,17 +672,15 @@ describe('Form client pre-validation', () => {
     };
 
     const { getByText, container } = render(
-      <Form action={create} schema={controlledSchema}>
+      <SchemaForm action={create} schema={controlledSchema}>
         <input name="title" />
         <FieldError name="title" />
         <button type="submit">Save</button>
-      </Form>
+      </SchemaForm>
     );
 
     // Submit with always-failing schema to enter validating mode + prime error.
-    await act(async () => {
-      fireEvent.submit(container.querySelector('form')!);
-    });
+    await submit(container.querySelector('form')!);
     expect(getByText('Title is required')).toBeTruthy();
 
     // Now swap validate to an async version we control. We use two manually

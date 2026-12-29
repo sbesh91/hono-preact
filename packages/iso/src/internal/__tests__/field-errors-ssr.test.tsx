@@ -59,7 +59,7 @@ describe('field-error store under preact-render-to-string', () => {
 
     const html = renderToString(
       <ActionResultContext.Provider value={ctxValue}>
-        <Form action={serverDenyAction} schema={schema}>
+        <Form action={serverDenyAction}>
           <input name="title" />
           <FieldError name="title" />
           <button type="submit">Save</button>

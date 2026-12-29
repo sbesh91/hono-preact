@@ -3,9 +3,9 @@ import { Dialog } from 'hono-preact-ui';
 import {
   FieldError,
   Form,
+  useAction,
   useFieldErrors,
   useFieldErrorProps,
-  useFormStatus,
 } from 'hono-preact';
 import type { FunctionComponent } from 'preact';
 import { useState } from 'preact/hooks';
@@ -55,7 +55,11 @@ const NewTaskDialog: FunctionComponent<Props> = ({ projectId, users }) => {
   const [priority, setPriority] = useState<TaskPriority>('medium');
   const [status, setStatus] = useState<TaskStatus>('backlog');
   const [assigneeId, setAssigneeId] = useState<string | null>(null);
-  const { pending } = useFormStatus(serverActions.createTask).value;
+  const createTask = useAction(serverActions.createTask, {
+    schema: NewTaskSchema,
+    invalidate: { clear: [serverLoaders.default] },
+    onSuccess: () => setOpen(false),
+  });
 
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
@@ -67,13 +71,7 @@ const NewTaskDialog: FunctionComponent<Props> = ({ projectId, users }) => {
         <Dialog.Description class="mb-3.5 text-[12px] text-muted">
           Adds to this project.
         </Dialog.Description>
-        <Form
-          action={serverActions.createTask}
-          schema={NewTaskSchema}
-          invalidate={{ clear: [serverLoaders.default] }}
-          onSuccess={() => setOpen(false)}
-          class="space-y-2.5"
-        >
+        <Form action={createTask} class="space-y-2.5">
           <input type="hidden" name="projectId" value={projectId} />
           {/* pickers are controlled; mirror their values into hidden inputs so
               the Form payload carries them */}
@@ -120,7 +118,7 @@ const NewTaskDialog: FunctionComponent<Props> = ({ projectId, users }) => {
               type="submit"
               class="rounded-lg bg-accent px-3.5 py-1.5 text-[12.5px] font-semibold text-accent-foreground hover:bg-accent-hover"
             >
-              {pending ? 'Creating...' : 'Create task'}
+              {createTask.pending ? 'Creating...' : 'Create task'}
             </button>
           </div>
         </Form>

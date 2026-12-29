@@ -11,7 +11,6 @@ import { renderToString } from 'preact-render-to-string';
 import { Form } from '../form.js';
 import { makeActionRef } from '../action.js';
 import type { ActionRef } from '../action.js';
-import { makeLoaderRef } from '../define-loader.js';
 import { FORM_MODULE_FIELD, FORM_ACTION_FIELD } from '../internal/contract.js';
 import {
   clearLastActionResult,
@@ -198,39 +197,6 @@ describe('<Form>', () => {
     }
   });
 
-  it('does NOT invalidate declared loaders on a same-origin redirect, matching useAction', async () => {
-    // A same-origin redirect drives window.location.assign: a full document
-    // load. The destination gets a fresh SSR payload and fresh in-memory
-    // loader caches, so nothing invalidated client-side can affect it.
-    // <Form>'s navigated sink must skip invalidation the same way useAction's
-    // navigated arm does.
-    const loader = makeLoaderRef(async () => ({ n: 1 }));
-    loader.cache.set({ n: 1 });
-    const invalidateSpy = vi.spyOn(loader, 'invalidate');
-
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(
-        JSON.stringify({ __outcome: 'redirect', to: '/login', status: 302 }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } }
-      )
-    );
-    Object.defineProperty(window.location, 'assign', {
-      configurable: true,
-      value: vi.fn(),
-    });
-
-    const { container } = render(
-      <Form action={makeStub()} invalidate={{ clear: [loader] }}>
-        <input name="text" defaultValue="hi" />
-        <button type="submit">go</button>
-      </Form>
-    );
-    fireEvent.submit(container.querySelector('form')!);
-    await new Promise((r) => setTimeout(r, 0));
-
-    expect(invalidateSpy).not.toHaveBeenCalled();
-  });
-
   it('writes success outcome to the client store', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(JSON.stringify({ __outcome: 'success', data: { id: 1 } }), {
@@ -276,83 +242,6 @@ describe('<Form>', () => {
     if (stored?.kind === 'error') {
       expect(stored.message).toBe('Request timed out after 5000ms');
     }
-  });
-
-  it('reloads the page on a malformed (non-envelope) body', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response('<!doctype html><p>not an envelope</p>', { status: 200 })
-    );
-    const reloadSpy = vi
-      .spyOn(window.location, 'reload')
-      .mockImplementation(() => {});
-    const stub = makeStub();
-    const { container } = render(
-      <Form action={stub}>
-        <button type="submit">go</button>
-      </Form>
-    );
-    fireEvent.submit(container.querySelector('form')!);
-    await new Promise((r) => setTimeout(r, 0));
-    expect(reloadSpy).toHaveBeenCalledTimes(1);
-    expect(
-      getLastActionResult({ __module: stub.__module, __action: stub.__action })
-    ).toBeNull();
-  });
-
-  it('calls onSuccess with the action data on a success outcome', async () => {
-    const stub = makeStub();
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(
-        new Response(
-          JSON.stringify({ __outcome: 'success', data: { id: 7 } }),
-          {
-            status: 200,
-            headers: { 'Content-Type': 'application/json' },
-          }
-        )
-      )
-    );
-    const onSuccess = vi.fn();
-    const { getByRole } = render(
-      <Form action={stub} onSuccess={onSuccess}>
-        <button type="submit">go</button>
-      </Form>
-    );
-    await act(async () => {
-      fireEvent.submit(getByRole('button').closest('form')!);
-    });
-    await waitFor(() =>
-      expect(onSuccess).toHaveBeenCalledWith(
-        { id: 7 },
-        expect.objectContaining({ reset: expect.any(Function) })
-      )
-    );
-  });
-
-  it('calls onError on an error outcome and not on deny', async () => {
-    const stub = makeStub();
-    const onError = vi.fn();
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(
-        new Response(JSON.stringify({ __outcome: 'error', message: 'boom' }), {
-          status: 500,
-          headers: { 'Content-Type': 'application/json' },
-        })
-      )
-    );
-    const { getByRole } = render(
-      <Form action={stub} onError={onError}>
-        <button type="submit">go</button>
-      </Form>
-    );
-    await act(async () => {
-      fireEvent.submit(getByRole('button').closest('form')!);
-    });
-    await waitFor(() => expect(onError).toHaveBeenCalledOnce());
-    expect(onError.mock.calls[0][0]).toBeInstanceOf(Error);
-    expect((onError.mock.calls[0][0] as Error).message).toBe('boom');
   });
 
   it('resets the form after success when reset is set', async () => {
