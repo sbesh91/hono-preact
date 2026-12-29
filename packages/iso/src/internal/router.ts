@@ -117,9 +117,9 @@ export function Router({
   onLoadEnd?: (url: string) => void;
   onLoadStart?: (url: string) => void;
   children?: ComponentChildren;
-}) {
+}): VNode {
   const routes = toChildArray(children).flatMap(asRoute);
-  return h(IsoRouter, { ...props, children: routes });
+  return h<any>(IsoRouter, { ...props, children: routes });
 }
 
 /** Fills `props` in place, as the router's own matcher does. */
