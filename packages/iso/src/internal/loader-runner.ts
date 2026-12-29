@@ -58,7 +58,16 @@ export function runLoader<T>(
     // the request `signal` (abort stops the pump), so the unsubscribe handle is
     // not retained here.
     handle.subscribe(callbacks);
-    return handle.first;
+    // A request the caller aborted never settles: its outcome, a late value or
+    // the `AbortError` itself, belongs to a location the caller has replaced.
+    const superseded = () => new Promise<T>(() => {});
+    return handle.first.then(
+      (value) => (signal.aborted ? superseded() : value),
+      (err: unknown) => {
+        if (signal.aborted) return superseded();
+        throw err;
+      }
+    );
   }
 
   // Direct-fn (SSR / test) path. Loaded lazily so the server-only dispatch

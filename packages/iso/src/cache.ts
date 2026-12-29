@@ -174,7 +174,8 @@ function warnFallbackOnce(): void {
 export function createCache<T>(): LoaderCache<T> {
   const key = requestSlotKey<CacheEntry<T>>('cache');
   // Browser store: insertion order is recency order, oldest first.
-  const entries = new Map<string | undefined, T>();
+  // Boxed so a cached `undefined` reads as a hit.
+  const entries = new Map<string | undefined, { value: T }>();
 
   // The server holds a single entry: a request renders one location.
   function requestStore(): RequestStore | undefined {
@@ -197,12 +198,11 @@ export function createCache<T>(): LoaderCache<T> {
         const entry = reqStore.get(key);
         return entry && entry.locKey === locKey ? entry.value : null;
       }
-      // `has`, not a value test: a cached `undefined` is still a hit.
-      if (!entries.has(locKey)) return null;
-      const value = entries.get(locKey) as T;
+      const hit = entries.get(locKey);
+      if (!hit) return null;
       entries.delete(locKey);
-      entries.set(locKey, value);
-      return value;
+      entries.set(locKey, hit);
+      return hit.value;
     },
     set(value, locKey) {
       const reqStore = requestStore();
@@ -211,7 +211,7 @@ export function createCache<T>(): LoaderCache<T> {
         return;
       }
       entries.delete(locKey);
-      entries.set(locKey, value);
+      entries.set(locKey, { value });
       if (entries.size > MAX_ENTRIES) {
         // Non-empty here, so the first key exists; it may itself be `undefined`.
         entries.delete(entries.keys().next().value);

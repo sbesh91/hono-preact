@@ -181,6 +181,42 @@ describe('buildLoaderReader: mode dispatch', () => {
     expect(session.sync).toEqual({ present: false });
   });
 
+  // Seen in a browser: navigating away mid-fetch rejected the old request with
+  // an `AbortError`, which rendered the error fallback on the new location.
+  it('writes nothing when its fetch is aborted', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (_url: string, init: RequestInit) =>
+          new Promise<Response>((_resolve, reject) => {
+            init.signal?.addEventListener('abort', () =>
+              reject(new DOMException('aborted', 'AbortError'))
+            );
+          })
+      )
+    );
+
+    const ref = defineLoader<{ n: number }>(async () => ({ n: 0 }), {
+      __moduleKey: 'm',
+    });
+    const session = createLoaderSession<{ n: number }>();
+    const ops = spyOps<{ n: number }>();
+
+    buildLoaderReader({
+      session,
+      ops,
+      loaderRef: ref,
+      location: LOC,
+      locKey: 'k5b',
+      id: 'L5b',
+      mode: { kind: 'single' },
+    });
+    session.abort?.abort();
+    await new Promise((r) => setTimeout(r, 0));
+
+    expect(ops.log).toEqual([]);
+  });
+
   it('takes the streaming subscription when a consumption accumulator is present', () => {
     const ref = defineLoader<{ n: number }>(
       // eslint-disable-next-line require-yield
