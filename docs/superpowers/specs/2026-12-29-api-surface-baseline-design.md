@@ -101,11 +101,17 @@ What apps use in place of the removed members:
 | `loader.fn(ctx)` | `createCaller(c).call(loader)` |
 | `loader.cache.invalidate()` | `loader.invalidate()` |
 | `loader.cache.set(...)` to warm a location | `prefetch(loader, { url, route })` |
+| `loader.cache.set(value, key)` with a value in hand | `prefetch(loader, { url, data })` |
 | `loader.cache` in server code or a test | `createCache()` passed as the `cache` option |
 
-`prefetch` also reads the cache, and fetches when it is empty. Browser code has
-no public way to write its own value into a loader's cache: the `cache` option
-is not an answer there, because the client stub does not carry it.
+`prefetch` also reads the cache, and fetches when it is empty. In the browser
+the `cache` option does not replace `loader.cache`, because the client stub does
+not carry it.
+
+`PrefetchOptions` has a `data?: Serialize<T>` member. `prefetch` stores it under
+the location's key in the browser without a request, replacing any cached value.
+`undefined` fetches as usual, and `data` without a `url` or `location` throws,
+because no page would read it.
 
 The other members are configuration the author already wrote at the definition.
 

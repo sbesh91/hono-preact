@@ -9,6 +9,7 @@ import { expectTypeOf } from 'vitest';
 import { h } from 'preact';
 import {
   defineLoader,
+  prefetch,
   serverRoute,
   type LoaderRef,
   type LoaderCtx,
@@ -227,6 +228,7 @@ function _publicSurfaceHasNoPrivateFields() {
 }
 
 void _publicSurfaceHasNoPrivateFields;
+void _prefetchDataIsTheWireShape;
 void _unifiedLoaderCtxSurface;
 void _standaloneCtxHasNoLocation;
 void _generatorBodyDrivesStreamingRef;
@@ -244,3 +246,17 @@ void _loaderFnComposesUnnarrowed;
 void _streamingLoaderFnComposes;
 void _loaderFnCtxShapes;
 void _loaderFnComposesWithServerRoute;
+
+// `prefetch({ data })` takes the wire shape `useData()` reads, inferred from the
+// loader alone.
+function _prefetchDataIsTheWireShape() {
+  const movie = defineLoader(async () => ({ id: 1, released: new Date() }));
+  prefetch(movie, {
+    url: '/movies/1',
+    data: { id: 1, released: '2026-01-01' },
+  });
+  // @ts-expect-error a Date is a string once it has crossed the wire
+  prefetch(movie, { url: '/movies/1', data: { id: 1, released: new Date() } });
+  // @ts-expect-error a partial value is not the loader's data
+  prefetch(movie, { url: '/movies/1', data: { id: 1 } });
+}

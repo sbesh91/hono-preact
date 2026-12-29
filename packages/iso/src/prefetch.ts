@@ -5,12 +5,20 @@ import { toInternalLoaderRef, type LoaderRef } from './define-loader.js';
 import { isBrowser } from './is-browser.js';
 import { runLoader } from './internal/loader-runner.js';
 import { serializeLocationForCache } from './internal/cache-key.js';
+import type { Serialize } from './internal/serialize.js';
 
 export interface PrefetchOptions<T> {
   url?: string;
   route?: string;
   location?: RouteHook;
   cache?: LoaderCache<T>;
+  /**
+   * A value you already have for this location, in the shape `useData()` reads.
+   * Stored in place of a request, replacing any cached value; the page renders
+   * it at once and refetches. `undefined` fetches as usual. Needs `url` or
+   * `location`. A streaming loader does not read it.
+   */
+  data?: Serialize<T>;
 }
 
 function buildLocation(opts: { url?: string; route?: string }): RouteHook {
@@ -45,7 +53,8 @@ function buildLocation(opts: { url?: string; route?: string }): RouteHook {
 let prefetchSeq = 0;
 
 /**
- * Prefetch a loader's data and write the result into its cache.
+ * Prefetch a loader's data and write the result into its cache. Pass `data` to
+ * store a value you already have instead of requesting it.
  *
  * In the browser this delegates to the same RPC path that `loader.View()` uses
  * at runtime: a POST to `/__loaders`. In SSR or test environments it falls
@@ -72,6 +81,17 @@ export async function prefetch<T>(
   // The docs already promise no-op-on-cache-hit behavior; this makes the
   // code match.
   const locKey = serializeLocationForCache(location, loaderRef.cacheKeyParams);
+  if (opts.data !== undefined) {
+    if (!opts.url && !opts.location) {
+      throw new Error(
+        'hono-preact: prefetch `data` needs a `url` or `location` to store it for.'
+      );
+    }
+    // The browser cache holds wire values typed as `T`, as a fetched result is.
+    const data = opts.data as T;
+    if (isBrowser()) cache?.set(data, locKey);
+    return data;
+  }
   if (cache?.has(locKey)) {
     const cached = cache.get(locKey);
     if (cached !== null) return cached;
