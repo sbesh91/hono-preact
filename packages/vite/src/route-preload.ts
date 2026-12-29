@@ -368,6 +368,27 @@ export function resolvePreloadMap(
   return map;
 }
 
+/**
+ * Add the import table chunks to the preload list of every route that has a
+ * module without a hint (one the bundler gave no chunk of its own). Hydrating
+ * such a route reads the table, so its page fetches the table alongside the
+ * entry instead of after the entry has run. `hintedIds` are the module ids
+ * that did get a hint.
+ */
+export function preloadImportTables(
+  map: RoutePreloadMap,
+  chains: readonly RouteModuleChain[],
+  hintedIds: Iterable<string>,
+  tableUrls: string[]
+): void {
+  if (tableUrls.length === 0) return;
+  const hinted = new Set([...hintedIds].map(stripExt));
+  for (const chain of chains) {
+    if (chain.sources.every((src) => hinted.has(stripExt(src)))) continue;
+    mergeRouteUrls(map, chain.pattern, tableUrls);
+  }
+}
+
 /** The distinct CSS asset file names a set of chunks import, in first-seen order. */
 function cssOfChunks(
   files: Iterable<string>,

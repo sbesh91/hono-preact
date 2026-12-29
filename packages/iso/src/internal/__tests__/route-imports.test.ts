@@ -82,6 +82,27 @@ describe('routeImports', () => {
     });
   });
 
+  it('ignores a hint for a chunk on another origin', async () => {
+    hint('src/pages/home.tsx', 'unused');
+    document.head.querySelector('link')!.href = 'https://other.example/x.js';
+    const routes = routeImports(async () => ({ default: table }), 'src/');
+    expect(await routes.import('src/pages/home.tsx')).toEqual({
+      default: 'home',
+    });
+  });
+
+  it('waits for the page to load before warming the table', () => {
+    vi.stubGlobal('requestIdleCallback', (run: () => void) => run());
+    const state = vi.spyOn(document, 'readyState', 'get');
+    state.mockReturnValue('loading');
+    const load = vi.fn(async () => ({ default: table }));
+    routeImports(load, 'src/');
+    expect(load).not.toHaveBeenCalled();
+    dispatchEvent(new Event('load'));
+    expect(load).toHaveBeenCalledOnce();
+    state.mockRestore();
+  });
+
   it('warms the table on a timer where requestIdleCallback is missing', () => {
     vi.stubGlobal('requestIdleCallback', undefined);
     vi.useFakeTimers();

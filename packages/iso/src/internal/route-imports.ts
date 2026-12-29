@@ -24,13 +24,17 @@ function hintedUrl(key: string): string | undefined {
   if (typeof document === 'undefined') return undefined;
   if (!hinted) {
     hinted = new Map();
-    // Head only: the server writes its hints there, and markup injected into
-    // the body must not be able to name a module for this code to import.
+    // A hint is only as trusted as the markup around it, so it has to sit
+    // where the server writes it (the head) and name a chunk on the origin
+    // this module itself was served from.
+    const origin = new URL(import.meta.url).origin;
     for (const link of document.head.querySelectorAll<HTMLLinkElement>(
       `link[rel="modulepreload"][${ROUTE_MODULE_ATTR}]`
     )) {
       const hintKey = link.getAttribute(ROUTE_MODULE_ATTR);
-      if (hintKey) hinted.set(hintKey, link.href);
+      if (hintKey && new URL(link.href).origin === origin) {
+        hinted.set(hintKey, link.href);
+      }
     }
   }
   return hinted.get(key);
@@ -57,7 +61,8 @@ function globRouteKey(dir: string, globKey: string): string {
  * A route module the server hinted (a route the served page matched) is
  * imported straight from its chunk URL, so hydration never waits on the import
  * table. Every other route module resolves through the table, which loads when
- * the browser is idle or on the first navigation that needs it, whichever
+ * the page has loaded and the browser is idle, or on the first navigation that
+ * needs it, whichever
  * comes first.
  *
  * `dir` is the table module's root-relative directory with a trailing slash,
@@ -81,13 +86,16 @@ export function routeImports(load: LoadTable, dir: string) {
     });
   };
 
-  // `requestIdleCallback` is not Baseline; a timer keeps the first navigation
-  // from paying for the table where it is missing.
+  // Warm the table once the page has loaded and the browser is idle, so the
+  // fetch never competes with hydration. `requestIdleCallback` is not
+  // Baseline; a timer stands in where it is missing.
   const whenIdle =
     typeof requestIdleCallback === 'function'
       ? requestIdleCallback
       : setTimeout;
-  whenIdle(() => void load());
+  const warm = (): void => void whenIdle(() => void load());
+  if (document.readyState === 'complete') warm();
+  else addEventListener('load', warm, { once: true });
 
   return {
     /** A route node's `view` / `layout` import. */

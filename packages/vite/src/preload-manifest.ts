@@ -13,9 +13,13 @@ import {
   type PreloadArtifact,
   type RouteImportKeys,
 } from '@hono-preact/iso/internal/contract';
-import { collectRouteImportKeys } from './route-import-table.js';
+import {
+  collectRouteImportKeys,
+  routeTableUrls,
+} from './route-import-table.js';
 import {
   chunkCloser,
+  preloadImportTables,
   extractRouteChains,
   resolvePreloadMap,
   resolveRouteCssMap,
@@ -180,6 +184,11 @@ export function preloadManifestPlugin(
           root,
           (id) => this.getModuleInfo(id)?.dynamicImporters ?? []
         );
+        const hintedIds = Object.keys(routeImportKeys).flatMap((url) => {
+          const chunk = bundle[url.slice(1)];
+          return chunk?.type === 'chunk' ? (chunk.facadeModuleId ?? []) : [];
+        });
+        preloadImportTables(routes, chains, hintedIds, routeTableUrls(bundle));
       } catch (e) {
         warn(
           `route map generation failed: ${e instanceof Error ? e.message : String(e)}`

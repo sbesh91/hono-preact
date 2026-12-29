@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   collectRouteImportKeys,
+  routeTableUrls,
   findRouteImportSites,
   renderRouteModule,
   renderRouteTable,
@@ -9,6 +10,7 @@ import {
 } from '../route-import-table.js';
 import { parseExpression } from '@babel/parser';
 import { importThunkSpecifier } from '../route-node-ast.js';
+import { preloadImportTables } from '../route-preload.js';
 
 const SOURCE = `
 import { defineRoutes, contentRoutes } from 'hono-preact';
@@ -198,5 +200,33 @@ describe('collectRouteImportKeys', () => {
 
   it('keys only dynamic-entry facades an import table imports', () => {
     expect(keys).toEqual({ '/static/home-1.js': 'src/pages/home.tsx' });
+  });
+});
+
+describe('preloadImportTables', () => {
+  const tables = routeTableUrls({
+    table: {
+      fileName: 'static/routes-1.js',
+      facadeModuleId: '/app/src/routes.ts?hp-route-table',
+    },
+    home: { fileName: 'static/home-1.js', facadeModuleId: '/app/src/home.tsx' },
+  });
+
+  it('adds the table to exactly the routes with an unhinted module', () => {
+    const map = { '/': ['/static/home-1.js'], '/merged': [] };
+    preloadImportTables(
+      map,
+      [
+        // Sources carry the extension as written; ids the resolved one.
+        { pattern: '/', sources: ['/app/src/home.js'] },
+        { pattern: '/merged', sources: ['/app/src/home.js', '/app/src/m.js'] },
+      ],
+      ['/app/src/home.tsx'],
+      tables
+    );
+    expect(map).toEqual({
+      '/': ['/static/home-1.js'],
+      '/merged': ['/static/routes-1.js'],
+    });
   });
 });

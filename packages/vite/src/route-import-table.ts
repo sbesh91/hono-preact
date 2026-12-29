@@ -197,6 +197,15 @@ export function collectRouteImportKeys(
   return keys;
 }
 
+/** The URL of every import table chunk in the bundle. */
+export function routeTableUrls(
+  bundle: Record<string, RouteImportChunkLike>
+): string[] {
+  return Object.values(bundle)
+    .filter((chunk) => chunk.facadeModuleId?.endsWith(ROUTE_TABLE_QUERY))
+    .map((chunk) => '/' + chunk.fileName);
+}
+
 /** A module's route import key: its path relative to the project root. */
 export function routeImportKey(root: string, id: string): string {
   return normalizePath(path.relative(root, id));
