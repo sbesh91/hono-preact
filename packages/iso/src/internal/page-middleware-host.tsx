@@ -1,6 +1,6 @@
 import { type ComponentChildren, type FunctionComponent } from 'preact';
 import type { Context } from 'hono';
-import { type RouteHook, useLocation } from 'preact-iso';
+import { type RouteHook, useLocation } from './router.js';
 import {
   useContext,
   useEffect,

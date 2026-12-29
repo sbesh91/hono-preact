@@ -1,7 +1,10 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/preact';
-import { LocationProvider, type RouteHook } from 'preact-iso';
+import {
+  LocationProvider,
+  type RouteHook,
+} from '@hono-preact/iso/internal/router';
 import { Page } from '../page.js';
 import { makeLoaderRef, toInternalLoaderRef } from '../define-loader.js';
 import type { LoaderRef } from '../define-loader.js';
@@ -42,7 +45,7 @@ vi.mock('../internal/loader-runner.js', () => ({
 }));
 
 const mockRoute = vi.fn();
-vi.mock('preact-iso', async (importOriginal) => {
+vi.mock('@hono-preact/iso/internal/router', async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
   return { ...actual, useLocation: () => ({ route: mockRoute }) };
 });

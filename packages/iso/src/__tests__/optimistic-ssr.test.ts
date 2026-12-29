@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import { h } from 'preact';
-import { prerender } from 'preact-iso/prerender';
+import prerender from 'preact-iso/prerender';
 import { useOptimistic } from '../optimistic.js';
 
 describe('useOptimistic SSR with transition: true', () => {

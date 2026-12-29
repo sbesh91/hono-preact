@@ -11,6 +11,11 @@ describe('urlPathMatchesPattern', () => {
     expect(urlPathMatchesPattern('/a/c', '/a/b')).toBe(false);
   });
 
+  it('matches a literal segment against its URL-encoded form', () => {
+    expect(urlPathMatchesPattern('/docs/caf%C3%A9', '/docs/café')).toBe(true);
+    expect(urlPathMatchesPattern('/a%20b', '/a b')).toBe(true);
+  });
+
   it('matches :param segments against any value', () => {
     expect(urlPathMatchesPattern('/users/42', '/users/:id')).toBe(true);
     expect(urlPathMatchesPattern('/users', '/users/:id')).toBe(false);

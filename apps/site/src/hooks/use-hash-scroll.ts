@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'preact/hooks';
-import { useLocation } from 'preact-iso';
+import { useLocation } from 'hono-preact';
 import { useViewTransitionLifecycle } from 'hono-preact';
 
 // Scroll to the URL hash target after a soft (preact-iso) navigation, which does

@@ -144,14 +144,7 @@ export const EXCLUDED_MODULES = [
 // listed here while sitting in `dependencies`, which priced the entire
 // always-on signals decision at zero across the loaders, actions and realtime
 // buckets.
-export const EXTERNAL = [
-  'preact',
-  'preact/*',
-  'preact-iso',
-  'preact-iso/*',
-  'hono',
-  'hono/*',
-];
+export const EXTERNAL = ['preact', 'preact/*', 'hono', 'hono/*'];
 
 // Per-component cost from packages/ui/dist. `ui-core` is the shared substrate a
 // multi-component page loads once; each component row is its own unique bytes on

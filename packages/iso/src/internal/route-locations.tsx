@@ -1,7 +1,7 @@
 import { createContext, h } from 'preact';
 import type { ComponentChildren } from 'preact';
 import { useContext, useMemo } from 'preact/hooks';
-import type { RouteHook } from 'preact-iso';
+import type { RouteHook } from './router.js';
 
 const EMPTY_MAP: ReadonlyMap<string, RouteHook> = Object.freeze(new Map());
 export const RouteLocationsContext =

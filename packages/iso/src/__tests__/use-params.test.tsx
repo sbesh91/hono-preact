@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, it, test, expect, vi, afterEach } from 'vitest';
 import { render, cleanup } from '@testing-library/preact';
-import { LocationProvider } from 'preact-iso';
+import { LocationProvider } from '@hono-preact/iso/internal/router';
 import { useParams, __resetParamsWarningsForTesting } from '../use-params.js';
 
 const mockRoute = {
@@ -9,7 +9,7 @@ const mockRoute = {
   searchParams: {},
   pathParams: {} as Record<string, string>,
 };
-vi.mock('preact-iso', async (importOriginal) => {
+vi.mock('@hono-preact/iso/internal/router', async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
   return { ...actual, useRoute: () => mockRoute };
 });

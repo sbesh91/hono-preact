@@ -5,7 +5,7 @@
 // what re-rendered. Here the phase transitions and the in-flight/queue
 // bookkeeping are asserted straight off the session.
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import type { RouteHook } from 'preact-iso';
+import type { RouteHook } from '@hono-preact/iso/internal/router';
 import { makeLoaderRef } from '../../define-loader.js';
 import { createLoaderSession } from '../loader-session.js';
 import type { LoaderPhaseOps } from '../loader-readers.js';

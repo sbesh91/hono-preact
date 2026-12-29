@@ -16,7 +16,7 @@ import {
   findByTestId,
   waitFor,
 } from '@testing-library/preact';
-import { LocationProvider } from 'preact-iso';
+import { LocationProvider } from '@hono-preact/iso/internal/router';
 import {
   defineRoutes,
   Routes,
@@ -136,7 +136,7 @@ describe('layout-child persistence', () => {
     await findByTestId(host, 'to-app');
     expect(container.querySelector('[data-testid=bar]')).toBeNull();
     await waitFor(() => expect(liveConnections).toBe(0));
-    expect(barMounts).toBeGreaterThan(mountsBeforeExit);
+    expect(barMounts).toBe(mountsBeforeExit);
 
     // Re-enter: fresh instance, one connection, reset state.
     const mountsBeforeReentry = barMounts;

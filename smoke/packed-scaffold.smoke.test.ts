@@ -77,9 +77,55 @@ async function expectBootGraphLoads(port: number, floor: number) {
   ).toEqual([]);
 }
 
-describe('packed-package smoke: scaffolded Node app', () => {
+type Cell = {
+  adapter: 'node' | 'cloudflare';
+  pm: 'npm' | 'pnpm';
+  /** Replace the generated client entry with the documented custom one. */
+  customEntry?: boolean;
+};
+
+// Both package managers, because they resolve differently: pnpm hides a
+// dependency's dependencies from the app, and npm rejects a conflicting peer.
+const CELLS: Cell[] = [
+  { adapter: 'node', pm: 'pnpm' },
+  { adapter: 'node', pm: 'npm', customEntry: true },
+  { adapter: 'cloudflare', pm: 'pnpm' },
+  { adapter: 'cloudflare', pm: 'npm' },
+];
+
+const INSTALL = {
+  npm: ['install', '--no-audit', '--no-fund'],
+  pnpm: ['install', '--no-frozen-lockfile'],
+};
+
+const CUSTOM_ENTRY = `import { hydrate } from 'preact';
+import { Routes, bootClient, preloadRoutes } from 'hono-preact';
+import routes from './routes.js';
+
+bootClient();
+
+preloadRoutes(routes).then(() =>
+  hydrate(<Routes routes={routes} />, document.getElementById('app')!)
+);
+`;
+
+function useCustomEntry(app: string): void {
+  writeFileSync(join(app, 'src/main.tsx'), CUSTOM_ENTRY);
+  const configPath = join(app, 'vite.config.ts');
+  const config = readFileSync(configPath, 'utf8');
+  const edited = config.replace(
+    'honoPreact({',
+    "honoPreact({ clientEntry: 'src/main.tsx',"
+  );
+  expect(edited).not.toBe(config);
+  writeFileSync(configPath, edited);
+}
+
+describe.each(CELLS)('packed-package smoke: $adapter app, $pm', (cell) => {
+  const { adapter, pm, customEntry } = cell;
   let workDir: string;
   let app: string;
+  let vite: string;
 
   beforeAll(async () => {
     workDir = mkdtempSync(join(tmpdir(), 'hp-packed-smoke-'));
@@ -97,7 +143,7 @@ describe('packed-package smoke: scaffolded Node app', () => {
       throw new Error('failed to locate the packed hono-preact tarball');
 
     const code = await scaffoldCli({
-      argv: ['app', '--adapter=node', '--no-install', '--no-git'],
+      argv: ['app', `--adapter=${adapter}`, '--no-install', '--no-git'],
       cwd: workDir,
       env: {},
       nodeVersion: process.version,
@@ -110,15 +156,24 @@ describe('packed-package smoke: scaffolded Node app', () => {
     pkg.dependencies['hono-preact'] = `file:${join(workDir, tgz)}`;
     writeFileSync(pkgPath, JSON.stringify(pkg, null, 2));
 
-    execFileSync('pnpm', ['install', '--no-frozen-lockfile'], {
+    execFileSync(pm, INSTALL[pm], {
       cwd: app,
       stdio: 'pipe',
       env: userEnv({}),
     });
+    vite = join(app, 'node_modules/.bin/vite');
+    if (customEntry) useCustomEntry(app);
   }, 600_000);
 
   afterAll(() => {
     if (workDir) rmSync(workDir, { recursive: true, force: true });
+  });
+
+  it('typechecks', () => {
+    execFileSync(join(app, 'node_modules/.bin/tsc'), ['--noEmit'], {
+      cwd: app,
+      stdio: 'pipe',
+    });
   });
 
   describe('dev server', () => {
@@ -130,8 +185,8 @@ describe('packed-package smoke: scaffolded Node app', () => {
       // `--force`: the client re-optimize this guards against only happens on
       // a cold dep cache, and `pnpm dev` is what a user runs first.
       server = startServer(
-        'pnpm',
-        ['exec', 'vite', '--port', String(port), '--strictPort', '--force'],
+        vite,
+        ['--port', String(port), '--strictPort', '--force'],
         app,
         userEnv({})
       );
@@ -157,7 +212,11 @@ describe('packed-package smoke: scaffolded Node app', () => {
     // the startup scan missed has been discovered by now.
     it('needs no dep re-optimize after the first visit', async () => {
       await new Promise((r) => setTimeout(r, 2_000));
-      expect(server.output()).not.toContain('optimized dependencies changed');
+      // Client environment only: the Cloudflare plugin optimizes the worker's
+      // own deps at boot, which no browser sees.
+      expect(server.output()).not.toMatch(
+        /\(client\).*optimized dependencies changed/
+      );
     });
   });
 
@@ -168,15 +227,19 @@ describe('packed-package smoke: scaffolded Node app', () => {
     beforeAll(async () => {
       // Pin production: Vitest's NODE_ENV=test would fold `import.meta.env.PROD`
       // to false and strip the Node adapter's serve() boot from the build.
-      execFileSync('pnpm', ['run', 'build'], {
+      execFileSync(vite, ['build'], {
         cwd: app,
         stdio: 'pipe',
         env: userEnv({ NODE_ENV: 'production' }),
       });
       port = await freePort();
+      const [cmd, args] =
+        adapter === 'node'
+          ? ['node', ['dist/server/server-entry.js']]
+          : [vite, ['preview', '--port', String(port), '--strictPort']];
       server = startServer(
-        'node',
-        ['dist/server/server-entry.js'],
+        cmd,
+        args,
         app,
         userEnv({ NODE_ENV: 'production', PORT: String(port) })
       );

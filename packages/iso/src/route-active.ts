@@ -1,4 +1,4 @@
-import { useLocation } from 'preact-iso';
+import { useLocation } from './internal/router.js';
 import { matchRouteParams } from './internal/match-route.js';
 import type { RouteParams, RoutePattern } from './internal/typed-routes.js';
 

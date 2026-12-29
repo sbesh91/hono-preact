@@ -8,7 +8,10 @@ import {
   cleanup,
   waitFor,
 } from '@testing-library/preact';
-import { LocationProvider, type RouteHook } from 'preact-iso';
+import {
+  LocationProvider,
+  type RouteHook,
+} from '@hono-preact/iso/internal/router';
 import { defineAction, useAction, type ActionRef } from '@hono-preact/iso';
 import { env } from '@hono-preact/iso/internal/runtime';
 import { Loader, makeLoaderRef } from '@hono-preact/iso/internal';

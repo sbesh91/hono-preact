@@ -1,7 +1,7 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { Hono } from 'hono';
 import type { ComponentChildren } from 'preact';
-import { LocationProvider } from 'preact-iso';
+import { LocationProvider } from '@hono-preact/iso/internal/router';
 import {
   defineRoutes,
   defineServerMiddleware,

@@ -28,7 +28,7 @@
 // So the fix is to make both failures LOUD and correctly named, not to reroute.
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, cleanup } from '@testing-library/preact';
-import { LocationProvider } from 'preact-iso';
+import { LocationProvider } from '@hono-preact/iso/internal/router';
 import { makeLoaderRef } from '../define-loader.js';
 
 afterEach(() => {

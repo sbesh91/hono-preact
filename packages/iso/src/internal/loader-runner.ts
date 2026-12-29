@@ -1,4 +1,4 @@
-import type { RouteHook } from 'preact-iso';
+import type { RouteHook } from './router.js';
 import type { InternalLoaderRef } from '../define-loader.js';
 import { isBrowser } from '../is-browser.js';
 import { fetchLoaderData } from './loader-fetch.js';

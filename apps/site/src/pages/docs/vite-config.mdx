@@ -79,7 +79,7 @@ A string matches by prefix and a RegExp by `test()`, both against the request pa
 
 | Concern              | What it sets                                                                                                                                                                                                                    |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Preact deduplication | `resolve.dedupe` for `preact`, `preact/hooks`, `preact-iso`, `@preact/signals`, `@preact/signals-core` (signals patches `preact.options` at import and must be a singleton)                                                     |
+| Preact deduplication | `resolve.dedupe` for `preact`, `preact/hooks`, `@preact/signals`, `@preact/signals-core` (signals patches `preact.options` at import and must be a singleton)                                                                   |
 | Build target         | `build.target: 'esnext'`, `build.assetsDir: 'static'`                                                                                                                                                                           |
 | Client build output  | `static/client.js` entry, hashed chunk and asset filenames in the `client` environment; on Vite 8.0.9+, everything the entry loads up front goes into one `app` chunk unless you set `manualChunks` or `codeSplitting` yourself |
 | Deployment target    | Delegated to the configured adapter (Cloudflare Workers, Node.js, etc.), which supplies its own Vite plugins and entry wrapper                                                                                                  |
@@ -90,25 +90,15 @@ A string matches by prefix and a RegExp by `test()`, both against the request pa
 | Browser shim         | Prepends a `globalThis.process ??= ...` shim to the client entry so libraries reading `process.env.NODE_ENV` at module-eval time do not throw                                                                                   |
 | CSS pipeline         | `build.cssMinify: 'lightningcss'` and Baseline browser targets (`css.lightningcss.targets`), unless you set `cssMinify` or `css.lightningcss` yourself, in which case your config wins outright. See [Styling](/docs/styling).  |
 
-## Peer dependencies
+## Dependencies
 
-Peer deps depend on the adapter you pick. Install the ones that match your deployment target.
-
-<CodeTabs labels={['Cloudflare Workers', 'Node.js']}>
+An app installs `hono-preact`, `preact`, `hono`, and `vite`. The Cloudflare adapter also needs its toolchain, because your app runs `wrangler` itself:
 
 ```bash
 npm install -D @cloudflare/vite-plugin wrangler
 ```
 
-```bash
-npm install @hono/node-server@1
-```
-
-</CodeTabs>
-
-For WebSocket support on Node.js, also run `npm install --save-exact @hono/node-ws@1.3.1`.
-
-`preact-iso` must be installed from its v3 line on GitHub: `preact-iso@github:preactjs/preact-iso#22460942e6e0ff9b9d4a8a9cf16222ad59797777`. The npm release is 2.x, which satisfies the declared peer range but lacks the `pathParams` and `searchParams` route props the framework reads. `create-hono-preact` pins the commit for you.
+The Node adapter needs nothing more. `hono-preact` brings the router, the head manager, the server renderer, and the Node server with it, at versions tested together. Import what you need from them through `hono-preact` (`useLocation`, `Route`, `useTitle`, and so on). A copy your app installs itself keeps its own state, so its hooks do not see the framework's router or head.
 
 `preact` is a peer dependency on the Preact 10 line (`>=10.28.0 <11`). The range stops below Preact 11 because `preact-iso` does not hold the outgoing page there while a guarded navigation resolves, which shows as a blank flash between pages.
 
@@ -149,7 +139,7 @@ export default defineConfig({
 
 ## Custom client entry path
 
-The plugin defaults to the framework-generated virtual module `virtual:hono-preact/client`, which hydrates `<Routes>` under `<LocationProvider>` for you. Override it only when you need a hand-written entry:
+The plugin defaults to the framework-generated virtual module `virtual:hono-preact/client`, which hydrates `<Routes>` for you. Override it only when you need a hand-written entry:
 
 ```ts
 honoPreact({
@@ -167,18 +157,12 @@ Hydrate inside `.then()`. A top-level `await preloadRoutes(routes)` never resolv
 ```tsx
 // src/main.tsx
 import { hydrate } from 'preact';
-import { LocationProvider } from 'preact-iso';
 import { Routes, bootClient, preloadRoutes } from 'hono-preact';
 import routes from './routes.js';
 
 bootClient();
 
 preloadRoutes(routes).then(() =>
-  hydrate(
-    <LocationProvider>
-      <Routes routes={routes} />
-    </LocationProvider>,
-    document.getElementById('app')
-  )
+  hydrate(<Routes routes={routes} />, document.getElementById('app'))
 );
 ```

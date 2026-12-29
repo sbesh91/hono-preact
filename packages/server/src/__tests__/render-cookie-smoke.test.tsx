@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import { setSignedCookie, getSignedCookie } from 'hono/cookie';
 import { defineServerMiddleware, redirect } from '@hono-preact/iso';
 import { PageMiddlewareHost } from '@hono-preact/iso/internal';
-import type { RouteHook } from 'preact-iso';
+import type { RouteHook } from '@hono-preact/iso/internal/router';
 import { renderPage } from '../render.js';
 
 const loc = {
