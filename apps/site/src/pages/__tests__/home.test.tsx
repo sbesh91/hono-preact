@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/preact';
-import type { RouteHook } from 'preact-iso';
+import type { ViewProps as RouteHook } from 'hono-preact';
 import Home from '../home.js';
 
 afterEach(() => cleanup());

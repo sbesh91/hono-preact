@@ -2,7 +2,10 @@ import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
 import { useTitle, useLang, useMeta, useLink } from 'hoofd/preact';
 import type { JSX } from 'preact';
-import { LocationProvider, useLocation } from 'preact-iso';
+import {
+  LocationProvider,
+  useLocation,
+} from '@hono-preact/iso/internal/router';
 import {
   defineApp,
   defineServerMiddleware,

@@ -1,5 +1,5 @@
-import type { RouteHook } from 'preact-iso';
-import { exec } from 'preact-iso';
+import type { RouteHook } from './internal/router.js';
+import { exec } from './internal/router.js';
 import type { LoaderCache } from './cache.js';
 import type { LoaderRef } from './define-loader.js';
 import { isBrowser } from './is-browser.js';
@@ -27,17 +27,7 @@ function buildLocation(opts: { url?: string; route?: string }): RouteHook {
     searchParams[key] = value;
   });
 
-  let pathParams: Record<string, string> = {};
-  if (opts.route) {
-    const matched = exec(path, opts.route, {
-      path,
-      query: searchParams,
-      params: {},
-    });
-    if (matched && matched.pathParams) {
-      pathParams = matched.pathParams as Record<string, string>;
-    }
-  }
+  const pathParams = (opts.route && exec(path, opts.route)?.pathParams) || {};
 
   return { path, searchParams, pathParams };
 }

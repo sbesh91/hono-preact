@@ -3,7 +3,7 @@ import { Component } from 'preact';
 import type { ComponentChildren } from 'preact';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, waitFor, cleanup, act } from '@testing-library/preact';
-import { LocationProvider } from 'preact-iso';
+import { LocationProvider } from '@hono-preact/iso/internal/router';
 import { defineLoader } from '../../define-loader.js';
 import { Loader } from '../loader.js';
 import { RouteLocationsProvider } from '../route-locations.js';

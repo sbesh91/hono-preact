@@ -22,6 +22,14 @@ export default About;
 
 The page is a default-exported component. No `<Page>` wrapper, no `RouteHook` plumbing; those concerns belong to `definePage` (only when the page needs a `Wrapper` or an `errorFallback`).
 
+A page can read the current URL from its props, typed as `ViewProps`:
+
+| Prop                     | Type                     | Description                                                                               |
+| ------------------------ | ------------------------ | ----------------------------------------------------------------------------------------- |
+| `ViewProps.path`         | `string`                 | The path the page matched. Inside a layout group, the part below the layout.              |
+| `ViewProps.searchParams` | `Record<string, string>` | The query string, one value per name. A repeated name keeps its last value.               |
+| `ViewProps.pathParams`   | `Record<string, string>` | The values the route pattern captured. Use [`useParams`](/docs/layouts) for typed params. |
+
 A leaf `view` registered without `definePage` silently loses its route error boundary. Dev builds warn about this, but only when that route's lazy `view` thunk actually resolves, which happens on the first visit to the route rather than at registration. A registered route that is never visited during a session never warns, so a green console is not proof every leaf view uses `definePage`; a route only clears this check once it has actually been navigated to.
 
 ### Step 2: Add to `src/routes.ts`
@@ -35,7 +43,7 @@ export default defineRoutes([
 ]);
 ```
 
-`view` is a deferred dynamic import. The framework wraps it with preact-iso's `lazy` for code-splitting.
+`view` is a deferred dynamic import. The framework wraps it with `lazy` for code-splitting.
 
 For pages that need data, import `serverLoaders` from the sibling `.server.ts` and use `.View()` to create the component:
 
@@ -69,7 +77,7 @@ From anywhere in the app:
 <a href="/about">About</a>
 ```
 
-preact-iso intercepts clicks on same-origin `<a>` tags and handles them as client-side navigations.
+The router intercepts clicks on same-origin `<a>` tags and handles them as client-side navigations.
 
 ## Pages with shared chrome
 

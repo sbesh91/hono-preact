@@ -2,8 +2,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { hydrate } from 'preact';
 import { act } from '@testing-library/preact';
-import { LocationProvider } from 'preact-iso';
-import { prerender } from 'preact-iso/prerender';
+import { LocationProvider } from '@hono-preact/iso/internal/router';
+import { renderToStringAsync } from 'preact-render-to-string';
 import { defineLoader } from '../define-loader.js';
 import { env } from '../is-browser.js';
 
@@ -29,7 +29,7 @@ describe('loader payload: server render to hydration', () => {
     );
 
     env.current = 'server';
-    const { html } = await prerender(<App />);
+    const html = await renderToStringAsync(<App />);
     expect(fn).toHaveBeenCalledTimes(1);
     // Quotes are not entity-escaped, and the value cannot close the script.
     expect(html).toContain(

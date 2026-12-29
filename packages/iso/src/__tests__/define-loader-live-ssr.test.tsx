@@ -2,8 +2,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, hydrate } from 'preact';
 import { act } from '@testing-library/preact';
-import { LocationProvider } from 'preact-iso';
-import { prerender } from 'preact-iso/prerender';
+import { LocationProvider } from '@hono-preact/iso/internal/router';
+import prerender from 'preact-iso/prerender';
 import { defineLoader } from '../define-loader.js';
 import { RouteLocationsProvider } from '../internal/route-locations.js';
 import { env } from '../is-browser.js';

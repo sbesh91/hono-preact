@@ -7,7 +7,12 @@ import {
   cleanup,
   waitFor,
 } from '@testing-library/preact';
-import { LocationProvider, Router, Route, type RouteHook } from 'preact-iso';
+import {
+  LocationProvider,
+  Router,
+  Route,
+  type RouteHook,
+} from '@hono-preact/iso/internal/router';
 import { defineClientMiddleware } from '../../define-middleware.js';
 import { PageMiddlewareHost } from '../page-middleware-host.js';
 import { render as renderOutcome } from '../../page-only.js';

@@ -40,7 +40,7 @@ export default defineRoutes([
 
 ### Client and server entries (generated)
 
-The framework owns both entries as virtual modules. The browser entry (`virtual:hono-preact/client`) hydrates the app and the server entry (`virtual:hono-preact/server`) wires the Hono app from your `routes.ts` and `Layout.tsx`, including the loader RPC handler, the page action handler, the WebSocket upgrade endpoint, and the catch-all SSR handler. `<Routes>`, `LocationProvider`, and `onRouteChange` are all wrapped inside the generated entries; no `iso.tsx` or `client.tsx` lives in user code. To add custom REST routes, author an optional `src/api.ts` that exports a Hono app (or a function returning one); the generated entry mounts it before the SSR catch-all. Creating or deleting `src/api.ts` while the dev server is running restarts it automatically, so the change takes effect without a manual restart.
+The framework owns both entries as virtual modules. The browser entry (`virtual:hono-preact/client`) hydrates the app and the server entry (`virtual:hono-preact/server`) wires the Hono app from your `routes.ts` and `Layout.tsx`, including the loader RPC handler, the page action handler, the WebSocket upgrade endpoint, and the catch-all SSR handler. `<Routes>` and `onRouteChange` are wrapped inside the generated entries; no `iso.tsx` or `client.tsx` lives in user code. To add custom REST routes, author an optional `src/api.ts` that exports a Hono app (or a function returning one); the generated entry mounts it before the SSR catch-all. Creating or deleting `src/api.ts` while the dev server is running restarts it automatically, so the change takes effect without a manual restart.
 
 ### `apps/site/src/Layout.tsx`
 
@@ -67,7 +67,7 @@ Isomorphic primitives shared between server and client (`packages/iso/`):
 - **Signals**: `@preact/signals` primitives (`signal`, `computed`, `effect`, `batch`, `untracked`, `useSignal`, `useComputed`, `useSignalEffect`, and the `Signal`/`ReadonlySignal` types) are re-exported directly from `hono-preact`. See [Signals](/docs/signals).
 - **Caching**: `createCache` (advanced: shared caches across loaders).
 - **Middleware**: `defineServerMiddleware`, `defineClientMiddleware`, `defineStreamObserver`, `defineApp`, `defineSessionChannel`, plus the outcome constructors `redirect`, `deny` (and `render` at the `hono-preact/page` subpath) and predicates `isOutcome` / `isRedirect` / `isDeny` / `isRender`. See [Middleware](/docs/middleware).
-- **Utilities**: `prefetch`, `isBrowser`, `Route`/`Router`/`lazy` (re-exports of preact-iso for advanced use).
+- **Utilities**: `prefetch`, `isBrowser`, `Route`/`Router`/`lazy` (for advanced use).
 
 ### App-level config (optional)
 

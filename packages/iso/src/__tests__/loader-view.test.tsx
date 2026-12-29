@@ -2,13 +2,13 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import type { FunctionComponent } from 'preact';
 import { render, waitFor, cleanup } from '@testing-library/preact';
-import { LocationProvider } from 'preact-iso';
+import { LocationProvider } from '@hono-preact/iso/internal/router';
 import { defineLoader } from '../define-loader.js';
 import { serverRoute } from '../server-route.js';
 import { RouteLocationsContext } from '../internal/route-locations.js';
 import { RouteLocationsProvider } from '../internal/route-locations.js';
 import type { LoaderRef } from '../define-loader.js';
-import type { RouteHook } from 'preact-iso';
+import type { RouteHook } from '@hono-preact/iso/internal/router';
 
 // These exercise the CLIENT render contract of `LoaderRef.View` / `.Boundary`:
 // the children mount eagerly during the pending window (no Suspense fallback),

@@ -6,7 +6,7 @@ import { defineLoader } from '../../define-loader.js';
 import { Loader } from '../loader.js';
 import { LoaderDataContext } from '../contexts.js';
 import { env } from '../../is-browser.js';
-import type { RouteHook } from 'preact-iso';
+import type { RouteHook } from '@hono-preact/iso/internal/router';
 import type { JSX } from 'preact';
 
 const loc = {

@@ -1,7 +1,7 @@
 // Shared helpers for the routing tests. Lives under __tests__/ (excluded from
 // tsc and not matched by the `*.test.*` runner glob), so it is neither
 // type-checked nor executed as a suite.
-import { useLocation } from 'preact-iso';
+import { useLocation } from '@hono-preact/iso/internal/router';
 
 /**
  * Capture preact-iso's `route()` navigator so a test body can drive navigations

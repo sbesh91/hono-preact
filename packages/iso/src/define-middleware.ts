@@ -1,5 +1,5 @@
 import type { Context } from 'hono';
-import type { RouteHook } from 'preact-iso';
+import type { RouteHook } from './internal/router.js';
 import type { DenyOutcome, Outcome } from './outcomes.js';
 
 export type Scope = 'page' | 'loader' | 'action';

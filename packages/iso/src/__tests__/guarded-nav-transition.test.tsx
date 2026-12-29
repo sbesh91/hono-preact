@@ -7,7 +7,7 @@ import {
   fireEvent,
   screen,
 } from '@testing-library/preact';
-import { LocationProvider } from 'preact-iso';
+import { LocationProvider } from '@hono-preact/iso/internal/router';
 import { h, type ComponentChild, type ComponentType } from 'preact';
 import { defineClientMiddleware } from '../define-middleware.js';
 import { redirect } from '../outcomes.js';

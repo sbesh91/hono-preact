@@ -6,9 +6,16 @@ import type {
   ComponentType,
   VNode,
 } from 'preact';
-import { exec, lazy, Route, Router, useLocation } from 'preact-iso';
+import {
+  exec,
+  lazy,
+  Route,
+  Router,
+  LocationProvider,
+  useLocation,
+} from './internal/router.js';
 import { joinRoutePath } from './internal/contract.js';
-import type { RouteHook } from 'preact-iso';
+import type { RouteHook, RouterProps, ViewProps } from './internal/router.js';
 import { RouteLocationsProvider } from './internal/route-locations.js';
 import { RouteManifestContext } from './internal/route-manifest.js';
 import { makeRouterLoadTracker } from './internal/route-change.js';
@@ -68,7 +75,7 @@ function wrapWithRouteLocations(
 
 export type LayoutProps = { children: ComponentChildren };
 
-export type ViewProps = RouteHook;
+export type { ViewProps } from './internal/router.js';
 
 type LazyImport<T> = () => Promise<{ default: T }>;
 export type LazyServerImport = () => Promise<unknown>;
@@ -179,18 +186,6 @@ const asRouteComponent = (c: ComponentType<any>): AnyComponent<any> =>
 const asViewComponent = (c: ComponentType<any>): ComponentType<ViewProps> =>
   c as ComponentType<ViewProps>;
 
-/** The props preact-iso's Router builds for a candidate route. */
-export type RouterProps = RouteHook & { rest: string };
-
-// preact-iso's published `MatchProps` still names the fields `query` and
-// `params`, while its Router passes (and `exec` fills in) `searchParams`,
-// `pathParams` and `rest`. This is the one place that states the real shape.
-export const matchPattern = exec as unknown as (
-  url: string,
-  pattern: string,
-  props: RouterProps
-) => RouterProps | undefined;
-
 // How to load a built route component's modules ahead of its render, given
 // the part of the URL its Router matches against. A layout group loads its
 // own module, then whichever child its inner Router will match.
@@ -214,7 +209,7 @@ function preloadLevel(
       pathParams: {},
       rest: '',
     };
-    if (matchPattern(url, entry.path, props)) {
+    if (exec(url, entry.path, props)) {
       return preloaders.get(entry.component)?.(props.rest);
     }
   }
@@ -922,6 +917,13 @@ export type RoutesProps = {
 };
 
 export const Routes: ComponentType<RoutesProps> = ({ routes }) => {
+  const tree = h(RouteTree, { routes });
+  // An enclosing provider already owns the location; a second one would handle
+  // every link click twice.
+  return useLocation().url ? tree : h(LocationProvider, null, tree);
+};
+
+const RouteTree: ComponentType<RoutesProps> = ({ routes }) => {
   // One load tracker for this top-level Router instance (stable across renders);
   // see makeRouterLoadTracker. Nested layout Routers each get their own.
   const loadTracker = useMemo(makeRouterLoadTracker, []);

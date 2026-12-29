@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, it, expect } from 'vitest';
 import type { ComponentType, VNode } from 'preact';
-import { Route } from 'preact-iso';
+import { Route } from '@hono-preact/iso/internal/router';
 import {
   buildInnerRoutes,
   type RouteDef,

@@ -4,7 +4,7 @@ import type { ComponentType, VNode } from 'preact';
 import { h } from 'preact';
 import { useState, useContext } from 'preact/hooks';
 import { fireEvent, render, waitFor } from '@testing-library/preact';
-import { LocationProvider } from 'preact-iso';
+import { LocationProvider } from '@hono-preact/iso/internal/router';
 import {
   defineRoutes,
   Routes,

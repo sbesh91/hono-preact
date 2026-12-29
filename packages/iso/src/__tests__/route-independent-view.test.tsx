@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { it, expect, afterEach } from 'vitest';
 import { render } from 'preact';
-import { LocationProvider } from 'preact-iso';
+import { LocationProvider } from '@hono-preact/iso/internal/router';
 import { defineLoader } from '../define-loader.js';
 import { env } from '../is-browser.js';
 

@@ -110,3 +110,6 @@ export {
   type LooseLoaderFn,
 } from './internal/loader-schema.js';
 export { collectFormData } from './internal/form-data.js';
+
+// For tests that render a component outside `<Routes>`, which mounts its own.
+export { LocationProvider } from './internal/router.js';

@@ -5,7 +5,7 @@
 // its (now stale) redirect, which would override the user's current navigation.
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render as rtlRender, cleanup, waitFor } from '@testing-library/preact';
-import { LocationProvider } from 'preact-iso';
+import { LocationProvider } from '@hono-preact/iso/internal/router';
 import { h, type ComponentType } from 'preact';
 import { defineClientMiddleware } from '../../define-middleware.js';
 import { defineRoutes, Routes, type ViewProps } from '../../define-routes.js';

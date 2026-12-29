@@ -1,5 +1,5 @@
 import type { ComponentType, FunctionComponent, JSX } from 'preact';
-import type { RouteHook } from 'preact-iso';
+import type { RouteHook } from './internal/router.js';
 import { Page, type WrapperProps } from './page.js';
 
 export type PageBindings = {

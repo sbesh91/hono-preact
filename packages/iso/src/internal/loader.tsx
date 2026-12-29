@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import type { RouteHook } from 'preact-iso';
+import type { RouteHook } from './router.js';
 import { useContext, useId, useMemo } from 'preact/hooks';
 import { isBrowser } from '../is-browser.js';
 import { toStreamState } from '../loader-state.js';

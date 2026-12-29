@@ -21,7 +21,7 @@ const BUILT_APP_SPECIFIER = './app.js';
  */
 export function nodeBootSource(): string {
   return (
-    `import { serve } from '@hono/node-server';\n` +
+    `import { serve } from 'hono-preact/server/internal/node';\n` +
     `import { app, injectWebSocket } from ${JSON.stringify(BUILT_APP_SPECIFIER)};\n` +
     `\n` +
     // PORT=0 asks the OS for a free port, so 0 must survive the parse.

@@ -15,7 +15,10 @@ import {
 } from '@testing-library/preact';
 import { h } from 'preact';
 import { useEffect } from 'preact/hooks';
-import { LocationProvider, type RouteHook } from 'preact-iso';
+import {
+  LocationProvider,
+  type RouteHook,
+} from '@hono-preact/iso/internal/router';
 import { defineAction, useAction } from '../action.js';
 import { Form } from '../form.js';
 import { useViewTransitionLifecycle } from '../view-transition-lifecycle.js';

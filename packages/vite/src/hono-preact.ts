@@ -169,7 +169,6 @@ export function honoPreact(options: HonoPreactOptions): Plugin[] {
           dedupe: [
             'preact',
             'preact/hooks',
-            'preact-iso',
             // @preact/signals patches preact.options and Signal.prototype at
             // import and MUST be a singleton; a second copy fails SILENTLY
             // (a computed in one copy never subscribes to a signal from the

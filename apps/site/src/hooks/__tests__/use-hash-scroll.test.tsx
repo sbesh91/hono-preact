@@ -16,8 +16,6 @@ vi.mock('hono-preact', () => ({
   useViewTransitionLifecycle: (lifecycle: ViewTransitionLifecycle) => {
     hoisted.lifecycle = lifecycle;
   },
-}));
-vi.mock('preact-iso', () => ({
   useLocation: () => ({ url: hoisted.url }),
 }));
 

@@ -6,7 +6,7 @@ import { runLoader } from '../internal/loader-runner.js';
 import { defineLoader, type LoaderRef } from '../define-loader.js';
 import { serverRoute } from '../server-route.js';
 import { isOutcome } from '../outcomes.js';
-import type { RouteHook } from 'preact-iso';
+import type { RouteHook } from '@hono-preact/iso/internal/router';
 
 const loc = {
   path: '/x',

@@ -1,5 +1,5 @@
 import { useContext } from 'preact/hooks';
-import { useLocation, useRoute } from 'preact-iso';
+import { useLocation, useRoute } from './internal/router.js';
 import { DevModeContext } from './internal/contexts.js';
 import { matchRouteParams } from './internal/match-route.js';
 import type { RegisteredPaths, RouteParams } from './internal/typed-routes.js';

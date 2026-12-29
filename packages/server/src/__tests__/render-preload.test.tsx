@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import type { JSX } from 'preact';
 import { defineLoader } from '@hono-preact/iso';
 import { Loader } from '@hono-preact/iso/internal';
-import type { RouteHook } from 'preact-iso';
+import type { RouteHook } from '@hono-preact/iso/internal/router';
 import { renderPage } from '../render.js';
 import {
   installPreloadModules,

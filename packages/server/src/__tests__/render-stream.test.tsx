@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import { renderPage } from '../render.js';
 import { defineLoader } from '@hono-preact/iso';
 import { Loader, getRequestStore } from '@hono-preact/iso/internal';
-import type { RouteHook } from 'preact-iso';
+import type { RouteHook } from '@hono-preact/iso/internal/router';
 
 // Helper: read a streaming response body fully to a string.
 async function readBody(res: Response): Promise<string> {
