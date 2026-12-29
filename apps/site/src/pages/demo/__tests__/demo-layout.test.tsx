@@ -1,8 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, cleanup, waitFor } from '@testing-library/preact';
-import { LocationProvider } from 'hono-preact/internal/runtime';
-import { useTitle } from 'hono-preact';
+import { defineRoutes, Routes, useTitle } from 'hono-preact';
 import DemoLayout from '../demo-layout.js';
 
 function Page() {
@@ -14,15 +13,17 @@ function Page() {
 // fresh head.
 afterEach(() => cleanup());
 
+const routes = defineRoutes([
+  {
+    path: '/demo',
+    layout: async () => ({ default: DemoLayout }),
+    children: [{ path: '*', view: async () => ({ default: Page }) }],
+  },
+]);
+
 function renderLayout(path: string) {
   history.replaceState(null, '', path);
-  return render(
-    <LocationProvider>
-      <DemoLayout>
-        <Page />
-      </DemoLayout>
-    </LocationProvider>
-  );
+  return render(<Routes routes={routes} />);
 }
 
 describe('demo layout head wiring', () => {

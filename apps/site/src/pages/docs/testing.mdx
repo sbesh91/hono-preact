@@ -1,0 +1,88 @@
+# Testing
+
+Test a component by rendering it as the only page in a small route table. `<Routes>` gives it a real location, so `useLocation`, `useParams`, `useNavigate`, and `NavLink` work as they do in your app.
+
+## Setup
+
+These examples use [Vitest](https://vitest.dev) and [Testing Library](https://testing-library.com/docs/preact-testing-library/intro/):
+
+```bash
+npm install -D vitest happy-dom @testing-library/preact
+```
+
+Vitest reads your app's `vite.config.ts`, so there is nothing else to configure. Run the tests with `npx vitest`.
+
+## Test a component that reads the location
+
+Set the URL, then render the routes. The view loads asynchronously, so wait for the first text with a `findBy` query.
+
+```tsx
+// src/components/MovieNav.test.tsx
+// @vitest-environment happy-dom
+import { cleanup, fireEvent, render, screen } from '@testing-library/preact';
+import { defineRoutes, Routes } from 'hono-preact';
+import { afterEach, expect, it } from 'vitest';
+import { MovieNav } from './MovieNav.js';
+
+afterEach(cleanup);
+
+const routes = defineRoutes([
+  { path: '/movies/:id', view: async () => ({ default: MovieNav }) },
+]);
+
+it('shows the movie and links to About', async () => {
+  history.replaceState(null, '', '/movies/7?tab=cast');
+  render(<Routes routes={routes} />);
+
+  await screen.findByText('Movie 7, cast');
+  fireEvent.click(screen.getByRole('button', { name: 'About' }));
+  expect(location.pathname).toBe('/about');
+});
+```
+
+- **Path params** come from the pattern, so give the route the same `path` it has in your app.
+- **A component that doesn't read params** can use `path: '/'` at the URL `/`. If it navigates and should stay on screen, use `path: '*'`, which matches every URL except `/`.
+- **A layout** goes in the table too: `{ path, layout, children }`, with a stub page as the child.
+- **To pass props**, make the view a small component that renders yours with them.
+- **A listener added in an effect**, such as a keyboard shortcut on `window`, is attached just after the component appears. Give that small component its own `useEffect`, which runs after your component's, and wait for it before firing the event.
+
+## Test a page with a loader
+
+Store the loader's data for the URL with [`prefetch`](/docs/prefetch#storing-data-you-already-have), then render the page. It shows that data right away and refetches in the background, so stub `fetch` to keep the test off the network.
+
+```tsx
+// src/pages/movie.test.tsx
+// @vitest-environment happy-dom
+import { cleanup, render, screen } from '@testing-library/preact';
+import { defineRoutes, prefetch, Routes } from 'hono-preact';
+import { afterEach, it, vi } from 'vitest';
+import { serverLoaders } from './movie.server.js';
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const routes = defineRoutes([
+  { path: '/movies/:id', view: () => import('./movie.js') },
+]);
+
+it('shows the title', async () => {
+  vi.stubGlobal('fetch', () => new Promise(() => {}));
+  await prefetch(serverLoaders.default, {
+    url: '/movies/7',
+    route: '/movies/:id',
+    data: { title: 'Alien' },
+  });
+
+  history.replaceState(null, '', '/movies/7');
+  render(<Routes routes={routes} />);
+  await screen.findByText('Alien');
+});
+```
+
+[Streaming](/docs/streaming) and [live](/docs/live-loaders) loaders do not read stored data.
+
+## Test loaders and actions
+
+Run a loader or action on its own with [`createCaller`](/docs/server-caller#testing-with-createcallerc). It applies the same middleware and validation as a real request.
