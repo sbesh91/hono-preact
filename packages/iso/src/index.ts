@@ -229,10 +229,7 @@ export { Head } from './head.js';
 export type { HeadProps } from './head.js';
 export { ClientScript } from './client-script.js';
 
-// Head management hooks: trivial re-exports of hoofd/preact. The framework
-// owns the hoofd integration (renderPage collects these into the document
-// head via HoofdProvider), so pages import the hooks from hono-preact rather
-// than depending on hoofd directly.
+// Head management hooks. `renderPage` collects them into the document head.
 export {
   useTitle,
   useTitleTemplate,
@@ -240,8 +237,8 @@ export {
   useLink,
   useLang,
   useScript,
-} from 'hoofd/preact';
-export type { MetaOptions, LinkOptions, ScriptOptions } from 'hoofd/preact';
+} from './head-hooks.js';
+export type { MetaOptions, LinkOptions, ScriptOptions } from './head-hooks.js';
 
 // Signals: re-exported first-party. The framework owns the signals integration
 // (the always-on data-layer opinion), so it offers @preact/signals' primitives

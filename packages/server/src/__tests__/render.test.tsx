@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
-import { useTitle, useLang, useMeta, useLink } from 'hoofd/preact';
 import type { JSX } from 'preact';
+import { Suspense } from 'preact/compat';
 import {
   LocationProvider,
   useLocation,
@@ -11,6 +11,11 @@ import {
   defineServerMiddleware,
   redirect,
   Head,
+  useTitle,
+  useTitleTemplate,
+  useLang,
+  useMeta,
+  useLink,
 } from '@hono-preact/iso';
 import { env } from '@hono-preact/iso/internal/runtime';
 import { render as renderOutcome } from '@hono-preact/iso/page';
@@ -114,7 +119,7 @@ describe('renderPage', () => {
     const res = await makeApp(TitledPage).request('http://localhost/');
     expect(res.status).toBe(200);
     const html = await res.text();
-    expect(html).toContain('<title>Test Title</title>');
+    expect(html).toContain('<title data-hp-default="">Test Title</title>');
   });
 
   it('falls back to defaultTitle when no useTitle is called', async () => {
@@ -220,7 +225,7 @@ describe('renderPage', () => {
     expect(html).not.toContain('<script>');
     expect(html).toContain('&lt;/title&gt;');
     expect(html).toContain(
-      '<title>&lt;/title&gt;&lt;script&gt;alert(1)&lt;/script&gt;&lt;title&gt;</title>'
+      '<title data-hp-default="">&lt;/title&gt;&lt;script&gt;alert(1)&lt;/script&gt;&lt;title&gt;</title>'
     );
   });
 
@@ -423,7 +428,9 @@ describe('renderPage — single <title> for <Head>-based layouts (#293)', () => 
     const html = await (await app.request('http://localhost/')).text();
 
     expect(titleCount(html)).toBe(1);
-    expect(html).toContain('<title>Real Page Title</title>');
+    expect(html).toContain(
+      '<title data-hp-default="Fallback">Real Page Title</title>'
+    );
     expect(html).not.toContain('<title>Fallback</title>');
   });
 
@@ -477,7 +484,121 @@ describe('renderPage — single <title> for <Head>-based layouts (#293)', () => 
     expect(html).toContain('<title>Icon accessible name</title>');
     const headHtml = html.slice(0, html.indexOf('</head>'));
     expect(titleCount(headHtml)).toBe(1);
-    expect(headHtml).toContain('<title>Real Page Title</title>');
+    expect(headHtml).toContain(
+      '<title data-hp-default="Fallback">Real Page Title</title>'
+    );
     expect(headHtml).not.toContain('<title>Fallback</title>');
+  });
+});
+
+describe('renderPage: head hooks', () => {
+  const pageHtml = async (
+    Page: () => JSX.Element,
+    options?: { defaultTitle?: string }
+  ) => (await makeApp(Page, options).request('http://localhost/')).text();
+
+  it('escapes meta content once', async () => {
+    const html = await pageHtml(() => {
+      useMeta({ name: 'description', content: `It's a & "b"` });
+      return headLayout({}, <p />);
+    });
+    expect(html).toContain(
+      `<meta name="description" content="It's a &amp; &quot;b&quot;" data-hp-head="" />`
+    );
+  });
+
+  it('sends the default as written when only a template is set', async () => {
+    const html = await pageHtml(() => {
+      useTitleTemplate('%s | App');
+      return headLayout({ defaultTitle: 'Default' }, <p />);
+    });
+    expect(html).toContain('<title>Default</title>');
+  });
+
+  it('puts the default on a page title, from the option or the Layout', async () => {
+    const Page = () => {
+      useTitle('A $& B');
+      useTitleTemplate('%s | App');
+      return headLayout({ defaultTitle: 'Say "hi" </title>' }, <p />);
+    };
+    expect(await pageHtml(Page)).toContain(
+      '<title data-hp-default="Say &quot;hi&quot; &lt;/title>">A $&amp; B | App</title>'
+    );
+    expect(await pageHtml(Page, { defaultTitle: 'Opt "x"' })).toContain(
+      '<title data-hp-default="Opt &quot;x&quot;">'
+    );
+  });
+
+  it('the innermost value wins for title, lang and each meta key', async () => {
+    const Inner = () => {
+      useTitle('Inner');
+      useLang('fr');
+      useMeta({ name: 'description', content: 'inner' });
+      return <p />;
+    };
+    const html = await pageHtml(() => {
+      useTitle('Outer');
+      useLang('en');
+      useMeta({ name: 'description', content: 'outer' });
+      useMeta({ property: 'og:title', content: 'og' });
+      return headLayout({}, <Inner />);
+    });
+    expect(html).toContain('>Inner</title>');
+    expect(html).toMatch(/<html lang="fr" data-hp-default-lang="[^"]*">/);
+    expect(html).toContain('content="inner"');
+    expect(html).not.toContain('content="outer"');
+    expect(html).toContain('property="og:title" content="og"');
+  });
+
+  it("replaces the Layout's own lang and records it", async () => {
+    const html = await pageHtml(() => {
+      useLang('fr');
+      return (
+        <html class="a>b" lang="en" data-lang="x">
+          <head />
+          <body />
+        </html>
+      );
+    });
+    expect(html).toContain(
+      '<html lang="fr" data-hp-default-lang="en" data-lang="x" class="a>b">'
+    );
+  });
+
+  it('emits a link once when its component suspends and renders again', async () => {
+    let done = false;
+    const wait = Promise.resolve().then(() => void (done = true));
+    const Late = () => {
+      useLink({ rel: 'canonical', href: '/a' });
+      if (!done) throw wait;
+      return <p />;
+    };
+    const html = await pageHtml(() =>
+      headLayout({}, <Suspense fallback={null}>{<Late />}</Suspense>)
+    );
+    expect(html.match(/rel="canonical"/g)).toHaveLength(1);
+  });
+
+  it('keeps concurrent renders apart', async () => {
+    const page = (name: string, ms: number) => {
+      let done = false;
+      const wait = new Promise<void>((r) =>
+        setTimeout(() => ((done = true), r()), ms)
+      );
+      return () => {
+        useMeta({ name, content: name });
+        if (!done) throw wait;
+        useTitle(name);
+        return headLayout({}, <p />);
+      };
+    };
+    const [a, b] = await Promise.all([
+      pageHtml(page('one', 10)),
+      pageHtml(page('two', 1)),
+    ]);
+    expect(a).toContain('>one</title>');
+    expect(a).not.toContain('two');
+    expect(b).toContain('>two</title>');
+    expect(b).not.toContain('one');
   });
 });

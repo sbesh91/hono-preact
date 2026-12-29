@@ -1,6 +1,5 @@
 import type { Context } from 'hono';
 import type { VNode } from 'preact';
-import { createDispatcher, HoofdProvider } from 'hoofd/preact';
 import { locationStub } from 'preact-iso/prerender';
 import { renderToStringAsync } from 'preact-render-to-string';
 // Side-effect import, and it must stay one. `@preact/signals`' Preact adapter
@@ -36,6 +35,8 @@ import {
   partitionUse,
   getActionResultSlot,
   DevModeContext,
+  createHeadCollector,
+  HeadCollectorContext,
   preResolveRoute,
   settledRoutes,
 } from '@hono-preact/iso/internal';
@@ -110,7 +111,7 @@ export async function renderPage(
     dev?: boolean;
   }
 ): Promise<Response> {
-  const dispatcher = createDispatcher();
+  const headCollector = createHeadCollector();
   const previousEnv = env.current;
   env.current = 'server';
 
@@ -229,7 +230,9 @@ export async function renderPage(
                 >
                   <HonoRequestContext.Provider value={{ context: c }}>
                     <DevModeContext.Provider value={options?.dev}>
-                      <HoofdProvider value={dispatcher}>{node}</HoofdProvider>
+                      <HeadCollectorContext.Provider value={headCollector}>
+                        {node}
+                      </HeadCollectorContext.Provider>
                     </DevModeContext.Provider>
                   </HonoRequestContext.Provider>
                 </ActionResultContext.Provider>
@@ -307,7 +310,7 @@ export async function renderPage(
 
   const fullHtml = assembleDocument({
     html,
-    head: dispatcher.toStatic(),
+    head: headCollector.collect(),
     defaultTitle: options?.defaultTitle,
     appConfig: options?.appConfig,
     preloadModules,
