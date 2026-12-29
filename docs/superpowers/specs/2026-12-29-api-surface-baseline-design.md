@@ -99,7 +99,13 @@ What apps use in place of the removed members:
 | Removed read | Use |
 |---|---|
 | `loader.fn(ctx)` | `createCaller(c).call(loader)` |
-| `loader.cache` | `createCache()` passed as the `cache` option |
+| `loader.cache.invalidate()` | `loader.invalidate()` |
+| `loader.cache.set(...)` to warm a location | `prefetch(loader, { url, route })` |
+| `loader.cache` in server code or a test | `createCache()` passed as the `cache` option |
+
+Browser code has no public way to read a loader's cache directly or write its
+own value into it. The `cache` option is not an answer there: the client stub
+does not carry it.
 
 The other members are configuration the author already wrote at the definition.
 

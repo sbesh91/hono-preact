@@ -207,6 +207,12 @@ async function callAction<TResult>(
   ref: ServerActionView,
   payload: unknown
 ): Promise<CallResult<TResult>> {
+  if (typeof ref !== 'function') {
+    throw new Error(
+      'hono-preact: call() expected a loader or an action, but got a value ' +
+        'that is neither.'
+    );
+  }
   const serverMw = classifiedUse(ref.use, "the action's own `use`").filter(
     (m): m is ServerMiddleware<'action'> => m.runs === 'server'
   );

@@ -176,7 +176,7 @@ describe('project insights loader', () => {
   });
 
   it('caps the loader at a deliberate 1s timeout', () => {
-    // timeoutMs is public metadata on the ref; the deep-mode sleep (5s) is
+    // The ref keeps the authored timeoutMs; the deep-mode sleep (5s) is
     // designed to exceed it so the live demo surfaces a TimeoutError.
     expect(toInternalLoaderRef(serverLoaders.insights).timeoutMs).toBe(1000);
   });

@@ -110,8 +110,7 @@ describe('activity live loader', () => {
   });
 });
 
-// ActionRef's public type has no __routeId field (only AnyLoaderRef exposes
-// it structurally); serverRoute(r).action still stamps it onto the raw
+// ActionRef's public type has no __routeId field; serverRoute(r).action stamps it onto the raw
 // function at runtime, the same way the server's extractActions reads it.
 // Narrow structurally instead of casting.
 function hasRouteId(x: object): x is { __routeId: string } {
