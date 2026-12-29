@@ -711,7 +711,6 @@ Pass a second argument to `defineLoader` or `route.loader` to configure a loader
 | Option           | Type               | Default | Description                                                                 |
 | ---------------- | ------------------ | ------- | --------------------------------------------------------------------------- |
 | `cacheKeyParams` | `string[] \| '*'`  | `[]`    | Search params that change the cache key; `'*'` means any. Route-bound only. |
-| `cache`          | `LoaderCache<T>`   | auto    | Server-side cache instance. The browser always uses the loader's own cache. |
 | `timeoutMs`      | `number \| false`  | `30000` | Per-loader deadline in milliseconds; `false` disables it.                   |
 | `live`           | `boolean`          | `false` | Skip SSR; start as a client-only subscription (streaming loaders only).     |
 | `use`            | `LoaderUse`        | none    | Per-loader middleware and stream observers.                                 |

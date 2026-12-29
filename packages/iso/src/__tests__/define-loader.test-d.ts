@@ -18,6 +18,7 @@ import {
   type InferLoaderData,
 } from '../index.js';
 import type { DefineLoaderOptions } from '../define-loader.js';
+import type { PrefetchOptions } from '../prefetch.js';
 import type { DefineActionOptions } from '../action.js';
 
 // 0. The unified `LoaderCtx` surface: ONE exported ctx type, two shapes chosen
@@ -225,6 +226,12 @@ function _publicSurfaceHasNoPrivateFields() {
     Extract<keyof DefineLoaderOptions<Row>, `__${string}`>
   >().toBeNever();
   expectTypeOf<Extract<keyof DefineActionOptions, `__${string}`>>().toBeNever();
+  expectTypeOf<
+    Extract<
+      keyof DefineLoaderOptions<Row> | keyof PrefetchOptions<Row>,
+      'cache'
+    >
+  >().toBeNever();
 }
 
 void _publicSurfaceHasNoPrivateFields;

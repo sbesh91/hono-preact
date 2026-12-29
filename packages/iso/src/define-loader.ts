@@ -387,10 +387,9 @@ export type SearchFromOptions<O> = O extends {
   : Record<string, string>;
 
 /**
- * The options a loader author can set. `cache` is an opt-in for sharing a cache
- * instance across multiple loaders; when omitted, the loader gets its own.
- * Route-specific fields (`paramsSchema`, `searchSchema`, `cacheKeyParams`) are
- * present here but absent from `StandaloneOpts` (which is derived via `Omit`).
+ * The options a loader author can set. Route-specific fields (`paramsSchema`,
+ * `searchSchema`, `cacheKeyParams`) are present here but absent from
+ * `StandaloneOpts` (which is derived via `Omit`).
  */
 export type DefineLoaderOptions<T> = {
   /**
@@ -401,7 +400,6 @@ export type DefineLoaderOptions<T> = {
    * subscription that must not hang `renderToStringAsync`.
    */
   live?: boolean;
-  cache?: LoaderCache<T>;
   /**
    * Per-loader timeout in milliseconds. When omitted, the handler applies
    * its configured default (30s). Pass `false` to disable the timeout for
@@ -707,26 +705,13 @@ export function makeLoaderRef(
     ? Symbol.for(`@hono-preact/loader:${idKey}`)
     : Symbol(`@hono-preact/loader:<unkeyed>`);
 
-  let cache = opts?.cache;
-  if (!cache) {
-    if (opts?.__moduleKey) {
-      // Keyed loaders: dedupe the auto-attached cache by __id so every
-      // importer of the same .server module shares one LoaderCache.
-      const shared = getSharedCaches();
-      const existing = shared.get(__id) as LoaderCache<unknown> | undefined;
-      if (existing) {
-        cache = existing;
-      } else {
-        cache = createCache<unknown>();
-        shared.set(__id, cache as LoaderCache<unknown>);
-      }
-    } else {
-      // Unkeyed loaders only happen when consumers call defineLoader(fn)
-      // directly without the plugin transform (i.e. in tests). Each call
-      // gets a fresh cache.
-      cache = createCache<unknown>();
-    }
-  }
+  // Keyed loaders: dedupe the cache by __id so every importer of the same
+  // .server module shares one LoaderCache. Unkeyed loaders only happen when
+  // consumers call defineLoader(fn) directly without the plugin transform
+  // (i.e. in tests); each call gets a fresh cache.
+  const shared = opts?.__moduleKey ? getSharedCaches() : undefined;
+  const cache = shared?.get(__id) ?? createCache<unknown>();
+  shared?.set(__id, cache);
 
   // Shared body for `useData` (single-value arm). A plain local fn rather than
   // a `this` call keeps the object literal's method typing simple and avoids
@@ -825,7 +810,7 @@ export function makeLoaderRef(
     __loaderName: opts?.__loaderName,
     __routeId: opts?.__routeId,
     fn,
-    cache: cache!,
+    cache,
     cacheKeyParams: opts?.cacheKeyParams ?? [],
     searchSchema: opts?.searchSchema,
     paramsSchema: opts?.paramsSchema,
@@ -851,7 +836,7 @@ export function makeLoaderRef(
       return useContext(LoaderErrorContext);
     },
     invalidate() {
-      cache!.invalidate();
+      cache.invalidate();
     },
     // `Boundary` and `View` close over `ref`. The captures are by reference
     // and only deref at call time (component render), so the cycle is safe;

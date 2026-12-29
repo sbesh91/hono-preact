@@ -243,15 +243,15 @@ describe('public type members are documented', () => {
 
 describe('the matcher discriminates', () => {
   it('rejects a member documented on the same PAGE but not the same span', () => {
-    // The flaw an earlier version shipped with. `LoaderCache` and `get` both
-    // appear in loaders.mdx, but never together in one span: the `get` there is
-    // a Vite Proxy trap. Page-scoping called that documented.
+    // The flaw an earlier version shipped with. `HonoPreactAdapter` and `name`
+    // both appear on a page, but never together in one span. Page-scoping
+    // called that documented.
     const bothOnAPage = readdirSync(docsDir)
       .filter((f) => f.endsWith('.mdx'))
       .map((f) => readFileSync(resolve(docsDir, f), 'utf8'))
-      .some((raw) => /\bLoaderCache\b/.test(raw) && /\bget\b/.test(raw));
+      .some((raw) => /\bHonoPreactAdapter\b/.test(raw) && /\bname\b/.test(raw));
     expect(bothOnAPage).toBe(true);
-    expect(documented('LoaderCache', 'get')).toBe(false);
+    expect(documented('HonoPreactAdapter', 'name')).toBe(false);
   });
 
   it('rejects a name that appears only in prose', () => {

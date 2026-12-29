@@ -128,10 +128,6 @@ export {
 } from './use-field-errors.js';
 export type { FieldErrorsMap } from './internal/field-errors-context.js';
 
-// Cache + invalidation.
-export { createCache } from './cache.js';
-export type { LoaderCache } from './cache.js';
-
 // Realtime channels.
 export { defineChannel } from './define-channel.js';
 export type { Channel, Topic } from './define-channel.js';

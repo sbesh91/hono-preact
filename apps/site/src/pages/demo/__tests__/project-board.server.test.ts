@@ -6,11 +6,7 @@ import {
   serverActions,
   type BoardData,
 } from '../project-board.server.js';
-import {
-  insightsCache,
-  timeLoader,
-  type ProjectInsights,
-} from '../board-insights.js';
+import { timeLoader, type ProjectInsights } from '../board-insights.js';
 import { resetDemoData, deleteTask, getTask } from '../../../demo/data.js';
 import { signIn } from '../../../demo/session.js';
 import { toInternalLoaderRef } from 'hono-preact/internal';
@@ -179,12 +175,6 @@ describe('project insights loader', () => {
     // The ref keeps the authored timeoutMs; the deep-mode sleep (5s) is
     // designed to exceed it so the live demo surfaces a TimeoutError.
     expect(toInternalLoaderRef(serverLoaders.insights).timeoutMs).toBe(1000);
-  });
-
-  it('uses the exported explicit cache instance', () => {
-    expect(toInternalLoaderRef(serverLoaders.insights).cache).toBe(
-      insightsCache
-    );
   });
 
   it('emits a Server-Timing header from the per-loader middleware', async () => {

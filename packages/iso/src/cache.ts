@@ -172,7 +172,7 @@ function warnFallbackOnce(): void {
   if (warnedFallback) return;
   warnedFallback = true;
   console.warn(
-    'hono-preact: createCache is running without a request store (AsyncLocalStorage absent); ' +
+    'hono-preact: the loader cache is running without a request store (AsyncLocalStorage absent); ' +
       'falling back to a module-global store shared across requests. ' +
       'Cache reads may leak between requests. Ensure the server entry initializes the request store.'
   );
