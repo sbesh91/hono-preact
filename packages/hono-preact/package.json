@@ -27,6 +27,7 @@
     "node": "^22.18.0 || >=24.11.0"
   },
   "files": [
+    "agents",
     "dist",
     "!dist/**/*.map",
     "README.md"
@@ -81,7 +82,7 @@
   "scripts": {
     "build": "tsc && node scripts/consolidate.mjs",
     "dev": "tsc --watch",
-    "prepack": "node scripts/publish-manifest.mjs prepack",
+    "prepack": "node --disable-warning=ExperimentalWarning ../../apps/site/scripts/generate-bundled-corpus.ts && node scripts/publish-manifest.mjs prepack",
     "postpack": "node scripts/publish-manifest.mjs postpack",
     "prepublishOnly": "tsc && node scripts/consolidate.mjs",
     "typecheck:tests": "tsc --noEmit -p tsconfig.test.json"

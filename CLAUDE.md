@@ -39,7 +39,7 @@ The CI pipeline lives in `.github/workflows/ci.yml`. Mirror it locally:
 
 1. `pnpm --filter '@hono-preact/*' --filter hono-preact --filter hono-preact-ui build` (framework dist must be current; `pnpm typecheck` and `apps/site` resolve cross-package types through the published `dist/`, so stale dist surfaces as fake "missing export" errors).
 2. `pnpm api:check` (compares each package's committed `api.md`, its public API report, with the freshly built types. If the surface change is intended, run `pnpm api:report`, commit the result, and justify each added line in the PR description per `REVIEW.md`).
-3. `pnpm gen:agents-corpus` (regenerates the bundled docs corpus the scaffolder ships into `templates/agents/llms-full.txt`; the corpus-presence gate and the scaffold copy test read it. It is gitignored, so a stale or missing file is a local-only failure that CI would also catch).
+3. `pnpm gen:agents-corpus` (regenerates the docs corpus `hono-preact` publishes as `agents/llms-full.txt`; the corpus-presence gate reads it. It is gitignored, so a stale or missing file is a local-only failure that CI would also catch).
 4. `pnpm format:check`
 5. `pnpm typecheck`
 6. `pnpm typecheck:tests` (each package's `tsconfig.test.json`, fanned out by `pnpm -r`. It exists because every framework package's build `tsconfig` must keep excluding `src/**/__tests__/**` so tests stay out of the published `dist/`, which also means step 5 never typechecks a single test file; a second `noEmit` config is the only way to type them. `scripts/__tests__/typecheck-tests-gate.test.mjs` fails if a package with excluded tests lacks either the config or the script, since `pnpm -r --if-present` would otherwise skip it silently).

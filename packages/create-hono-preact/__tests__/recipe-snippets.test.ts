@@ -14,7 +14,13 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, '..', '..', '..');
-const skillsDir = resolve(here, '..', 'templates', 'agents', 'skills');
+const skillsDir = resolve(
+  repoRoot,
+  'packages',
+  'hono-preact',
+  'agents',
+  'skills'
+);
 const baseTemplate = resolve(here, '..', 'templates', 'base');
 const frameworkDist = resolve(repoRoot, 'packages', 'hono-preact', 'dist');
 

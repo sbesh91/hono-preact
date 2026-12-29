@@ -4,10 +4,9 @@ import {
   readFile,
   writeFile,
   access,
-  mkdir,
   readdir,
 } from 'node:fs/promises';
-import { join, dirname, basename, extname } from 'node:path';
+import { join, basename, extname } from 'node:path';
 
 /**
  * Recursively copy a template directory into the target.
@@ -135,10 +134,10 @@ export async function fileExists(path) {
 }
 
 /**
- * Copy the agent-guidance payload into a target project. Root files (AGENTS.md,
- * CLAUDE.md) land at the project root; recipes and the bundled docs corpus land
- * under the project's `agents/` directory. Per-file: created if absent,
- * overwritten when `force`, otherwise skipped.
+ * Copy the agent-guidance files into a target project. They point at the guide
+ * `hono-preact` publishes (`agents/guide.md`), so the guidance itself follows the
+ * installed version. Per-file: created if absent, overwritten when `force`,
+ * otherwise skipped.
  *
  * @param {string} agentsDir absolute path to templates/agents
  * @param {string} targetDir absolute path to the destination project
@@ -146,33 +145,16 @@ export async function fileExists(path) {
  * @returns {Promise<Array<{ file: string, action: 'created' | 'overwritten' | 'skipped' }>>}
  */
 export async function copyAgentGuidance(agentsDir, targetDir, { force }) {
-  /** @type {Array<{ from: string, to: string }>} */
-  const plan = [
-    { from: 'AGENTS.md', to: 'AGENTS.md' },
-    { from: 'CLAUDE.md', to: 'CLAUDE.md' },
-    { from: 'llms-full.txt', to: join('agents', 'llms-full.txt') },
-  ];
-  const skills = (await readdir(join(agentsDir, 'skills'))).filter((f) =>
-    f.endsWith('.md')
-  );
-  for (const name of skills) {
-    plan.push({
-      from: join('skills', name),
-      to: join('agents', 'skills', name),
-    });
-  }
-
   const results = [];
-  for (const { from, to } of plan) {
-    const dest = join(targetDir, to);
+  for (const file of ['AGENTS.md', 'CLAUDE.md']) {
+    const dest = join(targetDir, file);
     const exists = await fileExists(dest);
     if (exists && !force) {
-      results.push({ file: to, action: 'skipped' });
+      results.push({ file, action: 'skipped' });
       continue;
     }
-    await mkdir(dirname(dest), { recursive: true });
-    await cp(join(agentsDir, from), dest);
-    results.push({ file: to, action: exists ? 'overwritten' : 'created' });
+    await cp(join(agentsDir, file), dest);
+    results.push({ file, action: exists ? 'overwritten' : 'created' });
   }
   return results;
 }
