@@ -387,8 +387,9 @@ export type SearchFromOptions<O> = O extends {
   : Record<string, string>;
 
 /**
- * The options a loader author can set. Route-specific fields (`paramsSchema`, `searchSchema`, `cacheKeyParams`) are
- * present here but absent from `StandaloneOpts` (which is derived via `Omit`).
+ * The options a loader author can set. Route-specific fields (`paramsSchema`,
+ * `searchSchema`, `cacheKeyParams`) are present here but absent from
+ * `StandaloneOpts` (which is derived via `Omit`).
  */
 export type DefineLoaderOptions<T> = {
   /**
