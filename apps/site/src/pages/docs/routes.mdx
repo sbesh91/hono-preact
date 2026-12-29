@@ -45,7 +45,7 @@ That table covers four URL behaviours:
 
 ### Not-found routes
 
-A view whose `path` is exactly `*` is the not-found page for its level of the tree: the top-level one covers the whole app, and a `*` child of a group covers that group's prefix. The server renders it as a full document with a `404` status, so crawlers and monitors see a real miss.
+A view whose `path` is exactly `*` is the not-found page for its level of the tree: the top-level one covers the whole app, and a `*` child of a group covers that group's prefix. That includes the level's own URL: with no `/` route, the top-level one answers `/`, and a group with no index route answers the group's path with its `*` child. Routes match in source order, so list `*` last. The server renders it as a full document with a `404` status, so crawlers and monitors see a real miss.
 
 A longer pattern that ends in a wildcard, such as `/files/*` or `/files/:rest*`, is a page serving real content under a prefix and responds `200`.
 

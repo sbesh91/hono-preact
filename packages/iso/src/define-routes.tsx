@@ -498,7 +498,7 @@ function withLeafGuard(
 // nothing else matched, so its document ships as a 404. A longer pattern that
 // ends in a wildcard (`/docs/*`, `/files/:rest*`) is a page serving real
 // content under a prefix and keeps its 200.
-function isCatchAllPath(path: string): boolean {
+export function isCatchAllPath(path: string): boolean {
   return path === '*';
 }
 
@@ -742,22 +742,16 @@ export function deriveLayoutLocation(
   };
 }
 
-// Per-walker emit hooks for `walkRouteTree`. The fold builds every component
-// and decides the branch; each walker supplies only how a built component
-// becomes its output entry. `layoutGroup` is handed the group component once
-// and must register it at BOTH the bare path and the `subtreePatternOf`
-// wildcard (sharing the one component reference) so a navigation crossing
-// between them is a single matched child, not a remount.
-type RouteEmitter = {
-  view: (component: ComponentType<ViewProps>, path: string) => void;
-  layoutGroup: (component: ComponentType<ViewProps>, path: string) => void;
-};
+// How a walker records one registration. A component that answers two paths is
+// emitted at both by the one reference, so a navigation crossing between them is
+// a single matched child, not a remount.
+type EmitRoute = (component: ComponentType<ViewProps>, path: string) => void;
 
 /**
  * The single tree-walk shared by `flattenTree` (absolute paths for the
  * top-level Router) and `buildInnerRoutes` (paths relative to a layout group's
  * inner Router). The two differ only in their emission target, so the
- * divergence lives entirely in the `emit` callbacks; the walk itself is
+ * divergence lives entirely in the `emit` callback; the walk itself is
  * identical: join the path, compose the node's `use`, branch on
  * view / layout-group / bare-grouping, and build the component.
  *
@@ -773,7 +767,7 @@ type RouteEmitter = {
 function walkRouteTree(
   routes: ReadonlyArray<RouteDef>,
   viewCache: Map<unknown, ComponentType<ViewProps>>,
-  emit: RouteEmitter,
+  emit: EmitRoute,
   parentPath = '',
   inheritedUse: PageUse = [],
   absoluteParentPath = parentPath
@@ -790,25 +784,27 @@ function walkRouteTree(
       const view = getOrCreateLazyView(r.view, r.server, viewCache);
       // The guard stays outermost: a redirect or deny from `use` decides the
       // response before the catch-all's 404 is recorded.
-      emit.view(
-        withLeafGuard(
-          isCatchAllPath(r.path) ? withNotFoundStatus(view) : view,
-          ownUse
-        ),
-        here
+      const catchAll = isCatchAllPath(r.path);
+      const component = withLeafGuard(
+        catchAll ? withNotFoundStatus(view) : view,
+        ownUse
       );
+      // A wildcard needs a segment to match, so a catch-all also takes its
+      // level's own path (`/`, or the group's), which would otherwise be blank.
+      // An index route listed before it wins: the Router takes the first match.
+      if (catchAll) emit(component, parentPath || '/');
+      emit(component, here);
     } else if (r.layout && r.children) {
-      emit.layoutGroup(
-        makeLayoutGroupComponent(
-          r.layout,
-          r.server,
-          hereAbsolute,
-          r.children,
-          viewCache,
-          ownUse
-        ),
-        here
+      const component = makeLayoutGroupComponent(
+        r.layout,
+        r.server,
+        hereAbsolute,
+        r.children,
+        viewCache,
+        ownUse
       );
+      emit(component, here);
+      emit(component, subtreePatternOf(here));
     } else if (r.children) {
       // Bare grouping: thread the prefix down and carry `use`. A root '/'
       // prefix is handled by joinRoutePath's root reset, so descendants
@@ -840,19 +836,8 @@ export function buildInnerRoutes(
   walkRouteTree(
     children,
     viewCache,
-    {
-      view: (component, path) =>
-        nodes.push(h(Route, { path, component: asRouteComponent(component) })),
-      layoutGroup: (component, path) => {
-        nodes.push(h(Route, { path, component: asRouteComponent(component) }));
-        nodes.push(
-          h(Route, {
-            path: subtreePatternOf(path),
-            component: asRouteComponent(component),
-          })
-        );
-      },
-    },
+    (component, path) =>
+      nodes.push(h(Route, { path, component: asRouteComponent(component) })),
     '',
     pendingUse,
     absoluteParentPath
@@ -874,15 +859,9 @@ function flattenTree(
     return k;
   };
   const out: FlatRoute[] = [];
-  walkRouteTree(routes, viewCache, {
-    view: (component, path) =>
-      out.push({ path, component, key: keyFor(component) }),
-    layoutGroup: (component, path) => {
-      const key = keyFor(component);
-      out.push({ path, component, key });
-      out.push({ path: subtreePatternOf(path), component, key });
-    },
-  });
+  walkRouteTree(routes, viewCache, (component, path) =>
+    out.push({ path, component, key: keyFor(component) })
+  );
   return out;
 }
 
