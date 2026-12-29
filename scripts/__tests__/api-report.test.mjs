@@ -44,6 +44,15 @@ function writeFixture(files) {
   return dir;
 }
 
+function reportWith(index) {
+  const dir = writeFixture({ ...FILES, 'dist/index.d.ts': index });
+  try {
+    return generateReport(dir);
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+}
+
 describe('generateReport', () => {
   let dir;
   let noDist;
@@ -96,6 +105,47 @@ describe('generateReport', () => {
 
   it('errors with the build command when dist is missing', () => {
     expect(() => generateReport(noDist)).toThrow(/build/);
+  });
+
+  it('names the original of a renamed dependency re-export', () => {
+    expect(reportWith("export { dep as other } from 'some-dep';")).toContain(
+      "other (re-export of dep from 'some-dep')"
+    );
+  });
+
+  it('marks a value that is exported as a type only', () => {
+    const own = reportWith("export type { open } from './open.js';");
+    expect(own).toContain('### open (type only)');
+    const dep = reportWith("export type { dep } from 'some-dep';");
+    expect(dep).toContain('### dep (type only)');
+    const viaImport = reportWith(
+      "import type { open } from './open.js';\nexport { open };"
+    );
+    expect(viaImport).toContain('### open (type only)');
+  });
+
+  it('does not mark an interface, which has no value to lose', () => {
+    expect(reportWith("export type { Deep } from './deep.js';")).toContain(
+      '### Deep\n'
+    );
+  });
+
+  it('errors on a type-only star export, which it cannot mark', () => {
+    expect(() => reportWith("export type * from './open.js';")).toThrow(
+      /Name the exports/
+    );
+  });
+
+  it('errors on a star export of a dependency, which hides its names', () => {
+    expect(() => reportWith("export * from 'some-dep';")).toThrow(
+      /Name the exports/
+    );
+  });
+
+  it('errors when the built types do not resolve', () => {
+    expect(() => reportWith("export * from './missing.js';")).toThrow(
+      /missing\.js[\s\S]*build/i
+    );
   });
 
   it('changes when a signature changes', () => {

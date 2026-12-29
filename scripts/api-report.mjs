@@ -50,6 +50,27 @@ export function generateReport(packageDir) {
     COMPILER_OPTIONS
   );
   const checker = program.getTypeChecker();
+
+  // An unresolved module drops its exports from the program without a word, so
+  // a partly built `dist/` would otherwise report an almost empty surface.
+  for (const file of program.getSourceFiles()) {
+    if (!file.fileName.startsWith(dist)) continue;
+    const [error] = program.getSemanticDiagnostics(file);
+    if (error) {
+      const message = ts.flattenDiagnosticMessageText(error.messageText, '\n');
+      throw new Error(`${file.fileName}: ${message}\nBuild first: ${BUILD}`);
+    }
+    for (const node of file.statements) {
+      if (!ts.isExportDeclaration(node) || node.exportClause) continue;
+      // Neither form leaves a mark on the symbols it exports.
+      if (node.isTypeOnly || !node.moduleSpecifier.text.startsWith('.')) {
+        throw new Error(
+          `${file.fileName}: \`${node.getText()}\` is not supported. Name the exports.`
+        );
+      }
+    }
+  }
+
   const printer = ts.createPrinter({
     removeComments: true,
     newLine: ts.NewLineKind.LineFeed,
@@ -74,20 +95,31 @@ export function generateReport(packageDir) {
       )
       .join('\n');
 
-  // The specifier our own code names, which can differ from the package that
-  // declares the symbol (`@preact/signals` re-exports `signals-core`).
-  function dependencyName(symbol) {
-    let name;
+  // Each step from an export to its declaration, within our own files.
+  function ownAliases(symbol) {
+    const steps = [];
     for (let s = symbol; s && isAlias(s); ) {
-      for (let node = ownDeclarations(s)[0]; node; node = node.parent) {
-        if (node.moduleSpecifier) {
-          name = node.moduleSpecifier.text;
-          break;
-        }
-      }
+      steps.push(...ownDeclarations(s));
       s = checker.getImmediateAliasedSymbol(s);
     }
-    return name;
+    return steps;
+  }
+
+  const isTypeOnly = (exported, symbol) =>
+    (symbol.flags & ts.SymbolFlags.Value) !== 0 &&
+    ownAliases(exported).some(ts.isTypeOnlyImportOrExportDeclaration);
+
+  // The specifier our own code names, which can differ from the package that
+  // declares the symbol (`@preact/signals` re-exports `signals-core`).
+  function describeReExport(exported) {
+    const alias = ownAliases(exported).at(-1);
+    const { moduleSpecifier } = ts.findAncestor(
+      alias,
+      (node) => node.moduleSpecifier
+    );
+    const original = (alias.propertyName ?? alias.name).text;
+    const of = original === exported.name ? '' : ` of ${original}`;
+    return `${exported.name} (re-export${of} from '${moduleSpecifier.text}')\n`;
   }
 
   const publicSymbols = new Set();
@@ -100,9 +132,11 @@ export function generateReport(packageDir) {
         const symbol = resolveAlias(exported);
         publicSymbols.add(symbol);
         const code = print(symbol);
-        return code
-          ? `### ${exported.name}\n\n${fence(code)}`
-          : `### ${exported.name}\n\n${exported.name} (re-export from '${dependencyName(exported)}')\n`;
+        const marker = isTypeOnly(exported, symbol) ? ' (type only)' : '';
+        return (
+          `### ${exported.name}${marker}\n\n` +
+          (code ? fence(code) : describeReExport(exported))
+        );
       });
     return `## ${importPath}\n\n${blocks.join('\n')}`;
   });

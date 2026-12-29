@@ -29,15 +29,17 @@ Neither file is in its package's `files` list, so neither is published.
 `/internal`), listing its exports sorted by name. Doc comments are stripped.
 
 - A declaration of ours prints its full signature.
-- A re-exported dependency prints its name and source package only.
+- A re-exported dependency prints its name, its original name when renamed, and
+  its source package.
+- A value exported with `export type` is marked `(type only)`.
 - A type of ours that an exported signature reaches without being exported
   itself prints in a final "Reachable, not exported" section. There are 104 of
   these in `hono-preact`; `DefineLoaderOptions`, the subject of 2.1, is one.
 
 **Commands.** `pnpm api:report` writes the files. `pnpm api:check` generates in
 memory, exits 1 when a committed file differs, prints the first differing line,
-and names the command that fixes it. A missing `dist/` is an error that says to
-build first.
+and names the command that fixes it. A `dist/` that is missing or does not
+resolve is an error that says to build first.
 
 **CI.** `api:check` runs in the `Test` job right after the framework build,
 since it reads `dist/`. The pre-push list in `CLAUDE.md` gains the same step in

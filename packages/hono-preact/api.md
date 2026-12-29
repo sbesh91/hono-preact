@@ -916,7 +916,7 @@ export type ShowProps<C> = {
 };
 ```
 
-### Signal
+### Signal (type only)
 
 Signal (re-export from '@preact/signals')
 
@@ -1185,7 +1185,7 @@ export type ValidationIssue = {
 export type ViewProps = RouteHook;
 ```
 
-### ViewTransitionEvent
+### ViewTransitionEvent (type only)
 
 ```ts
 export declare class ViewTransitionEvent {
