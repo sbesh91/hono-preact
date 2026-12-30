@@ -1,5 +1,6 @@
-// Same underlying parts as Menu, under ContextMenu names so examples stay
-// self-consistent (never mix Menu.Item inside ContextMenu.Root).
+// Root, Trigger and Positioner are ContextMenu's own. The rest are Menu's parts
+// under ContextMenu names so examples stay self-consistent (never mix Menu.Item
+// inside ContextMenu.Root).
 export {
   ContextMenuRoot as Root,
   ContextMenuTrigger as Trigger,

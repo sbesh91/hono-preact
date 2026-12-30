@@ -50,7 +50,7 @@ export interface ComboboxContextValue {
   listboxRef: RefObject<HTMLElement | null>;
   inputId: string;
   listboxId: string;
-  // flags + positioning
+  // flags
   disabled: boolean;
   required: boolean;
   loop: boolean;

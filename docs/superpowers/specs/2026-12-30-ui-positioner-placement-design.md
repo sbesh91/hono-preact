@@ -54,6 +54,9 @@ submenu, that is `SubmenuRoot` to `SubmenuPositioner`. TypeScript reports each
 place. Without type checking, a prop left on the Root is ignored and the default
 placement applies.
 
+Inside `ContextMenu.Root`, use `ContextMenu.Positioner`. `Menu.Positioner`
+applies Menu's 8px gap there, and TypeScript does not report it.
+
 ## Testing
 
 - Each Positioner accepts the three props, and no Root does (types).
