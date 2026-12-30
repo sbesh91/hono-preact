@@ -2172,7 +2172,7 @@ export type AnyRef<T> = Ref<T | null> | null | undefined;
 ```ts
 export interface ComboboxContextValue {
     open: boolean;
-    setOpen: (open: boolean) => void;
+    setOpen: SetOpen;
     multiple: boolean;
     inputValue: string;
     setInputValue: (v: string) => void;
@@ -2194,6 +2194,7 @@ export interface ComboboxContextValue {
     anchorRef: RefObject<HTMLElement | null>;
     triggerRef: RefObject<HTMLElement | null>;
     clearRef: RefObject<HTMLElement | null>;
+    triggerFocusRef: RefObject<boolean>;
     floatingRef: RefObject<HTMLElement | null>;
     listboxRef: RefObject<HTMLElement | null>;
     inputId: string;
@@ -2214,7 +2215,7 @@ export interface ComboboxContextValue {
 export interface ComboboxRootOwnProps extends PositioningProps {
     open?: boolean;
     defaultOpen?: boolean;
-    onOpenChange?: (open: boolean) => void;
+    onOpenChange?: (open: boolean, details: OpenChangeDetails) => void;
     inputValue?: string;
     defaultInputValue?: string;
     onInputChange?: (value: string) => void;

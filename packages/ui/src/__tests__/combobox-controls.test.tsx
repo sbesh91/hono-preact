@@ -11,6 +11,8 @@ import {
   ComboboxPopup,
   ComboboxOption,
 } from '../combobox/combobox.js';
+import { requests } from './open-change-helpers.js';
+import type { SetOpen } from '../open-change.js';
 
 afterEach(cleanup);
 
@@ -117,5 +119,22 @@ describe('Combobox Trigger/Clear/Empty', () => {
     fireEvent.click(getByLabelText('Clear'));
     await act(async () => {});
     expect(onValueChange).toHaveBeenCalledWith([]);
+  });
+
+  it('Trigger makes one request per press, though it focuses the input', () => {
+    const spy = vi.fn<SetOpen>();
+    const { getByLabelText, getByRole } = render(
+      <ComboboxRoot onOpenChange={spy}>
+        <ComboboxInput aria-label="Fruit" />
+        <ComboboxTrigger aria-label="Open" />
+      </ComboboxRoot>
+    );
+    fireEvent.click(getByLabelText('Open'));
+    expect(document.activeElement).toBe(getByRole('combobox'));
+    fireEvent.click(getByLabelText('Open'));
+    expect(requests(spy)).toEqual([
+      [true, 'trigger'],
+      [false, 'trigger'],
+    ]);
   });
 });

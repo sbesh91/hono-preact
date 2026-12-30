@@ -8,6 +8,8 @@ import {
   ComboboxPopup,
   ComboboxOption,
 } from '../combobox/combobox.js';
+import { requests } from './open-change-helpers.js';
+import type { SetOpen } from '../open-change.js';
 
 afterEach(cleanup);
 
@@ -159,6 +161,89 @@ describe('Combobox Input', () => {
     await act(async () => {});
     fireEvent.keyDown(input, { key: 'Tab' });
     await act(async () => {});
+    expect(input.value).toBe('Apple');
+  });
+});
+
+describe('Combobox open-change requests', () => {
+  type OpenProps = { open?: boolean; openOnFocus?: boolean };
+
+  function setup(props: OpenProps = {}) {
+    const spy = vi.fn<SetOpen>();
+    const ui = (extra: OpenProps = {}) => (
+      <ComboboxRoot onOpenChange={spy} {...props} {...extra}>
+        <ComboboxInput aria-label="Fruit" />
+        <ComboboxPositioner>
+          <ComboboxPopup aria-label="Fruits">
+            <ComboboxOption value="apple">Apple</ComboboxOption>
+            <ComboboxOption value="banana">Banana</ComboboxOption>
+          </ComboboxPopup>
+        </ComboboxPositioner>
+      </ComboboxRoot>
+    );
+    const view = render(ui());
+    const input = view.getByRole('combobox') as HTMLInputElement;
+    return {
+      ...view,
+      spy,
+      input,
+      update: (extra: OpenProps) => view.rerender(ui(extra)),
+    };
+  }
+
+  it('reports typing as input', () => {
+    const { spy, input } = setup({ openOnFocus: false });
+    fireEvent.input(input, { target: { value: 'ap' } });
+    expect(requests(spy)).toEqual([[true, 'input']]);
+  });
+
+  it('reports focus, and a click while focused and closed, as focus', () => {
+    const { spy, input } = setup();
+    fireEvent.focus(input);
+    fireEvent.keyDown(input, { key: 'Escape' });
+    fireEvent.click(input);
+    expect(requests(spy)).toEqual([
+      [true, 'focus'],
+      [false, 'escape'],
+      [true, 'focus'],
+    ]);
+  });
+
+  it('reports ArrowDown on the closed input and Alt+ArrowUp', () => {
+    const { spy, input } = setup();
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    fireEvent.keyDown(input, { key: 'ArrowUp', altKey: true });
+    expect(requests(spy)).toEqual([
+      [true, 'arrow-key'],
+      [false, 'arrow-key'],
+    ]);
+  });
+
+  it('reports Tab as focus and an outside press', () => {
+    const { spy, input } = setup({ open: true });
+    fireEvent.keyDown(input, { key: 'Tab' });
+    fireEvent.pointerDown(document.body);
+    expect(requests(spy)).toEqual([
+      [false, 'focus'],
+      [false, 'outside-press'],
+    ]);
+  });
+
+  it('keeps the typed text when a close is refused', () => {
+    const { input } = setup({ open: true });
+    fireEvent.input(input, { target: { value: 'ap' } });
+    fireEvent.pointerDown(document.body);
+    expect(input.value).toBe('ap');
+    fireEvent.keyDown(input, { key: 'Tab' });
+    expect(input.value).toBe('ap');
+  });
+
+  it('shows the picked label after a refused close', () => {
+    const { input, getByText, update } = setup({ open: true });
+    fireEvent.input(input, { target: { value: 'ap' } });
+    fireEvent.keyDown(input, { key: 'Tab' });
+    fireEvent.click(getByText('Apple'));
+    update({ open: false });
     expect(input.value).toBe('Apple');
   });
 });
