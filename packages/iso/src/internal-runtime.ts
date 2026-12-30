@@ -5,8 +5,8 @@
 // emits, and the cross-package wire-contract constants our vite plugins
 // import at build time. Users never import this door. It is co-versioned
 // with the codegen that emits it and may change in any non-major release.
-export { installHistoryShim } from './internal/history-shim.js';
-export { installNavTransitionScheduler } from './internal/route-change.js';
+export { bootClient } from './boot-client.js';
+export { preloadRoutes } from './define-routes.js';
 export { installStreamRegistry } from './internal/stream-registry.js';
 export {
   installPubSubBackend,

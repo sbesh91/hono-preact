@@ -38,8 +38,8 @@ export const PRELOAD_MANIFEST_URL = `/${PRELOAD_MANIFEST_FILE}`;
 /**
  * Virtual client-entry module id and its Vite dev-server URL. Consumers:
  * vite `client-entry.ts` (resolveId), iso `client-script.tsx` (the dev
- * script src). Vite's exported VIRTUAL_CLIENT_ENTRY_ID and the
- * clientEntry default in hono-preact.ts are assigned from this constant.
+ * script src). Vite's exported VIRTUAL_CLIENT_ENTRY_ID is assigned from this
+ * constant.
  * The URL form encodes Vite's `/@id/` route plus the `__x00__` escape of
  * the `\0` resolved-id prefix. The /@id/__x00__ encoding is a
  * Vite-internal convention; it breaks only if Vite changes its /@id/

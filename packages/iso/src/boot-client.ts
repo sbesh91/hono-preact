@@ -12,10 +12,8 @@ import { installNavTransitionScheduler } from './internal/route-change.js';
  * registry (from the first loader that subscribes, #423).
  *
  * The generated client entry (virtual:hono-preact/client) calls this before
- * hydrating. A custom `clientEntry` module must do the same, before its own
- * hydrate() call; skipping it silently disables view transitions and
- * direction tracking. Safe to call more than once: each
- * installer guards against double-install.
+ * hydrating. Safe to call more than once: each installer guards against
+ * double-install.
  */
 export function bootClient(): void {
   installHistoryShim();

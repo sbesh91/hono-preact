@@ -5,20 +5,24 @@ import { flipsGeneratedEntry, type EntryProbes } from '../entry-probes.js';
 const ROOT = path.resolve('/proj');
 const API = path.join(ROOT, 'src', 'api.ts');
 const APP_CONFIG = path.join(ROOT, 'src', 'app-config.ts');
+const ROUTES = path.join(ROOT, 'src', 'routes.ts');
+const LAYOUT = path.join(ROOT, 'src', 'Layout.tsx');
 const SERVER_DIR = path.join(ROOT, 'src', 'server');
 
 function probes(over: Partial<EntryProbes> = {}): EntryProbes {
   return {
-    api: { candidate: API, resolved: API },
-    appConfig: { candidate: APP_CONFIG, resolved: APP_CONFIG },
+    layout: { candidates: [LAYOUT], resolved: LAYOUT },
+    routes: { candidates: [ROUTES, `${ROUTES}x`], resolved: ROUTES },
+    api: { candidates: [API], resolved: API },
+    appConfig: { candidates: [APP_CONFIG], resolved: APP_CONFIG },
     serverDir: { abs: SERVER_DIR, existed: true },
     ...over,
   };
 }
 
-describe('flipsGeneratedEntry: api.ts / app-config.ts', () => {
+describe('flipsGeneratedEntry: the app files', () => {
   it('flips when a file that was absent at config time is created', () => {
-    const p = probes({ api: { candidate: API, resolved: undefined } });
+    const p = probes({ api: { candidates: [API], resolved: undefined } });
     expect(flipsGeneratedEntry(p, 'add', API)).toBe(true);
   });
 
@@ -33,13 +37,13 @@ describe('flipsGeneratedEntry: api.ts / app-config.ts', () => {
   });
 
   it('does not flip when an absent file is unlinked', () => {
-    const p = probes({ api: { candidate: API, resolved: undefined } });
+    const p = probes({ api: { candidates: [API], resolved: undefined } });
     expect(flipsGeneratedEntry(p, 'unlink', API)).toBe(false);
   });
 
   it('tracks app-config independently of api', () => {
     const p = probes({
-      appConfig: { candidate: APP_CONFIG, resolved: undefined },
+      appConfig: { candidates: [APP_CONFIG], resolved: undefined },
     });
     expect(flipsGeneratedEntry(p, 'add', APP_CONFIG)).toBe(true);
     expect(flipsGeneratedEntry(p, 'add', API)).toBe(false);
@@ -51,10 +55,15 @@ describe('flipsGeneratedEntry: api.ts / app-config.ts', () => {
     ).toBe(false);
   });
 
-  it('matches the candidate path, not the resolved one', () => {
-    // The whole point of retaining `candidate`: when the probe answered
+  it('flips on both halves of an extension rename', () => {
+    expect(flipsGeneratedEntry(probes(), 'unlink', ROUTES)).toBe(true);
+    expect(flipsGeneratedEntry(probes(), 'add', `${ROUTES}x`)).toBe(true);
+  });
+
+  it('matches the candidate paths, not the resolved one', () => {
+    // The whole point of retaining `candidates`: when the probe answered
     // "absent", there is no resolved path to compare an event against.
-    const p = probes({ api: { candidate: API, resolved: undefined } });
+    const p = probes({ api: { candidates: [API], resolved: undefined } });
     expect(flipsGeneratedEntry(p, 'add', API)).toBe(true);
   });
 });

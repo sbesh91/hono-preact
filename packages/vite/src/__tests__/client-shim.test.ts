@@ -1,7 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import path from 'node:path';
 import { clientShimPlugin } from '../client-shim.js';
-import { VIRTUAL_CLIENT_ENTRY_ID } from '../client-entry.js';
 
 type ApplyFn = (
   _: unknown,
@@ -19,15 +17,15 @@ type ShimPlugin = ReturnType<typeof clientShimPlugin> & {
   ) => { code: string; map: null } | undefined;
 };
 
-function makePlugin(entry = './src/client.tsx', root = '/repo'): ShimPlugin {
-  const plugin = clientShimPlugin(entry) as ShimPlugin;
-  plugin.configResolved({ root, isProduction: true });
+function makePlugin(): ShimPlugin {
+  const plugin = clientShimPlugin() as ShimPlugin;
+  plugin.configResolved({ root: '/repo', isProduction: true });
   return plugin;
 }
 
 describe('clientShimPlugin', () => {
   it('runs in dev (serve) and in builds', () => {
-    const apply = (clientShimPlugin('./src/client.tsx') as ShimPlugin).apply!;
+    const apply = (clientShimPlugin() as ShimPlugin).apply!;
     expect(apply({}, { command: 'serve', mode: 'development' })).toBe(true);
     expect(apply({}, { command: 'build', mode: 'production' })).toBe(true);
   });
@@ -49,36 +47,15 @@ describe('clientShimPlugin', () => {
   });
 
   it('loads the shim source with NODE_ENV=development when not production', () => {
-    const plugin = clientShimPlugin('./src/client.tsx') as ShimPlugin;
+    const plugin = clientShimPlugin() as ShimPlugin;
     plugin.configResolved({ root: '/repo', isProduction: false });
     const resolved = plugin.resolveId('virtual:hono-preact/client-shim')!;
     const source = plugin.load(resolved);
     expect(source).toContain('"development"');
   });
 
-  it('prepends the virtual import to the configured client entry', () => {
-    const plugin = makePlugin('./src/client.tsx', '/repo');
-    const entryAbs = path.resolve('/repo', './src/client.tsx');
-    const result = plugin.transform('hydrate(<App />, app);', entryAbs);
-    expect(result).toBeDefined();
-    expect(
-      result!.code.startsWith("import 'virtual:hono-preact/client-shim';\n")
-    ).toBe(true);
-    expect(result!.code).toContain('hydrate(<App />, app);');
-  });
-
-  it('strips a query string off the id when matching the entry', () => {
-    const plugin = makePlugin('./src/client.tsx', '/repo');
-    const entryAbs = path.resolve('/repo', './src/client.tsx');
-    const result = plugin.transform('// entry', `${entryAbs}?v=abc`);
-    expect(result).toBeDefined();
-    expect(
-      result!.code.startsWith("import 'virtual:hono-preact/client-shim';\n")
-    ).toBe(true);
-  });
-
   it('does not transform unrelated modules', () => {
-    const plugin = makePlugin('./src/client.tsx', '/repo');
+    const plugin = makePlugin();
     const result = plugin.transform('// other', '/repo/src/iso.tsx');
     expect(result).toBeUndefined();
   });
@@ -86,13 +63,13 @@ describe('clientShimPlugin', () => {
 
 describe('clientShimPlugin apply gate', () => {
   it('applies during serve', () => {
-    const p = clientShimPlugin('virtual:hono-preact/client');
+    const p = clientShimPlugin();
     const apply = p.apply as Function;
     expect(apply({}, { command: 'serve', mode: 'development' })).toBe(true);
   });
 
   it('applies during a unified build (no client mode)', () => {
-    const p = clientShimPlugin('virtual:hono-preact/client');
+    const p = clientShimPlugin();
     const apply = p.apply as Function;
     expect(apply({}, { command: 'build', mode: 'production' })).toBe(true);
   });
@@ -100,7 +77,7 @@ describe('clientShimPlugin apply gate', () => {
 
 describe('clientShimPlugin virtual client entry', () => {
   it('injects the shim into the resolved virtual client entry id', () => {
-    const plugin = clientShimPlugin(VIRTUAL_CLIENT_ENTRY_ID);
+    const plugin = clientShimPlugin();
     (
       plugin as {
         configResolved?: (c: { root: string; isProduction: boolean }) => void;

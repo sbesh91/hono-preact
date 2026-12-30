@@ -2,6 +2,7 @@ import * as path from 'node:path';
 import * as fs from 'node:fs';
 import type { Plugin } from 'vite';
 import { VIRTUAL_CLIENT_ID } from '@hono-preact/iso/internal/contract';
+import { requireSourceFile } from './source-files.js';
 
 export const VIRTUAL_CLIENT_ENTRY_ID = VIRTUAL_CLIENT_ID;
 const RESOLVED_ID = '\0' + VIRTUAL_CLIENT_ENTRY_ID;
@@ -37,20 +38,20 @@ export function generateClientEntrySource(
       ? `import ${JSON.stringify(toPosixSpecifier(opts.cssGlobalAbsPath))};\n`
       : '') +
     `import { h, hydrate } from 'preact';\n` +
-    `import { Routes, bootClient, preloadRoutes } from 'hono-preact';\n` +
+    `import { Routes } from 'hono-preact';\n` +
+    `import { bootClient, preloadRoutes } from 'hono-preact/internal/runtime';\n` +
     `import routes from '${opts.routesAbsPath}';\n` +
     `\n` +
     // bootClient() installs the client runtime services (history shim,
     // nav-transition scheduler for view transitions, stream registry) before
     // hydrate, so the very first navigation already has direction tracking,
-    // transitions, and live-loader stream wiring. It is the same public call
-    // a custom clientEntry is expected to make (the clientEntry contract).
+    // transitions, and live-loader stream wiring.
     `bootClient();\n` +
     `\n` +
     // The matched route's layout and page modules load before hydrate, so
     // hydration is one pass in the order the server rendered in. That shared
     // order is what keeps useId values, and the loader data the server keyed
-    // by them, matched between the two. Also part of the clientEntry contract.
+    // by them, matched between the two.
     `preloadRoutes(routes).then(() =>\n` +
     `  hydrate(\n` +
     `    h(Routes, { routes }),\n` +
@@ -65,9 +66,8 @@ const GENERATED_CLIENT_SCAN_RELATIVE =
 
 /**
  * Writes a scan-only module for the client dep optimizer and returns its path.
- * The browser graph starts at virtual modules (the client entry) and reaches
- * `hono-preact/internal/runtime` only through a transform (the loader stub), so
- * the optimizer's startup scan sees none of them. Discovered on the first page
+ * The browser graph starts at a virtual module (the client entry), so the
+ * optimizer's startup scan does not see what it imports. Discovered on the first page
  * request instead, they trigger a re-optimize while the page is already running
  * the previous bundle, and the two `@preact/signals` copies crash hydration.
  * Listing them here lets the scan crawl them at startup; an id the app aliases
@@ -85,7 +85,6 @@ export function writeClientScanEntry(root: string): string {
 }
 
 export interface ClientEntryPluginOptions {
-  routes: string; // project-relative or absolute
   /** Project-relative or absolute path to the app's global stylesheet. */
   cssGlobal?: string;
 }
@@ -99,9 +98,7 @@ export function clientEntryPlugin(opts: ClientEntryPluginOptions): Plugin {
     name: 'hono-preact:client-entry',
     enforce: 'pre',
     configResolved(config) {
-      routesAbsPath = path.isAbsolute(opts.routes)
-        ? opts.routes
-        : path.resolve(config.root, opts.routes);
+      routesAbsPath = requireSourceFile(config.root, 'routes');
       // `!== undefined` (not a truthy check): an empty string is a distinct
       // misconfiguration (see the isFile() note below) that must still throw,
       // not silently be treated as "no cssGlobal configured".

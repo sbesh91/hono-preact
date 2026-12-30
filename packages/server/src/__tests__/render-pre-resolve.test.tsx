@@ -6,7 +6,6 @@ import {
   defineRoutes,
   defineServerMiddleware,
   deny,
-  preloadRoutes,
   redirect,
   Routes,
   type LoaderRef,
@@ -16,6 +15,7 @@ import {
   _defineRouteLoader,
   type preResolveRoute,
 } from '@hono-preact/iso/internal';
+import { preloadRoutes } from '@hono-preact/iso/internal/runtime';
 import { renderPage } from '../render.js';
 
 // The comparison render: with `settle.on` false the request records that

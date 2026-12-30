@@ -1,6 +1,7 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { describe, it, expect } from 'vitest';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { afterEach, beforeEach, describe, it, expect } from 'vitest';
 import {
   rolldownVersion,
   rollupVersion,
@@ -13,6 +14,7 @@ import {
 } from 'vite';
 import { honoPreact } from '../hono-preact.js';
 import type { HonoPreactAdapter } from '../adapter.js';
+import { writeRequiredFiles } from './fixtures/source-files.js';
 
 function fakeAdapter(): HonoPreactAdapter {
   return {
@@ -93,6 +95,27 @@ describe('honoPreact adapter requirement', () => {
   });
 });
 
+describe('honoPreact unknown options', () => {
+  // An ignored option is worst for `appConfig`: an app that still passes it
+  // would start without the guards that file declares.
+  it.each(['layout', 'routes', 'api', 'appConfig', 'serverDir', 'clientEntry'])(
+    'refuses %s',
+    (option) => {
+      const options = { adapter: fakeAdapter(), [option]: 'app/x.ts' };
+      expect(() => honoPreact(options)).toThrow(
+        new RegExp(`no \`${option}\` option.*\`adapter\``)
+      );
+    }
+  );
+
+  it('refuses an unknown css option by its full name', () => {
+    const css = { global: 'a.css', minSize: 0 };
+    expect(() => honoPreact({ adapter: fakeAdapter(), css })).toThrow(
+      /no `css\.minSize` option/
+    );
+  });
+});
+
 // css.global's exists+isFile validation now lives in clientEntryPlugin's
 // configResolved (resolved against config.root, not process.cwd()); see
 // packages/vite/src/__tests__/client-entry.test.ts's "clientEntryPlugin
@@ -104,11 +127,10 @@ describe('honoPreact plugin assembly', () => {
   it('emits the framework plugins in pipeline order, then the adapter plugins, then preact', () => {
     const plugins = honoPreact({ adapter: fakeAdapter() });
     const names = plugins.map((p) => p.name);
-    expect(names.slice(0, 11)).toEqual([
+    expect(names.slice(0, 10)).toEqual([
       'hono-preact:config',
       'hono-preact:client-shim',
       'hono-preact:client-entry',
-      'hono-preact:client-entry-contract',
       'hono-preact:preload-manifest',
       'hono-preact:server-entry',
       'server-loader-validation',
@@ -187,25 +209,65 @@ describe('honoPreact config plugin', () => {
     expect(output?.entryFileNames).toBe('static/client.js');
     expect(output?.chunkFileNames).toBe('static/[name]-[hash].js');
   });
+});
 
-  it('seeds non-client environments with the routes manifest as an optimizeDeps scan entry', async () => {
+const PREACT_SCAN = {
+  transform: { jsx: { runtime: 'automatic', importSource: 'preact' } },
+};
+
+describe('honoPreact dep optimizer seeds', () => {
+  // A root that is not the cwd, so a seed resolved against the cwd fails here.
+  let root: string;
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'hp-optimizer-'));
+    writeRequiredFiles(root);
+  });
+  afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+  // Vite runs every plugin's `config` before any `configEnvironment`.
+  async function configuredIn(root: string): Promise<Plugin> {
     const cfg = findPlugin(
       honoPreact({ adapter: fakeAdapter() }),
       'hono-preact:config'
     );
-    const expected = resolve(process.cwd(), 'src/routes.ts');
+    await callConfig(cfg, { root }, { command: 'serve', mode: 'development' });
+    return cfg;
+  }
+
+  it('seeds non-client environments with the routes manifest as an optimizeDeps scan entry', async () => {
+    const cfg = await configuredIn(root);
+    const expected = resolve(root, 'src/routes.ts');
     const env: ConfigEnv = { command: 'serve', mode: 'development' };
 
     // The worker/SSR environment (any non-client name) gets the scan entry.
     const ssr = await callConfigEnvironment(cfg, 'ssr', env);
     expect(ssr).toEqual({
-      optimizeDeps: { entries: [expected], include: ['preact/devtools'] },
+      optimizeDeps: {
+        entries: [expected],
+        include: ['preact/devtools'],
+        rolldownOptions: PREACT_SCAN,
+      },
     });
 
     const worker = await callConfigEnvironment(cfg, 'hono_preact', env);
     expect(worker).toEqual({
-      optimizeDeps: { entries: [expected], include: ['preact/devtools'] },
+      optimizeDeps: {
+        entries: [expected],
+        include: ['preact/devtools'],
+        rolldownOptions: PREACT_SCAN,
+      },
     });
+  });
+
+  // Regression: with a `.jsx` page the scan looked for `react/jsx-dev-runtime`,
+  // failed, and was skipped, and the Cloudflare dev server answered 500.
+  it('scans every environment with the Preact JSX runtime', async () => {
+    const cfg = await configuredIn(root);
+    const env: ConfigEnv = { command: 'serve', mode: 'development' };
+    for (const name of ['client', 'ssr', 'hono_preact']) {
+      const result = await callConfigEnvironment(cfg, name, env);
+      expect(result?.optimizeDeps?.rolldownOptions).toEqual(PREACT_SCAN);
+    }
   });
 
   // Regression: dev SSR 500'd with `Cycle detected` on EVERY route.
@@ -220,10 +282,7 @@ describe('honoPreact config plugin', () => {
   // `include` fixes this, because only `include` pre-bundles something the scan
   // provably cannot see.
   it('pre-bundles the plugin-injected preact/devtools so it cannot force a mid-startup re-optimize', async () => {
-    const cfg = findPlugin(
-      honoPreact({ adapter: fakeAdapter() }),
-      'hono-preact:config'
-    );
+    const cfg = await configuredIn(root);
     const env: ConfigEnv = { command: 'serve', mode: 'development' };
 
     for (const name of ['ssr', 'hono_preact']) {
@@ -239,17 +298,14 @@ describe('honoPreact config plugin', () => {
   // unseeded client optimizer discovered all of them mid-request, re-optimized
   // while the page ran the previous bundle, and left two @preact/signals copies.
   it('seeds the client environment with the routes and a scan-only module for virtual and injected imports', async () => {
-    const cfg = findPlugin(
-      honoPreact({ adapter: fakeAdapter() }),
-      'hono-preact:config'
-    );
+    const cfg = await configuredIn(root);
     const client = await callConfigEnvironment(cfg, 'client', {
       command: 'serve',
       mode: 'development',
     });
     const entries = client?.optimizeDeps?.entries;
     if (!Array.isArray(entries)) throw new Error('client entries not seeded');
-    expect(entries[0]).toBe(resolve(process.cwd(), 'src/routes.ts'));
+    expect(entries[0]).toBe(resolve(root, 'src/routes.ts'));
     const scan = readFileSync(entries[1], 'utf8');
     for (const id of [
       'preact',
@@ -258,39 +314,5 @@ describe('honoPreact config plugin', () => {
     ]) {
       expect(scan).toContain(`import '${id}';`);
     }
-  });
-
-  it('honors a custom routes path in the scan entry', async () => {
-    const cfg = findPlugin(
-      honoPreact({ adapter: fakeAdapter(), routes: 'app/routing.ts' }),
-      'hono-preact:config'
-    );
-    const ssr = await callConfigEnvironment(cfg, 'ssr', {
-      command: 'serve',
-      mode: 'development',
-    });
-    expect(ssr).toEqual({
-      optimizeDeps: {
-        entries: [resolve(process.cwd(), 'app/routing.ts')],
-        include: ['preact/devtools'],
-      },
-    });
-  });
-
-  it('resolves the optimizer scan entry against a custom Vite root, not cwd', async () => {
-    const cfg = findPlugin(
-      honoPreact({ adapter: fakeAdapter() }),
-      'hono-preact:config'
-    );
-    const env: ConfigEnv = { command: 'serve', mode: 'development' };
-    // Vite runs every plugin's `config` before any `configEnvironment`.
-    await callConfig(cfg, { root: '/custom/app' }, env);
-    const ssr = await callConfigEnvironment(cfg, 'ssr', env);
-    expect(ssr).toEqual({
-      optimizeDeps: {
-        entries: [resolve('/custom/app', 'src/routes.ts')],
-        include: ['preact/devtools'],
-      },
-    });
   });
 });

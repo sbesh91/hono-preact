@@ -1261,12 +1261,6 @@ export type WrapperProps = {
 
 batch (re-export from '@preact/signals')
 
-### bootClient
-
-```ts
-export declare function bootClient(): void;
-```
-
 ### buildPath
 
 ```ts
@@ -1454,12 +1448,6 @@ export declare function match<S extends {
 
 ```ts
 export declare function prefetch<T>(ref: LoaderRef<T, boolean>, opts?: PrefetchOptions<T>): Promise<T>;
-```
-
-### preloadRoutes
-
-```ts
-export declare function preloadRoutes(routes: RoutesManifest, path?: string): Promise<void>;
 ```
 
 ### publish
@@ -2192,7 +2180,6 @@ type Here<Parent extends string, Path extends string> = Parent extends '' ? Path
 export interface HonoPreactCssOptions {
     global?: string;
     autoSplit?: boolean;
-    minSize?: number;
 }
 ```
 
@@ -2201,12 +2188,6 @@ export interface HonoPreactCssOptions {
 ```ts
 export interface HonoPreactOptions {
     adapter: HonoPreactAdapter;
-    layout?: string;
-    routes?: string;
-    api?: string;
-    appConfig?: string;
-    serverDir?: string;
-    clientEntry?: string;
     css?: HonoPreactCssOptions;
     assets?: ClientAssets;
 }

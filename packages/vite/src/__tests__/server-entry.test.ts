@@ -20,6 +20,7 @@ import {
   serverEntryPlugin,
 } from '../server-entry.js';
 import { createRootRef } from '../root.js';
+import { writeRequiredFiles } from './fixtures/source-files.js';
 
 /**
  * A minimal but real `ConfigPluginContext`. Vite declares `this:
@@ -275,6 +276,7 @@ describe('serverEntryPlugin', () => {
   // fs.existsSync on wrangler.jsonc `main`. These tests drive config + buildStart.
   it('config writes the core app module and entry wrapper (no api file)', () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hp-server-entry-'));
+    writeRequiredFiles(tmp);
     const coreAppPath = path.join(
       tmp,
       'node_modules',
@@ -291,11 +293,6 @@ describe('serverEntryPlugin', () => {
     );
 
     const plugin = serverEntryPlugin({
-      layout: 'src/Layout.tsx',
-      routes: 'src/routes.ts',
-      api: 'src/api.ts', // configured but does not exist on disk
-      appConfig: 'src/app-config.ts',
-      serverDir: 'src/server',
       adapter: stubAdapter,
       rootRef: createRootRef(),
     });
@@ -326,6 +323,7 @@ describe('serverEntryPlugin', () => {
 
   it('config writes a core app that includes api when the file exists', () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hp-server-entry-'));
+    writeRequiredFiles(tmp);
     fs.mkdirSync(path.join(tmp, 'src'), { recursive: true });
     fs.writeFileSync(
       path.join(tmp, 'src', 'api.ts'),
@@ -340,11 +338,6 @@ describe('serverEntryPlugin', () => {
     );
 
     const plugin = serverEntryPlugin({
-      layout: 'src/Layout.tsx',
-      routes: 'src/routes.ts',
-      api: 'src/api.ts',
-      appConfig: 'src/app-config.ts',
-      serverDir: 'src/server',
       adapter: stubAdapter,
       rootRef: createRootRef(),
     });
@@ -365,6 +358,7 @@ describe('serverEntryPlugin', () => {
 
   it('config installs the dev global css url in serve mode', () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hp-server-entry-'));
+    writeRequiredFiles(tmp);
     fs.mkdirSync(path.join(tmp, 'src', 'styles'), { recursive: true });
     fs.writeFileSync(
       path.join(tmp, 'src', 'styles', 'root.css'),
@@ -379,11 +373,6 @@ describe('serverEntryPlugin', () => {
     );
 
     const plugin = serverEntryPlugin({
-      layout: 'src/Layout.tsx',
-      routes: 'src/routes.ts',
-      api: 'src/api.ts',
-      appConfig: 'src/app-config.ts',
-      serverDir: 'src/server',
       adapter: stubAdapter,
       rootRef: createRootRef(),
       cssGlobal: 'src/styles/root.css',
@@ -405,6 +394,7 @@ describe('serverEntryPlugin', () => {
 
   it('config omits the dev global css install in build mode (double-delivery guard)', () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hp-server-entry-'));
+    writeRequiredFiles(tmp);
     fs.mkdirSync(path.join(tmp, 'src', 'styles'), { recursive: true });
     fs.writeFileSync(
       path.join(tmp, 'src', 'styles', 'root.css'),
@@ -419,11 +409,6 @@ describe('serverEntryPlugin', () => {
     );
 
     const plugin = serverEntryPlugin({
-      layout: 'src/Layout.tsx',
-      routes: 'src/routes.ts',
-      api: 'src/api.ts',
-      appConfig: 'src/app-config.ts',
-      serverDir: 'src/server',
       adapter: stubAdapter,
       rootRef: createRootRef(),
       cssGlobal: 'src/styles/root.css',
@@ -442,17 +427,13 @@ describe('serverEntryPlugin', () => {
 
   it('buildStart throws via this.error for a catch-all route in api.ts', () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hp-server-entry-'));
+    writeRequiredFiles(tmp);
     fs.mkdirSync(path.join(tmp, 'src'), { recursive: true });
     fs.writeFileSync(
       path.join(tmp, 'src', 'api.ts'),
       `import { Hono } from 'hono';\nexport default new Hono().get('*', (c) => c.text('catch'));\n`
     );
     const plugin = serverEntryPlugin({
-      layout: 'src/Layout.tsx',
-      routes: 'src/routes.ts',
-      api: 'src/api.ts',
-      appConfig: 'src/app-config.ts',
-      serverDir: 'src/server',
       adapter: stubAdapter,
       rootRef: createRootRef(),
     });
@@ -485,6 +466,7 @@ describe('serverEntryPlugin', () => {
   // runs. The buildStart diagnostic catches the misuse at build time.
   it('buildStart throws when app-config.ts is present but lacks a default export', () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hp-server-entry-'));
+    writeRequiredFiles(tmp);
     fs.mkdirSync(path.join(tmp, 'src'), { recursive: true });
     fs.writeFileSync(
       path.join(tmp, 'src', 'app-config.ts'),
@@ -495,11 +477,6 @@ describe('serverEntryPlugin', () => {
       ].join('\n')
     );
     const plugin = serverEntryPlugin({
-      layout: 'src/Layout.tsx',
-      routes: 'src/routes.ts',
-      api: 'src/api.ts', // intentionally missing on disk
-      appConfig: 'src/app-config.ts',
-      serverDir: 'src/server',
       adapter: stubAdapter,
       rootRef: createRootRef(),
     });
@@ -526,6 +503,7 @@ describe('serverEntryPlugin', () => {
 
   it('buildStart accepts an app-config.ts with a default export', () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hp-server-entry-'));
+    writeRequiredFiles(tmp);
     fs.mkdirSync(path.join(tmp, 'src'), { recursive: true });
     fs.writeFileSync(
       path.join(tmp, 'src', 'app-config.ts'),
@@ -536,11 +514,6 @@ describe('serverEntryPlugin', () => {
       ].join('\n')
     );
     const plugin = serverEntryPlugin({
-      layout: 'src/Layout.tsx',
-      routes: 'src/routes.ts',
-      api: 'src/api.ts', // intentionally missing on disk
-      appConfig: 'src/app-config.ts',
-      serverDir: 'src/server',
       adapter: stubAdapter,
       rootRef: createRootRef(),
     });
@@ -567,13 +540,9 @@ describe('serverEntryPlugin', () => {
 
   it('buildStart does not error when app-config.ts is absent (fall back to inline empty config)', () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hp-server-entry-'));
+    writeRequiredFiles(tmp);
     // No src/app-config.ts written on disk.
     const plugin = serverEntryPlugin({
-      layout: 'src/Layout.tsx',
-      routes: 'src/routes.ts',
-      api: 'src/api.ts',
-      appConfig: 'src/app-config.ts',
-      serverDir: 'src/server',
       adapter: stubAdapter,
       rootRef: createRootRef(),
     });
@@ -600,17 +569,13 @@ describe('serverEntryPlugin', () => {
 
   it('buildStart warns (does not throw) for app.notFound in api.ts', () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hp-server-entry-'));
+    writeRequiredFiles(tmp);
     fs.mkdirSync(path.join(tmp, 'src'), { recursive: true });
     fs.writeFileSync(
       path.join(tmp, 'src', 'api.ts'),
       `import { Hono } from 'hono';\nconst app = new Hono();\napp.notFound((c) => c.text('nope', 404));\nexport default app;\n`
     );
     const plugin = serverEntryPlugin({
-      layout: 'src/Layout.tsx',
-      routes: 'src/routes.ts',
-      api: 'src/api.ts',
-      appConfig: 'src/app-config.ts',
-      serverDir: 'src/server',
       adapter: stubAdapter,
       rootRef: createRootRef(),
     });
@@ -687,11 +652,6 @@ describe('serverEntryPlugin dev watcher (config-probe existence flips)', () => {
   // when a probe's answer flips, and the restart re-runs `config`.
   function makePlugin() {
     return serverEntryPlugin({
-      layout: 'src/Layout.tsx',
-      routes: 'src/routes.ts',
-      api: 'src/api.ts',
-      appConfig: 'src/app-config.ts',
-      serverDir: 'src/server',
       adapter: stubAdapter,
       rootRef: createRootRef(),
     });
@@ -738,6 +698,7 @@ describe('serverEntryPlugin dev watcher (config-probe existence flips)', () => {
 
   it('restarts when api.ts is created mid-session (absent at config time)', () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hp-watch-'));
+    writeRequiredFiles(tmp);
     const { restart, emit } = drive(makePlugin(), tmp);
     emit('add', path.join(tmp, 'src', 'api.ts'));
     expect(restart).toHaveBeenCalledTimes(1);
@@ -746,6 +707,7 @@ describe('serverEntryPlugin dev watcher (config-probe existence flips)', () => {
 
   it('restarts when an existing app-config.ts is deleted', () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hp-watch-'));
+    writeRequiredFiles(tmp);
     fs.mkdirSync(path.join(tmp, 'src'), { recursive: true });
     fs.writeFileSync(
       path.join(tmp, 'src', 'app-config.ts'),
@@ -759,6 +721,7 @@ describe('serverEntryPlugin dev watcher (config-probe existence flips)', () => {
 
   it('does not restart on unlink of a candidate that was already absent', () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hp-watch-'));
+    writeRequiredFiles(tmp);
     const { restart, emit } = drive(makePlugin(), tmp);
     emit('unlink', path.join(tmp, 'src', 'api.ts'));
     expect(restart).not.toHaveBeenCalled();
@@ -767,6 +730,7 @@ describe('serverEntryPlugin dev watcher (config-probe existence flips)', () => {
 
   it('does not restart for unrelated file adds', () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hp-watch-'));
+    writeRequiredFiles(tmp);
     const { restart, emit } = drive(makePlugin(), tmp);
     emit('add', path.join(tmp, 'src', 'pages', 'about.tsx'));
     expect(restart).not.toHaveBeenCalled();
@@ -775,6 +739,7 @@ describe('serverEntryPlugin dev watcher (config-probe existence flips)', () => {
 
   it('restarts on the first server module added under an absent src/server', () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hp-watch-'));
+    writeRequiredFiles(tmp);
     const { restart, emit } = drive(makePlugin(), tmp);
     emit('add', path.join(tmp, 'src', 'server', 'audit.server.ts'));
     expect(restart).toHaveBeenCalledTimes(1);
@@ -785,6 +750,7 @@ describe('serverEntryPlugin dev watcher (config-probe existence flips)', () => {
     // The emitted import.meta.glob is live in dev; new modules under an
     // existing folder need no restart.
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hp-watch-'));
+    writeRequiredFiles(tmp);
     fs.mkdirSync(path.join(tmp, 'src', 'server'), { recursive: true });
     const { restart, emit } = drive(makePlugin(), tmp);
     emit('add', path.join(tmp, 'src', 'server', 'audit.server.ts'));
@@ -796,15 +762,11 @@ describe('serverEntryPlugin dev watcher (config-probe existence flips)', () => {
 describe('serverEntryPlugin generated paths under a custom Vite root', () => {
   it('writes the core app and entry wrapper under userConfig.root, not cwd', async () => {
     const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'hp-root-'));
+    writeRequiredFiles(tmpRoot);
     const rootRef = createRootRef();
     const seen: string[] = [];
 
     const plugin = serverEntryPlugin({
-      layout: 'src/Layout.tsx',
-      routes: 'src/routes.ts',
-      api: 'src/api.ts',
-      appConfig: 'src/app-config.ts',
-      serverDir: 'src/server',
       rootRef,
       adapter: {
         name: 'fake',

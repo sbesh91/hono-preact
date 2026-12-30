@@ -30,9 +30,6 @@ const ALLOWLIST: Record<string, string> = {
   // not exercise the export; the stale/ghost assertions below keep this list
   // honest in both directions, so don't add an entry without a reason or
   // leave one behind once the demo starts covering it.
-  bootClient: 'custom client entries only; the demo uses the generated entry',
-  preloadRoutes:
-    'custom client entries only; the demo uses the generated entry',
   ClientScript: 'document plumbing emitted by the framework layout',
   Head: 'document plumbing used by the site root Layout.tsx, not demo code',
   Routes: 'consumed by the generated entries, not app code',

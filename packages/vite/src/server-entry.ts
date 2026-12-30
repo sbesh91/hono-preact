@@ -2,11 +2,12 @@ import * as path from 'node:path';
 import * as fs from 'node:fs';
 import type { Plugin, ViteDevServer } from 'vite';
 import { findApiShadowingRoutes, hasDefaultExport } from './ast-diagnostics.js';
+import { watchProbeFlips, type EntryProbes } from './entry-probes.js';
 import {
-  probeOptionalFile,
-  watchProbeFlips,
-  type EntryProbes,
-} from './entry-probes.js';
+  findSourceFile,
+  requireSourceFile,
+  SERVER_DIR,
+} from './source-files.js';
 import type { HonoPreactAdapter } from './adapter.js';
 import { createRootRef, type RootRef } from './root.js';
 
@@ -56,7 +57,7 @@ export function generateCoreAppModule(
       )}));\n`
     : `const serverRegistry = [];\n`;
 
-  // appConfig is optional: when no app-config.ts file exists, fall back to an
+  // appConfig is optional: when no app-config file exists, fall back to an
   // empty config so the middleware chain still composes without the user
   // authoring anything. The default-export shape mirrors the
   // `import appConfig from './app-config'` convention so consumers can adopt
@@ -128,24 +129,6 @@ export function generatedEntryWrapperAbsPath(
 }
 
 export interface ServerEntryPluginOptions {
-  layout: string; // project-relative or absolute
-  routes: string;
-  api: string; // project-relative or absolute; absence treated as "no api"
-  /**
-   * Project-relative or absolute path to the user's app-config file. The
-   * `hono-preact` umbrella plugin always supplies a default
-   * (`src/app-config.ts`), so this is required here even though it's
-   * optional from the user's perspective: missing the file on disk is
-   * allowed (an inline `{ use: [] }` falls back into the generated core
-   * app), but the option name itself must be supplied.
-   */
-  appConfig: string;
-  /**
-   * Project-relative or absolute path to the blessed server-registry folder
-   * (default `src/server`). Every `.server.*` module under it is globbed into
-   * the server build. Absent-on-disk is fine: the registry is simply empty.
-   */
-  serverDir: string;
   adapter: HonoPreactAdapter;
   /**
    * The shared root holder. This plugin is `enforce: 'pre'`, so its `config`
@@ -195,35 +178,27 @@ export function serverEntryPlugin(opts: ServerEntryPluginOptions): Plugin {
       const root = rootRef.set(userConfig);
       const coreAppPath = generatedCoreAppAbsPath(root);
       const entryWrapperPath = generatedEntryWrapperAbsPath(root);
-      const layoutAbsPath = path.isAbsolute(opts.layout)
-        ? opts.layout
-        : path.resolve(root, opts.layout);
-      const routesAbsPath = path.isAbsolute(opts.routes)
-        ? opts.routes
-        : path.resolve(root, opts.routes);
-      const api = probeOptionalFile(root, opts.api);
-      const appConfig = probeOptionalFile(root, opts.appConfig);
+      const layoutAbsPath = requireSourceFile(root, 'layout');
+      const routesAbsPath = requireSourceFile(root, 'routes');
+      const api = findSourceFile(root, 'api');
+      const appConfig = findSourceFile(root, 'appConfig');
       const apiAbsPath = api.resolved;
       const appConfigAbsPath = appConfig.resolved;
 
       // Build the registry glob only when the folder exists, so a project
       // without a `src/server` dir emits `serverRegistry = []` (no glob at all)
-      // rather than a glob that matches nothing. `import.meta.glob` needs a
-      // root-relative literal, so normalize to `/<dir>/**/*.server.{...}` with
-      // posix separators.
-      const serverDirAbsPath = path.isAbsolute(opts.serverDir)
-        ? opts.serverDir
-        : path.resolve(root, opts.serverDir);
+      // rather than a glob that matches nothing.
+      const serverDirAbsPath = path.resolve(root, SERVER_DIR);
       const serverDirExisted = fs.existsSync(serverDirAbsPath);
       probes = {
+        layout: findSourceFile(root, 'layout'),
+        routes: findSourceFile(root, 'routes'),
         api,
         appConfig,
         serverDir: { abs: serverDirAbsPath, existed: serverDirExisted },
       };
       const serverRegistryGlob = serverDirExisted
-        ? '/' +
-          path.relative(root, serverDirAbsPath).split(path.sep).join('/') +
-          '/**/*.server.{ts,tsx,js,jsx}'
+        ? `/${SERVER_DIR}/**/*.server.{ts,tsx,js,jsx}`
         : undefined;
 
       const devGlobalCssUrl =
@@ -274,7 +249,7 @@ export function serverEntryPlugin(opts: ServerEntryPluginOptions): Plugin {
         const appConfigSource = fs.readFileSync(appConfigAbsPath, 'utf8');
         if (!hasDefaultExport(appConfigSource)) {
           this.error(
-            `[hono-preact] ${appConfigAbsPath}: app-config.ts must default-export ` +
+            `[hono-preact] ${appConfigAbsPath}: the app config must default-export ` +
               `the result of defineApp(...) (e.g. ` +
               `\`export default defineApp({ use: [...] })\`). The generated entry ` +
               `does \`import appConfig from '...'\`; without a default export the ` +

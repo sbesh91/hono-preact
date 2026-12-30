@@ -24,13 +24,12 @@ export default defineConfig({
 
 The framework injects it for you, in dev and in production: no manual `?url` import, no `<link>` in your Layout. Bring one stylesheet, and every page gets it.
 
-At build time the framework goes further: it looks at which rules in that stylesheet only ever apply to one route's chunk of JavaScript, and splits those rules out into a sheet delivered just for that route, render-blocking in the SSR head, exactly like a route sheet you split by hand. What's left behind, the residual, ships as the global sheet every route still loads. Scoped rules load after the global sheet, so they win any equal-specificity tie against it, the same cascade order a hand-split sheet would give you. You don't request this or opt into it per route; it's automatic, and it never removes a rule from your app, only moves where it's delivered from.
+At build time the framework goes further: it looks at which rules in that stylesheet only ever apply to one route's chunk of JavaScript, and splits those rules out into a sheet delivered just for that route, render-blocking in the SSR head, exactly like a route sheet you split by hand. What's left behind, the residual, ships as the global sheet every route still loads. Scoped rules load after the global sheet, so they win any equal-specificity tie against it, the same cascade order a hand-split sheet would give you. You don't request this or opt into it per route; it's automatic, and it never removes a rule from your app, only moves where it's delivered from. Rules that add up to less than 1 KB for a route stay in the global sheet, since they aren't worth an extra request.
 
-| Option      | Type      | Default  | Description                                                                                                                                  |
-| ----------- | --------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `global`    | `string`  | required | Project-relative path to your global stylesheet, e.g. `'src/styles/root.css'`.                                                               |
-| `autoSplit` | `boolean` | `true`   | Split route-exclusive rules into per-route sheets. Set `false` to deliver the stylesheet unsplit.                                            |
-| `minSize`   | `number`  | `1024`   | Minimum size in bytes for a route's split-out rules. Below this, they stay in the global sheet rather than costing a route an extra request. |
+| Option      | Type      | Default  | Description                                                                                       |
+| ----------- | --------- | -------- | ------------------------------------------------------------------------------------------------- |
+| `global`    | `string`  | required | Project-relative path to your global stylesheet, e.g. `'src/styles/root.css'`.                    |
+| `autoSplit` | `boolean` | `true`   | Split route-exclusive rules into per-route sheets. Set `false` to deliver the stylesheet unsplit. |
 
 `css.global` must point at a file that exists; the framework throws a clear build error if it doesn't, telling you the path it checked.
 

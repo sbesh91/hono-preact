@@ -1,6 +1,6 @@
 import * as path from 'node:path';
-import * as fs from 'node:fs';
 import type { ViteDevServer } from 'vite';
+import type { SourceFile } from './source-files.js';
 
 /**
  * What the `config` hook's existence probes found, in the shape the dev-server
@@ -12,35 +12,15 @@ import type { ViteDevServer } from 'vite';
  * level and lets the flip rule below be tested without booting a dev server.
  */
 export interface EntryProbes {
-  /**
-   * `candidate` is the path the probe checked; `resolved` is that same path
-   * when the file existed and `undefined` when it did not. Both are needed:
-   * the watcher matches events against the candidate, and decides whether an
-   * event is a *change* by comparing against the resolved answer.
-   */
-  api: { candidate: string; resolved: string | undefined };
-  appConfig: { candidate: string; resolved: string | undefined };
+  layout: SourceFile;
+  routes: SourceFile;
+  api: SourceFile;
+  appConfig: SourceFile;
   /**
    * The blessed server-registry folder. Only its existence at config time
    * matters, hence a boolean rather than a resolved path.
    */
   serverDir: { abs: string; existed: boolean };
-}
-
-/**
- * Resolve `p` against `root` unless it is already absolute, then record
- * whether it exists. The probe pair the `config` hook needs for `api.ts` and
- * `app-config.ts`, which resolve identically and differ only in default path.
- */
-export function probeOptionalFile(
-  root: string,
-  p: string
-): { candidate: string; resolved: string | undefined } {
-  const candidate = path.isAbsolute(p) ? p : path.resolve(root, p);
-  return {
-    candidate,
-    resolved: fs.existsSync(candidate) ? candidate : undefined,
-  };
 }
 
 /**
@@ -53,15 +33,12 @@ export function flipsGeneratedEntry(
   file: string
 ): boolean {
   const abs = path.resolve(file);
-  if (abs === probes.api.candidate) {
-    return event === 'add'
-      ? probes.api.resolved === undefined
-      : probes.api.resolved !== undefined;
-  }
-  if (abs === probes.appConfig.candidate) {
-    return event === 'add'
-      ? probes.appConfig.resolved === undefined
-      : probes.appConfig.resolved !== undefined;
+  const { layout, routes, api, appConfig } = probes;
+  const known = [layout, routes, api, appConfig].find((f) =>
+    f.candidates.includes(abs)
+  );
+  if (known) {
+    return event === 'add' ? abs !== known.resolved : abs === known.resolved;
   }
   // When src/server existed at startup, the emitted import.meta.glob is
   // live in dev and picks up new modules itself. When it was absent,
@@ -77,8 +54,8 @@ export function flipsGeneratedEntry(
 /**
  * Restart the dev server when an existence probe's answer flips mid-session.
  *
- * The existence probes run only in the `config` hook, so creating or deleting
- * api.ts / app-config.ts (or adding the first module under a src/server folder
+ * The existence probes run only in the `config` hook, so creating, deleting or
+ * renaming one of the app's files (or adding the first module under a src/server folder
  * that was absent at startup) would otherwise change nothing until a manual
  * restart. The restart re-runs `config`, which regenerates the core app module
  * against the new file reality.

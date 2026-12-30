@@ -47,6 +47,14 @@ A page is up to four files:
   element hydrates: interactive chrome belongs in a root layout group, not in
   `Layout.tsx` outside it.
 
+The framework finds `routes`, `Layout`, `app-config` and `api` by name in `src/`
+under the Vite `root`, as `.ts`, `.tsx`, `.js` or `.jsx`. No option moves them.
+
+To run browser code before hydration (error reporting, polyfills), import a
+module first in `src/routes.ts` and wrap its body in
+`if (!import.meta.env.SSR) { ... }`. Never `await import(...)` in it or in
+`routes.ts`: a built page can then hang before hydrating, with no error.
+
 ## Public entry points
 
 Import from these subpaths of the `hono-preact` package:

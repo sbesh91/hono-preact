@@ -63,7 +63,7 @@ describe('preloadManifestPlugin', () => {
   };
 
   async function run(envName: string) {
-    const plugin = preloadManifestPlugin({ routes: 'src/routes.ts' });
+    const plugin = preloadManifestPlugin({});
     const emitted: Array<{ type: string; fileName: string; source: string }> =
       [];
     const ctx = {
@@ -126,7 +126,7 @@ describe('preloadManifestPlugin', () => {
       'static/home-XX.css': { type: 'asset', fileName: 'static/home-XX.css' },
     };
 
-    const plugin = preloadManifestPlugin({ routes: 'src/routes.ts' });
+    const plugin = preloadManifestPlugin({});
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (plugin.configResolved as any)({ root: dir });
     const emitted: Array<{ source: string }> = [];
@@ -187,7 +187,7 @@ describe('preloadManifestPlugin', () => {
       },
     };
 
-    const plugin = preloadManifestPlugin({ routes: 'src/routes.ts' });
+    const plugin = preloadManifestPlugin({});
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (plugin.configResolved as any)({ root: dir });
     const warnings: string[] = [];
@@ -239,7 +239,6 @@ describe('preloadManifestPlugin', () => {
     };
 
     const plugin = preloadManifestPlugin({
-      routes: 'src/routes.ts',
       css: { autoSplit: true, minSize: 0 },
     });
     const emitted: Array<{
@@ -281,10 +280,11 @@ describe('preloadManifestPlugin', () => {
     expect(residual!.source).toContain('app-shell');
   });
 
-  it('reads the configured Layout file and feeds it as non-scopable css-auto-split evidence', async () => {
+  it('reads the Layout file and feeds it as non-scopable css-auto-split evidence', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hp-preload-layout-'));
+    fs.mkdirSync(path.join(dir, 'src'));
     fs.writeFileSync(
-      path.join(dir, 'Layout.tsx'),
+      path.join(dir, 'src', 'Layout.tsx'),
       '<nav class="hp-shell-nav">shell</nav>'
     );
 
@@ -318,8 +318,6 @@ describe('preloadManifestPlugin', () => {
     };
 
     const plugin = preloadManifestPlugin({
-      routes: 'src/routes.ts',
-      layout: 'Layout.tsx',
       css: { autoSplit: true, minSize: 0 },
     });
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -360,7 +358,7 @@ describe('preloadManifestPlugin', () => {
     expect(homeScoped).toBeUndefined();
   });
 
-  it('degrades gracefully (old behavior) when the configured Layout file is unreadable', async () => {
+  it('degrades gracefully (old behavior) when the Layout file is unreadable', async () => {
     const dir = fs.mkdtempSync(
       path.join(os.tmpdir(), 'hp-preload-layout-missing-')
     );
@@ -382,8 +380,6 @@ describe('preloadManifestPlugin', () => {
     };
 
     const plugin = preloadManifestPlugin({
-      routes: 'src/routes.ts',
-      layout: 'Layout.tsx', // does not exist under `dir`
       css: { autoSplit: true, minSize: 0 },
     });
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
