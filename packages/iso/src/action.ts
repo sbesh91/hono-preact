@@ -9,6 +9,7 @@ import type {
 } from './internal/use-types.js';
 import { beginSubmit, endSubmit } from './internal/form-submit-store.js';
 import { createActionOutcomeRecorder } from './internal/action-outcome-recorder.js';
+import { toInternalActionRef } from './internal/action-ref.js';
 import { runSchemaGate } from './internal/action-schema-gate.js';
 import {
   createSubmissionChannel,
@@ -29,19 +30,27 @@ import { FORM_MODULE_FIELD, FORM_ACTION_FIELD } from './internal/contract.js';
 import { toError } from './internal/to-error.js';
 import { applyChannelHeaders } from './internal/channel-sink.js';
 
+declare const ACTION_TYPES: unique symbol;
+
 export type ActionRef<
   TPayload,
   TResult,
   TChunk = never,
   TDenyData = unknown,
 > = {
-  readonly __module: string;
-  readonly __action: string;
-  readonly __phantom?: readonly [TPayload, TResult, TChunk];
+  /** Type-only, never set. The `Infer*` helpers read it. */
+  readonly [ACTION_TYPES]?: readonly [TPayload, TResult, TChunk];
   useAction(
     options?: UseActionOptions<TPayload, TResult, TChunk, TDenyData>
   ): UseActionResult<TPayload, TResult, TDenyData>;
 };
+
+/** The `[TPayload, TResult, TChunk]` an action ref was authored with. */
+export type ActionTypes<A> = A extends { [ACTION_TYPES]?: infer T }
+  ? T extends readonly [unknown, unknown, unknown]
+    ? T
+    : never
+  : never;
 
 export type ActionCtx = {
   c: Context;
@@ -179,7 +188,7 @@ export function makeActionRef(
   opts?: InternalActionOptions<unknown, unknown>
 ): ActionRef<unknown, unknown, unknown> {
   validateTimeoutMs(opts?.timeoutMs, 'defineAction');
-  // SHAPE NOTE: `ActionRef` describes the CLIENT-side shape produced by the
+  // SHAPE NOTE: `InternalActionRef` describes the CLIENT-side shape produced by the
   // Vite plugin (`packages/vite/src/server-only.ts`) — an object with
   // `__module`, `__action`, and a `useAction` method. `defineAction` runs on
   // the SERVER side and returns the raw function with metadata attached via
@@ -193,7 +202,7 @@ export function makeActionRef(
   //
   // `Object.defineProperty` is used instead of direct assignment so a frozen
   // module export (strict ESM, HMR-frozen modules) does not throw.
-  // The key union pins the form-field constants to the typed ActionRef
+  // The key union pins the form-field constants to InternalActionRef's
   // property names at compile time; a divergence fails here, not at runtime.
   const attach = (
     key: 'use' | 'timeoutMs' | '__module' | '__action' | 'input' | '__routeId',
@@ -445,8 +454,9 @@ export function useAction<
   const [data, setData] = useState<Serialize<TResult> | null>(null);
   const applyInvalidate = useInvalidate();
 
-  const stubRef = useRef(stub);
-  stubRef.current = stub;
+  const internalStub = toInternalActionRef(stub);
+  const stubRef = useRef(internalStub);
+  stubRef.current = internalStub;
   const optionsRef = useRef(options);
   optionsRef.current = options;
 

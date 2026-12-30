@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, afterEach } from 'vitest';
 import { render, screen, act, cleanup } from '@testing-library/preact';
+import { defineAction } from '../action.js';
+import { toInternalActionRef } from '../internal/action-ref.js';
 import { ActionResultContext } from '../action-result-context.js';
 import { useActionResult } from '../use-action-result.js';
 import {
@@ -249,7 +251,7 @@ describe('a stub with no injected identity matches NOTHING', () => {
       submittedPayload: {},
     });
     // A stub object, but the plugin never rewrote it.
-    const unrewritten = {} as { __module: string; __action: string };
+    const unrewritten = toInternalActionRef(defineAction(async () => 1));
     const { container } = render(<Reader stub={unrewritten} />);
     // Under the defect this rendered the OTHER action's deny message: a signup
     // form showing "Task deleted".
@@ -302,7 +304,7 @@ describe('the any-action fallback follows a stub that appears or vanishes', () =
     // No stub: the designed any-action fallback.
     expect(container.textContent).toContain('Task deleted');
 
-    const unrewritten = {} as { __module: string; __action: string };
+    const unrewritten = toInternalActionRef(defineAction(async () => 1));
     rerender(<Reader stub={unrewritten} />);
     expect(container.textContent).toBe('null');
     clearLastActionResult('pages/other.server', 'submit');
@@ -315,7 +317,7 @@ describe('the any-action fallback follows a stub that appears or vanishes', () =
       message: 'Task deleted',
       submittedPayload: {},
     });
-    const unrewritten = {} as { __module: string; __action: string };
+    const unrewritten = toInternalActionRef(defineAction(async () => 1));
     const { container, rerender } = render(<Reader stub={unrewritten} />);
     expect(container.textContent).toBe('null');
 

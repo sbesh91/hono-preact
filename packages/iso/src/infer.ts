@@ -1,3 +1,4 @@
+import type { ActionTypes } from './action.js';
 import type { LoaderRef } from './define-loader.js';
 
 /**
@@ -10,26 +11,19 @@ import type { LoaderRef } from './define-loader.js';
  * so the wire shape is `Serialize<InferActionResult<typeof action>>`. One source
  * of truth; no duplicate wire-vs-server extractor pair.
  *
- * The action helpers match the ref STRUCTURALLY via its `__phantom` field
- * (a covariant `readonly [TPayload, TResult, TChunk]` tuple), rather than via
+ * The action helpers read the ref's type-only field (`ActionTypes`, a covariant
+ * `readonly [TPayload, TResult, TChunk]` tuple), rather than match
  * `ActionRef<infer P, ...>`. `ActionRef` is invariant in `TPayload`/`TResult`
  * because `useAction` uses them in contravariant parameter positions, so
- * inferring through the whole interface degrades to `never`. The phantom tuple
+ * inferring through the whole interface degrades to `never`. That tuple
  * carries the three type params in one purely-covariant site, where inference
- * is reliable. (This is why `ActionRef` is not imported here: it is never named
- * in a type position.)
+ * is reliable.
  */
-type ActionPhantom<A> = A extends { __phantom?: infer T }
-  ? T extends readonly [unknown, unknown, unknown]
-    ? T
-    : never
-  : never;
+export type InferActionPayload<A> = ActionTypes<A>[0];
 
-export type InferActionPayload<A> = ActionPhantom<A>[0];
+export type InferActionResult<A> = ActionTypes<A>[1];
 
-export type InferActionResult<A> = ActionPhantom<A>[1];
-
-export type InferActionChunk<A> = ActionPhantom<A>[2];
+export type InferActionChunk<A> = ActionTypes<A>[2];
 
 // `LoaderRef` surfaces `T` only covariantly (via its phantom field / `useData`),
 // so inferring through the interface is reliable here. The liveness slot is

@@ -1,5 +1,5 @@
 import { describe, expectTypeOf, it } from 'vitest';
-import { defineAction } from '../action.js';
+import { defineAction, type ActionRef } from '../action.js';
 import { defineLoader } from '../define-loader.js';
 import type {
   InferActionPayload,
@@ -52,5 +52,13 @@ describe('inference helpers', () => {
       title: string;
       seen: Date;
     }>();
+  });
+
+  it('keeps the framework fields off the public ref', () => {
+    type Keys = keyof ActionRef<{ id: string }, void>;
+    expectTypeOf<
+      Extract<Keys, '__module' | '__action' | '__phantom'>
+    >().toEqualTypeOf<never>();
+    expectTypeOf<Extract<Keys, string>>().toEqualTypeOf<'useAction'>();
   });
 });

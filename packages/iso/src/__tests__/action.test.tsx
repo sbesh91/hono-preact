@@ -69,12 +69,13 @@ import {
   VALIDATION_ISSUES_KEY,
   VALIDATION_FAILED_MESSAGE,
 } from '../internal/contract.js';
+import type { InternalActionRef } from '../internal/action-ref.js';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 
 const stub = {
   __module: 'movies',
   __action: 'create',
-} as unknown as ActionRef<{ title: string }, { ok: boolean }>;
+} as unknown as InternalActionRef<{ title: string }, { ok: boolean }>;
 
 afterEach(() => {
   cleanup();
@@ -505,7 +506,7 @@ describe('useAction', () => {
 
   it('exposes useAction as a method on the stub', async () => {
     // Mimic the shape produced by serverOnlyPlugin's client-side Proxy.
-    const methodStub: ActionRef<{ x: number }, { ok: true }> = {
+    const methodStub: InternalActionRef<{ x: number }, { ok: true }> = {
       __module: 'm',
       __action: 'go',
       // `ActionRef.useAction` is overloaded (see the note on the type), so an
