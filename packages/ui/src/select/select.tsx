@@ -11,6 +11,7 @@ import {
 } from 'preact';
 import { useId, useMemo, useRef, useState } from 'preact/hooks';
 import { renderElement, type RenderProp } from '../render-element.js';
+import type { OpenChangeDetails } from '../open-change.js';
 import { useControllableState } from '../use-controllable-state.js';
 import type { Side, Align, PositioningProps } from '../use-position.js';
 import { Positioner } from '../positioner.js';
@@ -33,7 +34,7 @@ import { SelectContext, useSelectContext } from './context.js';
 export interface SelectRootOwnProps extends PositioningProps {
   open?: boolean;
   defaultOpen?: boolean;
-  onOpenChange?: (open: boolean) => void;
+  onOpenChange?: (open: boolean, details: OpenChangeDetails) => void;
   name?: string;
   disabled?: boolean;
   required?: boolean;
@@ -90,7 +91,7 @@ export function SelectRoot<Value extends {} = string>(
     onChange: onValuesChange,
   });
 
-  const [open, setOpen] = useControllableState<boolean>({
+  const [open, setOpen] = useControllableState<boolean, [OpenChangeDetails]>({
     value: openProp,
     defaultValue: defaultOpen ?? false,
     onChange: onOpenChange,
@@ -108,7 +109,6 @@ export function SelectRoot<Value extends {} = string>(
     values,
     setValues,
     multiple: norm.multiple,
-    setOpen,
     isValueEqual,
     serializeValue,
     name,
@@ -199,7 +199,7 @@ export function SelectTrigger(props: SelectTriggerProps): VNode {
   const handleClick = (event: TargetedMouseEvent<HTMLButtonElement>) => {
     onClick?.(event);
     if (ctx.disabled) return;
-    ctx.setOpen(!ctx.open);
+    ctx.setOpen(!ctx.open, { reason: 'trigger', event });
   };
   const handleKeyDown = (event: TargetedKeyboardEvent<HTMLButtonElement>) => {
     onKeyDown?.(event);
@@ -212,7 +212,7 @@ export function SelectTrigger(props: SelectTriggerProps): VNode {
         event.key === ' '
       ) {
         event.preventDefault();
-        ctx.setOpen(true);
+        ctx.setOpen(true, { reason: 'trigger', event });
       }
       return;
     }
@@ -225,9 +225,9 @@ export function SelectTrigger(props: SelectTriggerProps): VNode {
       if (current >= 0) list[current].click();
     } else if (event.key === 'Escape') {
       event.preventDefault();
-      ctx.setOpen(false);
+      ctx.setOpen(false, { reason: 'escape', event });
     } else if (event.key === 'Tab') {
-      ctx.setOpen(false);
+      ctx.setOpen(false, { reason: 'focus', event });
     }
   };
 
@@ -320,7 +320,7 @@ export function SelectPopup(props: SelectPopupProps): VNode {
     refs: [ctx.floatingRef, ctx.anchorRef],
     escape: true,
     outsidePress: true,
-    onDismiss: () => ctx.setOpen(false),
+    onDismiss: (details) => ctx.setOpen(false, details),
   });
 
   return renderElement<{ open: boolean }>({
@@ -380,6 +380,7 @@ export function SelectOption<Value = string>(
     onClick?.(event);
     if (disabled) return;
     ctx.toggle(value);
+    if (!ctx.multiple) ctx.setOpen(false, { reason: 'item-select', event });
   };
   const handlePointerEnter = (event: TargetedPointerEvent<HTMLDivElement>) => {
     onPointerEnter?.(event);

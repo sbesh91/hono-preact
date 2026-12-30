@@ -19,12 +19,10 @@ function Harness({
   onReady?: (api: ReturnType<typeof useListboxSelection<string>>) => void;
 }) {
   const [values, setValues] = useState<string[]>([]);
-  const [open, setOpen] = useState(true);
   const sel = useListboxSelection<string>({
     values,
     setValues,
     multiple,
-    setOpen,
     itemToString,
     name: 'fruit',
   });
@@ -34,7 +32,6 @@ function Harness({
       <Option sel={sel} value="apple" label="Apple" />
       {renderCherry && <Option sel={sel} value="cherry" label="Cherry" />}
       {sel.hiddenFields}
-      <span data-testid="open">{String(open)}</span>
     </form>
   );
 }
@@ -58,12 +55,13 @@ function Option({
 }
 
 describe('useListboxSelection', () => {
-  it('single select toggles value and closes', async () => {
+  it('single select replaces the value', async () => {
     let api!: ReturnType<typeof useListboxSelection<string>>;
-    const { getByTestId } = render(<Harness onReady={(a) => (api = a)} />);
+    render(<Harness onReady={(a) => (api = a)} />);
     await act(async () => api.toggle('apple'));
-    expect(getByTestId('open').textContent).toBe('false');
-    expect(api.isSelected('apple')).toBe(true);
+    await act(async () => api.toggle('cherry'));
+    expect(api.isSelected('apple')).toBe(false);
+    expect(api.isSelected('cherry')).toBe(true);
   });
 
   it('emits a hidden field per name carrying the serialized value', async () => {

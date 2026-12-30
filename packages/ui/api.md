@@ -1802,7 +1802,6 @@ export interface UseListboxSelectionOptions<Value> {
     values: readonly Value[];
     setValues: (next: Value[]) => void;
     multiple: boolean;
-    setOpen: (open: boolean) => void;
     isValueEqual?: (a: Value, b: Value) => boolean;
     serializeValue?: (value: Value) => string;
     itemToString?: (value: Value) => string;
@@ -2383,7 +2382,7 @@ interface RenderElementOptions<State> {
 ```ts
 export interface SelectContextValue {
     open: boolean;
-    setOpen: (open: boolean) => void;
+    setOpen: SetOpen;
     multiple: boolean;
     isSelected: (optionValue: unknown) => boolean;
     toggle: (optionValue: unknown) => void;
@@ -2412,7 +2411,7 @@ export interface SelectContextValue {
 export interface SelectRootOwnProps extends PositioningProps {
     open?: boolean;
     defaultOpen?: boolean;
-    onOpenChange?: (open: boolean) => void;
+    onOpenChange?: (open: boolean, details: OpenChangeDetails) => void;
     name?: string;
     disabled?: boolean;
     required?: boolean;

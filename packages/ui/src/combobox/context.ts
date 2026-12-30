@@ -18,8 +18,8 @@ export interface ComboboxContextValue {
   autocomplete: AutocompleteMode;
   // selection
   isSelected: (optionValue: unknown) => boolean;
-  selectOption: (optionValue: unknown) => void; // commit + input/open side effects
-  createOption: () => void; // route to onCreate + input/open side effects
+  selectOption: (optionValue: unknown) => void; // commit + input side effects
+  createOption: () => void; // route to onCreate + input side effects
   hasOnCreate: boolean;
   registerOption: (id: string, value: unknown, label: string) => () => void;
   selectedItems: () => OptionEntry[];

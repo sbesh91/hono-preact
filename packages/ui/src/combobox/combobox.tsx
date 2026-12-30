@@ -162,7 +162,6 @@ export function ComboboxRoot<Value extends {} = string>(
     values,
     setValues,
     multiple: norm.multiple,
-    setOpen,
     isValueEqual,
     serializeValue,
     itemToString,
@@ -170,9 +169,8 @@ export function ComboboxRoot<Value extends {} = string>(
     disabled,
   });
 
-  // Combobox-specific commit: core toggle (updates value, closes if single)
-  // plus the input-text side effects (single resets to the label, multi clears
-  // for the next token).
+  // Combobox-specific commit: core toggle plus the input-text side
+  // effects (single resets to the label, multi clears for the next token).
   const selectOption = useCallback(
     (optionValue: unknown) => {
       sel.toggle(optionValue);
@@ -182,17 +180,12 @@ export function ComboboxRoot<Value extends {} = string>(
   );
 
   // Creatable: route to onCreate (consumer persists + selects). Mirror the
-  // input/open side effects without owning value. The created label is assumed
+  // input side effects without owning value. The created label is assumed
   // to be the typed text.
   const createOption = useCallback(() => {
     onCreate?.(inputValue);
-    if (norm.multiple) {
-      setInputValue('');
-    } else {
-      setInputValue(inputValue);
-      setOpen(false);
-    }
-  }, [onCreate, inputValue, norm.multiple, setInputValue, setOpen]);
+    setInputValue(norm.multiple ? '' : inputValue);
+  }, [onCreate, inputValue, norm.multiple, setInputValue]);
 
   // Clearing writes the empty array; the consumer observes it as
   // onValueChange(null) in single mode and onValueChange([]) in multiple mode.
@@ -458,6 +451,7 @@ export function ComboboxOption<Value = string>(
     onClick?.(event);
     if (disabled) return;
     commit();
+    if (!ctx.multiple) ctx.setOpen(false);
   };
   const handlePointerEnter = (event: TargetedPointerEvent<HTMLDivElement>) => {
     onPointerEnter?.(event);

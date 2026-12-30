@@ -2,12 +2,14 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, cleanup, fireEvent } from '@testing-library/preact';
 import { SelectRoot, SelectTrigger, SelectValue } from '../select/select.js';
+import { requests } from './open-change-helpers.js';
+import type { SetOpen } from '../open-change.js';
 
 afterEach(cleanup);
 
 describe('Select Trigger + Value', () => {
   it('is a combobox button that toggles open and wires aria', () => {
-    const onOpenChange = vi.fn();
+    const onOpenChange = vi.fn<SetOpen>();
     const { getByRole } = render(
       <SelectRoot onOpenChange={onOpenChange}>
         <SelectTrigger>
@@ -20,11 +22,11 @@ describe('Select Trigger + Value', () => {
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
     expect(trigger.textContent).toContain('Pick one');
     fireEvent.click(trigger);
-    expect(onOpenChange).toHaveBeenCalledWith(true);
+    expect(requests(onOpenChange)).toEqual([[true, 'trigger']]);
   });
 
   it('opens on ArrowDown', () => {
-    const onOpenChange = vi.fn();
+    const onOpenChange = vi.fn<SetOpen>();
     const { getByRole } = render(
       <SelectRoot onOpenChange={onOpenChange}>
         <SelectTrigger>
@@ -33,6 +35,17 @@ describe('Select Trigger + Value', () => {
       </SelectRoot>
     );
     fireEvent.keyDown(getByRole('combobox'), { key: 'ArrowDown' });
-    expect(onOpenChange).toHaveBeenCalledWith(true);
+    expect(requests(onOpenChange)).toEqual([[true, 'trigger']]);
+  });
+
+  it('Escape closes when no Popup has registered a layer', () => {
+    const onOpenChange = vi.fn<SetOpen>();
+    const { getByRole } = render(
+      <SelectRoot defaultOpen onOpenChange={onOpenChange}>
+        <SelectTrigger>Open</SelectTrigger>
+      </SelectRoot>
+    );
+    fireEvent.keyDown(getByRole('combobox'), { key: 'Escape' });
+    expect(requests(onOpenChange)).toEqual([[false, 'escape']]);
   });
 });

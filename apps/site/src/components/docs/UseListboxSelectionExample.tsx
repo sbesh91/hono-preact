@@ -42,13 +42,11 @@ export function UseListboxSelectionExample({
   multiple = false,
 }: UseListboxSelectionExampleProps) {
   const [values, setValues] = useState<string[]>([]);
-  const [, setOpen] = useState(true);
 
   const sel = useListboxSelection<string>({
     values,
     setValues,
     multiple,
-    setOpen,
     name: 'fruit',
   });
 
