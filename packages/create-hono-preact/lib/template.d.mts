@@ -5,7 +5,10 @@ export function copyTreeExcept(
   exclude?: string[]
 ): Promise<void>;
 export function renameDotfiles(target: string): Promise<void>;
-export function substituteName(target: string, name: string): Promise<void>;
+export function substitute(
+  target: string,
+  values: Record<string, string>
+): Promise<void>;
 export function fileExists(path: string): Promise<boolean>;
 export function copyAgentGuidance(
   agentsDir: string,

@@ -61,6 +61,16 @@ describe('run(): node adapter', () => {
     expect(layout).toContain('defaultTitle="my-test-app"');
     expect(layout).not.toContain('{{name}}');
   });
+
+  it('fits the project to the package manager that ran the CLI', async () => {
+    await runCli({
+      argv: ['npm-app', '--adapter=node', '--no-install', '--no-git'],
+      cwd: workDir,
+      env: { npm_config_user_agent: 'npm/11 node/v24 darwin arm64' },
+    });
+    const readme = readFileSync(join(workDir, 'npm-app', 'README.md'), 'utf8');
+    expect(readme).toContain('npm run dev');
+  });
 });
 
 describe('run(): cloudflare adapter', () => {

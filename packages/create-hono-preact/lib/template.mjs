@@ -95,9 +95,10 @@ async function collectSubstitutableFiles(dir) {
 }
 
 /**
- * Replace `{{name}}` across the scaffolded tree: manifests, READMEs, and
- * source files alike (the `<Head>` default title and the home-page heading
- * carry it, and must render as the real project name on the first `pnpm dev`).
+ * Replace each `{{key}}` with its value across the scaffolded tree: manifests,
+ * READMEs, and source files alike (the `<Head>` default title and the home-page
+ * heading carry `{{name}}`, and must render as the real project name on the
+ * first `pnpm dev`).
  *
  * The name is validated as a strict slug before any scaffolding runs (see
  * resolve.mjs), so this textual substitution cannot inject syntax into any
@@ -105,12 +106,15 @@ async function collectSubstitutableFiles(dir) {
  * structurally in scaffold.mjs.
  *
  * @param {string} target absolute path to the scaffolded dir
- * @param {string} name new project name
+ * @param {Record<string, string>} values
  */
-export async function substituteName(target, name) {
+export async function substitute(target, values) {
   for (const path of await collectSubstitutableFiles(target)) {
     const original = await readFile(path, 'utf8');
-    const updated = original.replaceAll('{{name}}', name);
+    let updated = original;
+    for (const [key, value] of Object.entries(values)) {
+      updated = updated.replaceAll(`{{${key}}}`, value);
+    }
     if (updated !== original) {
       await writeFile(path, updated);
     }

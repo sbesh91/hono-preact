@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import {
   copyTemplate,
   renameDotfiles,
-  substituteName,
+  substitute,
   copyAgentGuidance,
 } from '../lib/template.mjs';
 
@@ -51,17 +51,17 @@ describe('renameDotfiles', () => {
   });
 });
 
-describe('substituteName', () => {
+describe('substitute', () => {
   it('replaces {{name}} in package.json', async () => {
     await copyTemplate(fixture, target);
-    await substituteName(target, 'my-app');
+    await substitute(target, { name: 'my-app' });
     const pkg = JSON.parse(readFileSync(join(target, 'package.json'), 'utf8'));
     expect(pkg.name).toBe('my-app');
   });
 
   it('replaces {{name}} in README.md', async () => {
     await copyTemplate(fixture, target);
-    await substituteName(target, 'my-app');
+    await substitute(target, { name: 'my-app' });
     const readme = readFileSync(join(target, 'README.md'), 'utf8');
     expect(readme).toContain('# my-app');
     expect(readme).not.toContain('{{name}}');
@@ -69,14 +69,14 @@ describe('substituteName', () => {
 
   it('replaces {{name}} in wrangler.jsonc', async () => {
     await copyTemplate(fixture, target);
-    await substituteName(target, 'my-cool-app');
+    await substitute(target, { name: 'my-cool-app' });
     const wrangler = readFileSync(join(target, 'wrangler.jsonc'), 'utf8');
     expect(wrangler).toContain('"name": "my-cool-app"');
   });
 
   it('replaces {{name}} in nested source files', async () => {
     await copyTemplate(fixture, target);
-    await substituteName(target, 'my-app');
+    await substitute(target, { name: 'my-app' });
     const src = readFileSync(join(target, 'src', 'index.ts'), 'utf8');
     expect(src).toContain('hello my-app');
     expect(src).not.toContain('{{name}}');
