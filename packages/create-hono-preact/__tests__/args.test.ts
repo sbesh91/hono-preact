@@ -1,5 +1,17 @@
 import { describe, it, expect } from 'vitest';
-import { parseArgs } from '../lib/args.mjs';
+import { parseArgs as parse } from '../lib/args.mjs';
+
+const layers = {
+  adapters: [
+    { name: 'cloudflare', label: 'Cloudflare Workers' },
+    { name: 'node', label: 'Node server' },
+  ],
+  features: [
+    { name: 'pwa', label: 'Installable app' },
+    { name: 'ui', label: 'UI components' },
+  ],
+};
+const parseArgs = (argv: string[]) => parse(argv, layers);
 
 describe('parseArgs', () => {
   it('parses a bare positional target dir with undefined optionals', () => {
@@ -7,11 +19,11 @@ describe('parseArgs', () => {
       kind: 'scaffold',
       targetDir: 'my-app',
       adapter: undefined,
-      ui: undefined,
+      features: undefined,
       install: undefined,
       git: undefined,
       yes: false,
-      skipHints: false,
+      hints: true,
     });
   });
 
@@ -64,9 +76,25 @@ describe('parseArgs', () => {
     }
   });
 
-  it('--ui sets ui true, --no-ui sets ui false', () => {
-    expect(parseArgs(['a', '--ui']).ui).toBe(true);
-    expect(parseArgs(['a', '--no-ui']).ui).toBe(false);
+  it('--with collects features, in both forms, once each', () => {
+    expect(parseArgs(['a', '--with', 'ui']).features).toEqual(['ui']);
+    expect(
+      parseArgs(['a', '--with=ui', '--with', 'pwa', '--with=ui']).features
+    ).toEqual(['ui', 'pwa']);
+    expect(parseArgs(['a']).features).toBe(undefined);
+  });
+
+  it('rejects an unknown feature and a missing one, listing the choices', () => {
+    expect(parseArgs(['a', '--with=nope'])).toEqual({
+      kind: 'error',
+      message: 'unknown feature: nope (expected pwa, ui)',
+    });
+    for (const argv of [['--with'], ['--with='], ['--with', '--no-git']]) {
+      expect(parseArgs(['a', ...argv])).toEqual({
+        kind: 'error',
+        message: '--with requires a value (pwa, ui)',
+      });
+    }
   });
 
   it('--no-install / --no-git set those false; otherwise undefined', () => {
@@ -76,10 +104,10 @@ describe('parseArgs', () => {
     expect(parseArgs(['a']).git).toBe(undefined);
   });
 
-  it('-y / --yes set yes; --skip-hints sets skipHints', () => {
+  it('-y / --yes set yes; --no-hints turns hints off', () => {
     expect(parseArgs(['a', '-y']).yes).toBe(true);
     expect(parseArgs(['a', '--yes']).yes).toBe(true);
-    expect(parseArgs(['a', '--skip-hints']).skipHints).toBe(true);
+    expect(parseArgs(['a', '--no-hints']).hints).toBe(false);
   });
 
   it('still returns help/version', () => {

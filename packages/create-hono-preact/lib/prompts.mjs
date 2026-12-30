@@ -24,17 +24,9 @@ export const clackPrompts = {
   note: (message, title) => clack.note(message, title),
   spinner: () => clack.spinner(),
   text: async (opts) => guard(await clack.text(opts)),
-  selectAdapter: async () =>
-    guard(
-      await clack.select({
-        message: 'Adapter:',
-        initialValue: 'cloudflare',
-        options: [
-          { value: 'cloudflare', label: 'Cloudflare Workers' },
-          { value: 'node', label: 'Node server' },
-        ],
-      })
-    ),
+  select: async (opts) => guard(await clack.select(opts)),
+  multiselect: async (opts) =>
+    guard(await clack.multiselect({ ...opts, required: false })),
   confirm: async (opts) => guard(await clack.confirm(opts)),
 };
 

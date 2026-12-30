@@ -1,14 +1,9 @@
 /**
  * @param {string[]} argv
- * @returns {
- *   { kind: 'help' } |
- *   { kind: 'version' } |
- *   { kind: 'error', message: string } |
- *   { kind: 'add-agents', force: boolean } |
- *   { kind: 'scaffold', targetDir: string | undefined, adapter: 'cloudflare' | 'node' | undefined, ui: boolean | undefined, install: boolean | undefined, git: boolean | undefined, yes: boolean, skipHints: boolean }
- * }
+ * @param {import('./layers.mjs').Layers} layers
+ * @returns {import('./args.mjs').ParsedArgs}
  */
-export function parseArgs(argv) {
+export function parseArgs(argv, layers) {
   if (argv[0] === 'add-agents') {
     let force = false;
     for (const arg of argv.slice(1)) {
@@ -19,16 +14,16 @@ export function parseArgs(argv) {
   }
 
   let targetDir;
-  /** @type {'cloudflare' | 'node' | undefined} */
+  /** @type {string | undefined} */
   let adapter;
-  /** @type {boolean | undefined} */
-  let ui;
+  /** @type {string[] | undefined} */
+  let features;
   /** @type {boolean | undefined} */
   let install;
   /** @type {boolean | undefined} */
   let git;
   let yes = false;
-  let skipHints = false;
+  let hints = true;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -36,40 +31,36 @@ export function parseArgs(argv) {
     if (arg === '--version' || arg === '-v') return { kind: 'version' };
     if (arg === '--yes' || arg === '-y') {
       yes = true;
-    } else if (arg === '--skip-hints') {
-      skipHints = true;
+    } else if (arg === '--no-hints') {
+      hints = false;
     } else if (arg === '--no-install') {
       install = false;
     } else if (arg === '--no-git') {
       git = false;
-    } else if (arg === '--ui') {
-      ui = true;
-    } else if (arg === '--no-ui') {
-      ui = false;
-    } else if (arg === '--adapter' || arg.startsWith('--adapter=')) {
-      let value;
-      if (arg.includes('=')) {
-        value = arg.slice('--adapter='.length);
-      } else {
-        // Space form: the next token is the value. Reject a missing value (flag
-        // at end of argv) or a flag-looking token rather than swallowing it.
-        const next = argv[i + 1];
-        if (next === undefined || next.startsWith('-')) {
-          return {
-            kind: 'error',
-            message: "--adapter requires a value ('cloudflare' or 'node')",
-          };
-        }
-        value = next;
-        i++;
-      }
-      if (value !== 'cloudflare' && value !== 'node') {
+    } else if (/^--(adapter|with)(=|$)/.test(arg)) {
+      const [flag, inline] = arg.split(/=(.*)/s);
+      // Space form: the next token is the value. A missing value or a
+      // flag-looking token is an error, not something to swallow.
+      const value = inline ?? argv[++i];
+      const [kind, choices] =
+        flag === '--adapter'
+          ? ['adapter', layers.adapters]
+          : ['feature', layers.features];
+      const names = choices.map((c) => c.name);
+      if (!value || value.startsWith('-')) {
         return {
           kind: 'error',
-          message: `unknown adapter: ${value} (expected 'cloudflare' or 'node')`,
+          message: `${flag} requires a value (${names.join(', ')})`,
         };
       }
-      adapter = value;
+      if (!names.includes(value)) {
+        return {
+          kind: 'error',
+          message: `unknown ${kind}: ${value} (expected ${names.join(', ')})`,
+        };
+      }
+      if (kind === 'adapter') adapter = value;
+      else features = [...new Set([...(features ?? []), value])];
     } else if (arg.startsWith('-')) {
       return { kind: 'error', message: `unknown flag: ${arg}` };
     } else if (targetDir === undefined) {
@@ -86,10 +77,10 @@ export function parseArgs(argv) {
     kind: 'scaffold',
     targetDir,
     adapter,
-    ui,
+    features,
     install,
     git,
     yes,
-    skipHints,
+    hints,
   };
 }

@@ -7,6 +7,7 @@ import { parseArgs } from './args.mjs';
 import { detectPackageManager } from './detect-pm.mjs';
 import { copyAgentGuidance } from './template.mjs';
 import { scaffold } from './scaffold.mjs';
+import { listLayers } from './layers.mjs';
 import {
   resolveOptions,
   checkTargetDir,
@@ -17,6 +18,10 @@ import { clackPrompts, brandBanner } from './prompts.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const templatesRoot = resolve(here, '..', 'templates');
+const layers = {
+  adapters: listLayers(join(templatesRoot, 'adapter')),
+  features: listLayers(join(templatesRoot, 'feature')),
+};
 
 /**
  * @param {{
@@ -43,7 +48,7 @@ export async function run({
   platform = process.platform,
   nodeVersion = process.version,
 }) {
-  const parsed = parseArgs(argv);
+  const parsed = parseArgs(argv, layers);
 
   if (parsed.kind === 'help') {
     printHelp();
@@ -127,19 +132,19 @@ export async function run({
   try {
     options = await resolveOptions(
       { ...parsed, targetDir: targetDirArg },
-      { interactive, prompts, cwd }
+      { interactive, prompts, cwd, layers }
     );
   } catch (err) {
     console.error(err instanceof Error ? err.message : String(err));
     return 1;
   }
-  const { targetDir, adapter, ui, install, git, skipHints } = options;
+  const { targetDir, adapter, features, install, git, hints } = options;
 
   const targetPath = resolve(cwd, targetDir);
 
   const spin = interactive ? prompts.spinner() : null;
   spin?.start('Scaffolding project...');
-  await scaffold(targetPath, { adapter, ui }, templatesRoot);
+  await scaffold(targetPath, { adapter, features }, templatesRoot);
   spin?.stop('Project scaffolded');
 
   const pm = detectPackageManager(env);
@@ -200,7 +205,7 @@ export async function run({
     }
   }
 
-  if (!skipHints) {
+  if (hints) {
     if (interactive) {
       const lines = setupCommands(targetDir, pm, install);
       prompts.note(lines.map((l) => `  ${l}`).join('\n'), 'Next steps');
@@ -333,6 +338,13 @@ function printNextSteps(targetDir, pm, installed) {
   console.log('');
 }
 
+/** @param {import('./layers.mjs').Layer[]} choices */
+function helpChoices(choices) {
+  return choices
+    .map((c) => `${' '.repeat(34)}${c.name}: ${c.label}`)
+    .join('\n');
+}
+
 function printHelp() {
   console.log(`Usage: create-hono-preact <target-dir> [options]
        create-hono-preact add-agents [--force]
@@ -343,12 +355,14 @@ Commands:
   add-agents [--force]          Add AGENTS.md and CLAUDE.md to an existing project
 
 Options:
-  --adapter <cloudflare|node>   pick the deployment target (default: cloudflare)
-  --ui, --no-ui                 include or exclude hono-preact-ui components
+  --adapter <name>              pick the deployment target (default: cloudflare)
+${helpChoices(layers.adapters)}
+  --with <feature>              add a feature; repeat for more
+${helpChoices(layers.features)}
   --no-install                  skip dependency install
   --no-git                      skip 'git init'
+  --no-hints                    skip the "Next steps" note
   -y, --yes                     accept defaults for anything not specified
-  --skip-hints                  suppress the "Next steps" note
   -h, --help                    show this help
   -v, --version                 show version`);
 }

@@ -398,7 +398,10 @@ describe('run(): help and version', () => {
     try {
       const code = await runCli({ argv: ['--help'], cwd: workDir, env: {} });
       expect(code).toBe(0);
-      expect(lines.join('\n').toLowerCase()).toContain('usage');
+      const help = lines.join('\n');
+      expect(help).toContain('Usage');
+      expect(help).toContain('node: Node server');
+      expect(help).toContain('ui: hono-preact-ui components');
     } finally {
       console.log = originalLog;
     }
@@ -491,12 +494,12 @@ describe('run(): add-agents', () => {
 
 function fakePrompts(answers: {
   dir?: string;
-  adapter?: 'cloudflare' | 'node';
-  ui?: boolean;
+  adapter?: string;
+  features?: string[];
   install?: boolean;
   git?: boolean;
 }) {
-  const calls = { text: 0, selectAdapter: 0, confirm: 0, cancel: 0 };
+  const calls = { text: 0, select: 0, multiselect: 0, confirm: 0, cancel: 0 };
   return {
     calls,
     prompts: {
@@ -504,13 +507,16 @@ function fakePrompts(answers: {
         calls.text++;
         return answers.dir ?? 'prompted-app';
       },
-      selectAdapter: async () => {
-        calls.selectAdapter++;
-        return answers.adapter ?? ('cloudflare' as const);
+      select: async () => {
+        calls.select++;
+        return answers.adapter ?? 'cloudflare';
+      },
+      multiselect: async () => {
+        calls.multiselect++;
+        return answers.features ?? [];
       },
       confirm: async ({ message }: { message: string }) => {
         calls.confirm++;
-        if (/ui|components/i.test(message)) return answers.ui ?? false;
         if (/install/i.test(message)) return answers.install ?? true;
         return answers.git ?? true;
       },
@@ -526,8 +532,12 @@ function fakePrompts(answers: {
 }
 
 describe('run(): interactive wizard', () => {
-  it('prompts for dir + adapter + ui and scaffolds a node+ui app', async () => {
-    const fake = fakePrompts({ dir: 'wiz-app', adapter: 'node', ui: true });
+  it('prompts for dir + adapter + features and scaffolds a node+ui app', async () => {
+    const fake = fakePrompts({
+      dir: 'wiz-app',
+      adapter: 'node',
+      features: ['ui'],
+    });
     const code = await runCli({
       argv: ['--no-install', '--no-git'],
       cwd: workDir,
@@ -541,7 +551,7 @@ describe('run(): interactive wizard', () => {
     const pkg = JSON.parse(readFileSync(join(target, 'package.json'), 'utf8'));
     expect(pkg.dependencies).toHaveProperty('hono-preact-ui'); // ui on
     expect(fake.calls.text).toBe(1); // dir prompted
-    expect(fake.calls.selectAdapter).toBe(1); // adapter prompted
+    expect(fake.calls.select).toBe(1); // adapter prompted
   });
 
   it('does not prompt for a value supplied by a flag', async () => {
@@ -550,7 +560,7 @@ describe('run(): interactive wizard', () => {
       argv: [
         'flagged',
         '--adapter=cloudflare',
-        '--no-ui',
+        '--with=ui',
         '--no-install',
         '--no-git',
       ],
@@ -560,7 +570,8 @@ describe('run(): interactive wizard', () => {
       prompts: fake.prompts,
     });
     expect(fake.calls.text).toBe(0); // dir came from positional
-    expect(fake.calls.selectAdapter).toBe(0); // adapter from flag
+    expect(fake.calls.select).toBe(0); // adapter from flag
+    expect(fake.calls.multiselect).toBe(0); // features from flag
   });
 
   it('interactive: failed install stops the spinner as failed and returns 1', async () => {
@@ -779,7 +790,10 @@ describe('run(): Node version preflight', () => {
         nodeVersion: 'v20.11.1',
       });
       expect(code).toBe(0);
-      expect(lines.join('\n').toLowerCase()).toContain('usage');
+      const help = lines.join('\n');
+      expect(help).toContain('Usage');
+      expect(help).toContain('node: Node server');
+      expect(help).toContain('ui: hono-preact-ui components');
     } finally {
       console.log = originalLog;
     }

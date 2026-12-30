@@ -1,5 +1,5 @@
 export function scaffold(
   targetDir: string,
-  options: { adapter: 'cloudflare' | 'node'; ui: boolean },
+  options: { adapter: string; features: string[] },
   templatesRoot: string
 ): Promise<void>;

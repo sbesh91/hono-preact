@@ -28,15 +28,11 @@ export function validateProjectName(name) {
   return undefined;
 }
 
-/**
- * @typedef {Object} ResolvedOptions
- * @property {string} targetDir
- * @property {'cloudflare' | 'node'} adapter
- * @property {boolean} ui
- * @property {boolean} install
- * @property {boolean} git
- * @property {boolean} skipHints
- */
+const DEFAULT_ADAPTER = 'cloudflare';
+
+/** @param {import('./layers.mjs').Layer[]} layers */
+const toOptions = (layers) =>
+  layers.map(({ name, label }) => ({ value: name, label }));
 
 /**
  * Entries that do not make a directory "occupied" for scaffolding purposes:
@@ -95,14 +91,17 @@ export function validateDirName(value, cwd) {
 /**
  * Resolve parsed flags into a complete option set. In interactive mode, prompt
  * for any field a flag did not supply. In non-interactive mode, fill defaults
- * (adapter cloudflare, ui off, install on, git on); a missing target directory
+ * (adapter cloudflare, no features, install on, git on); a missing target directory
  * is an error.
  *
- * @param {{ targetDir?: string, adapter?: 'cloudflare' | 'node', ui?: boolean, install?: boolean, git?: boolean, skipHints?: boolean }} parsed
- * @param {{ interactive: boolean, prompts: import('./prompts.mjs').PromptAdapter, cwd: string }} ctx
- * @returns {Promise<ResolvedOptions>}
+ * @param {import('./resolve.mjs').ScaffoldFlags} parsed
+ * @param {{ interactive: boolean, prompts: import('./prompts.mjs').PromptAdapter, cwd: string, layers: import('./layers.mjs').Layers }} ctx
+ * @returns {Promise<import('./resolve.mjs').ResolvedOptions>}
  */
-export async function resolveOptions(parsed, { interactive, prompts, cwd }) {
+export async function resolveOptions(
+  parsed,
+  { interactive, prompts, cwd, layers }
+) {
   let targetDir = parsed.targetDir;
   if (!targetDir) {
     if (!interactive) {
@@ -119,17 +118,23 @@ export async function resolveOptions(parsed, { interactive, prompts, cwd }) {
 
   let adapter = parsed.adapter;
   if (adapter === undefined) {
-    adapter = interactive ? await prompts.selectAdapter() : 'cloudflare';
+    adapter = interactive
+      ? await prompts.select({
+          message: 'Adapter:',
+          initialValue: DEFAULT_ADAPTER,
+          options: toOptions(layers.adapters),
+        })
+      : DEFAULT_ADAPTER;
   }
 
-  let ui = parsed.ui;
-  if (ui === undefined) {
-    ui = interactive
-      ? await prompts.confirm({
-          message: 'Add hono-preact-ui components?',
-          initialValue: false,
+  let features = parsed.features;
+  if (features === undefined) {
+    features = interactive
+      ? await prompts.multiselect({
+          message: 'Add features (space to select, enter to continue):',
+          options: toOptions(layers.features),
         })
-      : false;
+      : [];
   }
 
   let install = parsed.install;
@@ -155,9 +160,9 @@ export async function resolveOptions(parsed, { interactive, prompts, cwd }) {
   return {
     targetDir,
     adapter,
-    ui,
+    features,
     install,
     git,
-    skipHints: Boolean(parsed.skipHints),
+    hints: parsed.hints ?? true,
   };
 }

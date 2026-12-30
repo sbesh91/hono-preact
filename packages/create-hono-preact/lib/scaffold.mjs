@@ -10,24 +10,25 @@ import {
 
 /**
  * Compose a project from the base template plus the chosen adapter and feature
- * overlays. Every file except package.json copies with last-write-wins overlay
- * semantics; package.json is produced by deep-merging the per-overlay fragments.
+ * overlays. Files copy with last-write-wins overlay semantics, except
+ * package.json, which is produced by deep-merging the per-overlay fragments, and
+ * template.json, which describes the overlay to the CLI.
  *
  * @param {string} targetDir absolute destination
- * @param {{ adapter: 'cloudflare' | 'node', ui: boolean }} options
+ * @param {{ adapter: string, features: string[] }} options
  * @param {string} templatesRoot absolute path to templates/
  */
 export async function scaffold(targetDir, options, templatesRoot) {
   const overlayDirs = [
     join(templatesRoot, 'base'),
     join(templatesRoot, 'adapter', options.adapter),
+    ...options.features.map((name) => join(templatesRoot, 'feature', name)),
   ];
-  if (options.ui) overlayDirs.push(join(templatesRoot, 'feature', 'ui'));
 
   await mkdir(targetDir, { recursive: true });
 
   for (const dir of overlayDirs) {
-    await copyTreeExcept(dir, targetDir, ['package.json']);
+    await copyTreeExcept(dir, targetDir, ['package.json', 'template.json']);
   }
 
   const name = basename(targetDir);

@@ -11,11 +11,11 @@ pnpm create hono-preact my-app
 ## Flags (scripted/CI)
 
 - `--adapter <cloudflare|node>` pick the deployment target (prompted otherwise)
-- `--ui`, `--no-ui` include or exclude hono-preact-ui components
+- `--with <feature>` add a feature; repeat for more (`ui`: hono-preact-ui components)
 - `--no-install` skip the package-manager install step
 - `--no-git` skip `git init`
 - `-y`, `--yes` accept defaults for anything not specified
-- `--skip-hints` suppress the "Next steps" note
+- `--no-hints` skip the "Next steps" note
 - `--help`, `--version`
 
 > With npm, put tool flags after `--`: `npm create hono-preact my-app -- --adapter node`.

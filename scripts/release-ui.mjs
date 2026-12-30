@@ -66,7 +66,7 @@ if (pkg.private) {
 
 const [major, minor] = version.split('.');
 
-// The scaffolder's `--ui` overlay pins hono-preact-ui; gate the release so a ui
+// The scaffolder's `ui` feature pins hono-preact-ui; gate the release so a ui
 // version bump cannot ship while the template still points at the old pin.
 const expectedPin = `^${major}.${minor}.0`;
 const tplUi = readPkg(
