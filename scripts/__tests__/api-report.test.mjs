@@ -28,6 +28,12 @@ export declare function open(o: OpenOptions): void;
 `,
   'dist/deep.d.ts': `export interface Deep { deepField: string }`,
   'dist/internal.d.ts': `export declare const secret: string;`,
+  'dist/box.d.ts': `
+import type { Deep } from './deep.js';
+export interface BoxRootProps { deep: Deep }
+export declare function BoxRoot(props: BoxRootProps): void;
+`,
+  'dist/box-parts.d.ts': `export { BoxRoot as Root, type BoxRootProps as RootProps } from './box.js';`,
   'node_modules/some-dep/package.json': JSON.stringify({
     name: 'some-dep',
     types: './index.d.ts',
@@ -100,6 +106,19 @@ describe('generateReport', { timeout: 60_000 }, () => {
     const tail = report.split('## Reachable, not exported')[1];
     expect(tail).toContain('interface OpenOptions');
     expect(tail).toContain('deepField');
+  });
+
+  it('lists the members of a namespace export under dotted names', () => {
+    const [entry, tail] = reportWith(
+      `export * as Box from './box-parts.js';`
+    ).split('## Reachable, not exported');
+    expect(entry.match(/^### .*/gm)).toEqual([
+      '### Box.Root',
+      '### Box.RootProps',
+    ]);
+    expect(entry).toContain('function BoxRoot(props: BoxRootProps): void');
+    expect(tail).toContain('### Deep');
+    expect(tail).not.toContain('### BoxRootProps');
   });
 
   it('omits internal entry points', () => {
