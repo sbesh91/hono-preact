@@ -13,9 +13,6 @@ const CHOSEN: OpenChangeDetails = {
 };
 
 const BASE: UseMenuCoreOptions = {
-  side: 'bottom',
-  align: 'start',
-  offset: 8,
   loop: true,
   typeahead: true,
 };

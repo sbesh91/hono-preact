@@ -12,11 +12,15 @@ export function PopoverDemo() {
   const [side, setSide] = useState<(typeof SIDES)[number]>('bottom');
   const [align, setAlign] = useState<(typeof ALIGNS)[number]>('center');
   return (
-    <Popover.Root side={side} align={align}>
+    <Popover.Root>
       <Popover.Trigger class="docs-popover-trigger">
         Open popover
       </Popover.Trigger>
-      <Popover.Positioner class="docs-popover-positioner">
+      <Popover.Positioner
+        side={side}
+        align={align}
+        class="docs-popover-positioner"
+      >
         <Popover.Popup class="docs-popover" aria-label="Placement explorer">
           <Popover.Arrow class="docs-popover__arrow" />
           <Popover.Title class="docs-popover__title">Placement</Popover.Title>

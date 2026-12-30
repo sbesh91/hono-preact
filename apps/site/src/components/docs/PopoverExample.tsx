@@ -10,11 +10,15 @@ export function PopoverExample({
   align = 'center',
 }: PopoverExampleProps) {
   return (
-    <Popover.Root side={side} align={align}>
+    <Popover.Root>
       <Popover.Trigger class="docs-popover-trigger">
         Open popover
       </Popover.Trigger>
-      <Popover.Positioner class="docs-popover-positioner">
+      <Popover.Positioner
+        side={side}
+        align={align}
+        class="docs-popover-positioner"
+      >
         <Popover.Popup class="docs-popover">
           <Popover.Arrow class="docs-popover__arrow" />
           <Popover.Title class="docs-popover__title">Settings</Popover.Title>

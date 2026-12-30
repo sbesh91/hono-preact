@@ -26,7 +26,7 @@ import {
   useMenuRadioGroupContext,
 } from './context.js';
 
-export interface MenuRootProps extends PositioningProps {
+export interface MenuRootProps {
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean, details: OpenChangeDetails) => void;
@@ -40,9 +40,6 @@ export function MenuRoot(props: MenuRootProps) {
     open,
     defaultOpen,
     onOpenChange,
-    side = 'bottom',
-    align = 'start',
-    offset = 8,
     loop = true,
     typeahead = true,
     children,
@@ -51,9 +48,6 @@ export function MenuRoot(props: MenuRootProps) {
     open,
     defaultOpen,
     onOpenChange,
-    side,
-    align,
-    offset,
     loop,
     typeahead,
   });
@@ -173,21 +167,28 @@ export function MenuItem(props: MenuItemProps): VNode {
   });
 }
 
-export type MenuPositionerProps = {
+export type MenuPositionerProps = PositioningProps & {
   render?: RenderProp<{ side: Side; align: Align }>;
   children?: ComponentChildren;
 } & Omit<HTMLAttributes<HTMLDivElement>, 'children'>;
 
 export function MenuPositioner(props: MenuPositionerProps) {
-  const { render, children, ...rest } = props;
+  const {
+    side = 'bottom',
+    align = 'start',
+    offset = 8,
+    render,
+    children,
+    ...rest
+  } = props;
   const ctx = useMenuContext('Positioner');
   return h(Positioner, {
     open: ctx.open,
     anchorRef: ctx.anchorRef,
     floatingRef: ctx.floatingRef,
-    side: ctx.side,
-    align: ctx.align,
-    offset: ctx.offset,
+    side,
+    align,
+    offset,
     getAnchorRect: ctx.getAnchorRect,
     mount: 'unmount',
     render,

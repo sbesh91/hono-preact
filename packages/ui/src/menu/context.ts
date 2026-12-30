@@ -2,7 +2,7 @@
 import { createContext, type RefObject } from 'preact';
 import { useContext } from 'preact/hooks';
 import type { OpenChangeDetails, SetOpen } from '../open-change.js';
-import type { Side, Align, ClientRectGetter } from '../use-position.js';
+import type { ClientRectGetter } from '../use-position.js';
 
 export interface MenuContextValue {
   open: boolean;
@@ -26,9 +26,6 @@ export interface MenuContextValue {
   setActiveId: (id: string | null) => void;
   // Which edge to focus when the menu opens ('first' default, 'last' on ArrowUp).
   pendingEdgeRef: RefObject<'first' | 'last'>;
-  side: Side;
-  align: Align;
-  offset: number;
   loop: boolean;
   typeahead: boolean;
   // Context menu only: positions at the pointer. Undefined for Menu.

@@ -8,11 +8,11 @@ import {
 } from 'preact';
 import { renderElement, type RenderProp } from '../render-element.js';
 import type { OpenChangeDetails } from '../open-change.js';
-import type { PositioningProps } from '../use-position.js';
 import { MenuContext, useMenuContext } from '../menu/context.js';
 import { useMenuCore } from '../menu/use-menu-core.js';
+import { MenuPositioner, type MenuPositionerProps } from '../menu/menu.js';
 
-export interface ContextMenuRootProps extends PositioningProps {
+export interface ContextMenuRootProps {
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean, details: OpenChangeDetails) => void;
@@ -26,9 +26,6 @@ export function ContextMenuRoot(props: ContextMenuRootProps) {
     open,
     defaultOpen,
     onOpenChange,
-    side = 'bottom',
-    align = 'start',
-    offset = 0,
     loop = true,
     typeahead = true,
     children,
@@ -37,9 +34,6 @@ export function ContextMenuRoot(props: ContextMenuRootProps) {
     open,
     defaultOpen,
     onOpenChange,
-    side,
-    align,
-    offset,
     loop,
     typeahead,
     pointerAnchored: true,
@@ -74,4 +68,13 @@ export function ContextMenuTrigger(props: ContextMenuTriggerProps): VNode {
     state: { open: ctx.open },
     children,
   });
+}
+
+// The menu opens at the pointer, so it has no gap by default.
+export function ContextMenuPositioner(props: MenuPositionerProps) {
+  const { side = 'bottom', align = 'start', offset = 0, ...rest } = props;
+  // Named type: an inline literal here expands every HTML attribute into the
+  // inferred return type.
+  const positionerProps: MenuPositionerProps = { side, align, offset, ...rest };
+  return h(MenuPositioner, positionerProps);
 }

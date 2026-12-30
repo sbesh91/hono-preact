@@ -274,7 +274,7 @@ passes `{ selectedLabels }`.
 
 ### Select.Root
 
-Provides selection and open state, ids, refs, navigation config, and placement
+Provides selection and open state, ids, refs, and navigation config
 to the parts. Generic over the value type (`Select.Root<Value>`); defaults to
 `string`. Renders its children plus the hidden form field(s) when `name` is set.
 
@@ -292,9 +292,6 @@ to the parts. Generic over the value type (`Select.Root<Value>`); defaults to
 | `required`       | `boolean`                                                                    | `false`     | Mark the trigger `aria-required`.                                                                                                   |
 | `isValueEqual`   | `(a: Value, b: Value) => boolean`                                            | `Object.is` | Compare values for selection matching (use for object values).                                                                      |
 | `serializeValue` | `(value: Value) => string`                                                   | `String`    | Stringify a value for the hidden form field.                                                                                        |
-| `side`           | `'top'\|'right'\|'bottom'\|'left'`                                           | `'bottom'`  | Preferred side of the trigger to place the popup.                                                                                   |
-| `align`          | `'start'\|'center'\|'end'`                                                   | `'start'`   | Alignment along that side.                                                                                                          |
-| `offset`         | `number`                                                                     | `8`         | Gap in pixels between the trigger and the popup.                                                                                    |
 | `loop`           | `boolean`                                                                    | `true`      | Wrap arrow navigation at the first / last option.                                                                                   |
 | `typeahead`      | `boolean`                                                                    | `true`      | Activate options by typing their leading characters.                                                                                |
 | `children`       | `ComponentChildren`                                                          | -           | The trigger and positioner.                                                                                                         |
@@ -341,11 +338,14 @@ Sets `data-placeholder` while no option is selected.
 The fixed-positioned wrapper that Floating UI drives. Always mounted (so options
 register their labels) and `hidden` while closed. Default element `<div>`.
 
-| Prop       | Type                                       | Default | Description                                              |
-| ---------- | ------------------------------------------ | ------- | -------------------------------------------------------- |
-| `render`   | `RenderProp<{ side: Side; align: Align }>` | -       | Compose or replace the element.                          |
-| `children` | `ComponentChildren`                        | -       | The popup (and optional arrow).                          |
-| `...props` | `JSX.HTMLAttributes<HTMLDivElement>`       | -       | Forwarded to the element. Style positioning via `class`. |
+| Prop       | Type                                       | Default    | Description                                              |
+| ---------- | ------------------------------------------ | ---------- | -------------------------------------------------------- |
+| `side`     | `'top'\|'right'\|'bottom'\|'left'`         | `'bottom'` | Preferred side of the trigger to place the popup.        |
+| `align`    | `'start'\|'center'\|'end'`                 | `'start'`  | Alignment along that side.                               |
+| `offset`   | `number`                                   | `8`        | Gap in pixels between the trigger and the popup.         |
+| `render`   | `RenderProp<{ side: Side; align: Align }>` | -          | Compose or replace the element.                          |
+| `children` | `ComponentChildren`                        | -          | The popup (and optional arrow).                          |
+| `...props` | `JSX.HTMLAttributes<HTMLDivElement>`       | -          | Forwarded to the element. Style positioning via `class`. |
 
 Sets `position: fixed`, the resolved `data-side` / `data-align`, and `hidden`
 while closed. The element is promoted to the top layer via the Popover API, so it

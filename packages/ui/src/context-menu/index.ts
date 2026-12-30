@@ -3,11 +3,11 @@
 export {
   ContextMenuRoot as Root,
   ContextMenuTrigger as Trigger,
+  ContextMenuPositioner as Positioner,
   type ContextMenuRootProps as RootProps,
   type ContextMenuTriggerProps as TriggerProps,
 } from './context-menu.js';
 export {
-  MenuPositioner as Positioner,
   MenuPopup as Popup,
   MenuItem as Item,
   MenuCheckboxItem as CheckboxItem,

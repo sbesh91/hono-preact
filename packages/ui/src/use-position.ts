@@ -16,9 +16,9 @@ import {
 export type Side = 'top' | 'right' | 'bottom' | 'left';
 export type Align = 'start' | 'center' | 'end';
 
-// Shared positioning props for every overlay Root. Defaults are applied per-Root
-// in its destructure (they differ: side 'top'/'bottom', offset 0/8, etc.), so
-// this type only declares the props, not their defaults.
+// Shared placement props for every overlay Positioner. Each one applies its own
+// defaults in its destructure (they differ: side 'top'/'bottom', offset 0/8,
+// etc.), so this type only declares the props, not their defaults.
 export interface PositioningProps {
   side?: Side;
   align?: Align;

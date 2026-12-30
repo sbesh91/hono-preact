@@ -2,7 +2,6 @@
 import { createContext, type RefObject } from 'preact';
 import { useContext } from 'preact/hooks';
 import type { SetOpen } from '../open-change.js';
-import type { Side, Align } from '../use-position.js';
 import type { OptionEntry } from '../listbox/selection.js';
 
 export type AutocompleteMode = 'none' | 'list' | 'both';
@@ -56,9 +55,6 @@ export interface ComboboxContextValue {
   required: boolean;
   loop: boolean;
   openOnFocus: boolean;
-  side: Side;
-  align: Align;
-  offset: number;
 }
 
 export const ComboboxContext = createContext<ComboboxContextValue | null>(null);

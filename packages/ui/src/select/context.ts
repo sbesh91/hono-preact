@@ -2,7 +2,6 @@
 import { createContext, type RefObject } from 'preact';
 import { useContext } from 'preact/hooks';
 import type { SetOpen } from '../open-change.js';
-import type { Side, Align } from '../use-position.js';
 
 // The value generic is erased to `unknown` at this module-level context (a
 // Preact context cannot carry a per-instance generic). The public Root/Option
@@ -25,9 +24,6 @@ export interface SelectContextValue {
   listboxId: string;
   disabled: boolean;
   required: boolean;
-  side: Side;
-  align: Align;
-  offset: number;
   loop: boolean;
   typeahead: boolean;
 }

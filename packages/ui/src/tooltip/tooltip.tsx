@@ -27,7 +27,7 @@ import { useSafeArea } from '../use-safe-area.js';
 import { Positioner } from '../positioner.js';
 import { TooltipContext, useTooltipContext } from './context.js';
 
-export interface TooltipRootProps extends PositioningProps {
+export interface TooltipRootProps {
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean, details: OpenChangeDetails) => void;
@@ -43,9 +43,6 @@ export function TooltipRoot(props: TooltipRootProps) {
     onOpenChange,
     openDelay = 600,
     closeDelay = 300,
-    side = 'top',
-    align = 'center',
-    offset = 8,
     children,
   } = props;
 
@@ -108,22 +105,9 @@ export function TooltipRoot(props: TooltipRootProps) {
       anchorRef,
       floatingRef,
       popupId,
-      side,
-      align,
-      offset,
       closeDelay,
     }),
-    [
-      open,
-      scheduleOpen,
-      setOpenImmediate,
-      cancelPending,
-      popupId,
-      side,
-      align,
-      offset,
-      closeDelay,
-    ]
+    [open, scheduleOpen, setOpenImmediate, cancelPending, popupId, closeDelay]
   );
 
   return h(TooltipContext.Provider, { value: ctx }, children);
@@ -191,21 +175,28 @@ export function TooltipTrigger(props: TooltipTriggerProps): VNode {
   });
 }
 
-export type TooltipPositionerProps = {
+export type TooltipPositionerProps = PositioningProps & {
   render?: RenderProp<{ side: Side; align: Align }>;
   children?: ComponentChildren;
 } & Omit<HTMLAttributes<HTMLDivElement>, 'children'>;
 
 export function TooltipPositioner(props: TooltipPositionerProps) {
-  const { render, children, ...rest } = props;
+  const {
+    side = 'top',
+    align = 'center',
+    offset = 8,
+    render,
+    children,
+    ...rest
+  } = props;
   const ctx = useTooltipContext('Positioner');
   return h(Positioner, {
     open: ctx.open,
     anchorRef: ctx.anchorRef,
     floatingRef: ctx.floatingRef,
-    side: ctx.side,
-    align: ctx.align,
-    offset: ctx.offset,
+    side,
+    align,
+    offset,
     mount: 'unmount',
     render,
     children,
