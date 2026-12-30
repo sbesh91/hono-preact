@@ -3,38 +3,4 @@
 // optional peer. `useVirtualRows` has its own subpath,
 // `hono-preact-ui/table/virtual`, so this entry does not need
 // `@tanstack/virtual-core`.
-import {
-  TableRoot,
-  TableHead,
-  TableBody,
-  TableRow,
-  TableHeaderCell,
-  TableCell,
-} from './table.js';
-
-export const Table = {
-  Root: TableRoot,
-  Head: TableHead,
-  Body: TableBody,
-  Row: TableRow,
-  HeaderCell: TableHeaderCell,
-  Cell: TableCell,
-};
-
-export {
-  TableRoot,
-  TableHead,
-  TableBody,
-  TableRow,
-  TableHeaderCell,
-  TableCell,
-};
-export type {
-  TableRootProps,
-  TableHeadProps,
-  TableBodyProps,
-  TableRowProps,
-  TableHeaderCellProps,
-  TableHeaderCellState,
-  TableCellProps,
-} from './table.js';
+export * as Table from './parts.js';

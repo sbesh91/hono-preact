@@ -1,0 +1,15 @@
+export {
+  TableRoot as Root,
+  TableHead as Head,
+  TableBody as Body,
+  TableRow as Row,
+  TableHeaderCell as HeaderCell,
+  TableCell as Cell,
+  type TableRootProps as RootProps,
+  type TableHeadProps as HeadProps,
+  type TableBodyProps as BodyProps,
+  type TableRowProps as RowProps,
+  type TableHeaderCellProps as HeaderCellProps,
+  type TableCellProps as CellProps,
+  type TableHeaderCellState as HeaderCellState,
+} from './table.js';

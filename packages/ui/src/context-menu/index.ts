@@ -1,47 +1,40 @@
-export {
-  ContextMenuRoot,
-  ContextMenuTrigger,
-  type ContextMenuRootProps,
-  type ContextMenuTriggerProps,
-} from './context-menu.js';
-
-import { ContextMenuRoot, ContextMenuTrigger } from './context-menu.js';
-import {
-  MenuPositioner,
-  MenuPopup,
-  MenuItem,
-  MenuCheckboxItem,
-  MenuRadioGroup,
-  MenuRadioItem,
-  MenuSeparator,
-  MenuGroup,
-  MenuGroupLabel,
-  MenuArrow,
-} from '../menu/menu.js';
-import {
-  SubmenuRoot,
-  SubmenuTrigger,
-  SubmenuPositioner,
-  SubmenuPopup,
-} from '../menu/submenu.js';
-
 // Same underlying parts as Menu, under ContextMenu names so examples stay
 // self-consistent (never mix Menu.Item inside ContextMenu.Root).
-export const ContextMenu = {
-  Root: ContextMenuRoot,
-  Trigger: ContextMenuTrigger,
-  Positioner: MenuPositioner,
-  Popup: MenuPopup,
-  Item: MenuItem,
-  CheckboxItem: MenuCheckboxItem,
-  RadioGroup: MenuRadioGroup,
-  RadioItem: MenuRadioItem,
-  Separator: MenuSeparator,
-  Group: MenuGroup,
-  GroupLabel: MenuGroupLabel,
-  Arrow: MenuArrow,
+export {
+  ContextMenuRoot as Root,
+  ContextMenuTrigger as Trigger,
+  type ContextMenuRootProps as RootProps,
+  type ContextMenuTriggerProps as TriggerProps,
+} from './context-menu.js';
+export {
+  MenuPositioner as Positioner,
+  MenuPopup as Popup,
+  MenuItem as Item,
+  MenuCheckboxItem as CheckboxItem,
+  MenuRadioGroup as RadioGroup,
+  MenuRadioItem as RadioItem,
+  MenuSeparator as Separator,
+  MenuGroup as Group,
+  MenuGroupLabel as GroupLabel,
+  MenuArrow as Arrow,
+  type MenuPositionerProps as PositionerProps,
+  type MenuPopupProps as PopupProps,
+  type MenuItemProps as ItemProps,
+  type MenuCheckboxItemProps as CheckboxItemProps,
+  type MenuRadioGroupProps as RadioGroupProps,
+  type MenuRadioItemProps as RadioItemProps,
+  type MenuSeparatorProps as SeparatorProps,
+  type MenuGroupProps as GroupProps,
+  type MenuGroupLabelProps as GroupLabelProps,
+  type MenuArrowProps as ArrowProps,
+} from '../menu/menu.js';
+export {
   SubmenuRoot,
   SubmenuTrigger,
   SubmenuPositioner,
   SubmenuPopup,
-};
+  type SubmenuRootProps,
+  type SubmenuTriggerProps,
+  type SubmenuPositionerProps,
+  type SubmenuPopupProps,
+} from '../menu/submenu.js';

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, fireEvent, cleanup } from '@testing-library/preact';
-import { Dialog } from '../dialog/index.js';
+import * as Dialog from '../dialog/index.js';
 import { requests } from './open-change-helpers.js';
 import type { SetOpen } from '../open-change.js';
 

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { renderToString } from 'preact-render-to-string';
-import { Popover } from '../popover/index.js';
+import * as Popover from '../popover/index.js';
 
 describe('Popover SSR', () => {
   it('renders the trigger closed and omits the popup (mount-on-open)', () => {

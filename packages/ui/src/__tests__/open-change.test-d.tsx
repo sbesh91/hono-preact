@@ -2,7 +2,7 @@
 // `pnpm test:types` only).
 import { describe, it, expectTypeOf } from 'vitest';
 import { useControllableState } from '../use-controllable-state.js';
-import type { DialogRootProps, OpenChangeDetails } from '../index.js';
+import type { Dialog, OpenChangeDetails } from '../index.js';
 
 type Setter = ReturnType<typeof useControllableState<boolean>>[1];
 type DetailsSetter = ReturnType<
@@ -12,7 +12,7 @@ type DetailsSetter = ReturnType<
 describe('open-change types', () => {
   it('accepts a plain boolean setter as onOpenChange', () => {
     expectTypeOf<(open: boolean) => void>().toExtend<
-      NonNullable<DialogRootProps['onOpenChange']>
+      NonNullable<Dialog.RootProps['onOpenChange']>
     >();
   });
 

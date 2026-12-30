@@ -8,7 +8,7 @@ import {
   PopoverPopup,
   PopoverClose,
 } from '../popover/popover.js';
-import { Dialog } from '../dialog/index.js';
+import * as Dialog from '../dialog/index.js';
 import { requests } from './open-change-helpers.js';
 import type { SetOpen } from '../open-change.js';
 

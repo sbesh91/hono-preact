@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { renderToString } from 'preact-render-to-string';
-import { Dialog } from '../dialog/index.js';
+import * as Dialog from '../dialog/index.js';
 
 describe('Dialog SSR', () => {
   it('renders a closed dialog (no open attribute) without touching the DOM', () => {

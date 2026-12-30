@@ -185,7 +185,7 @@ export const COMPONENT_MODULES = {
   'context-menu': ['context-menu/index.js'],
   select: ['select/index.js'],
   combobox: ['combobox/index.js'],
-  toast: ['toast/index.js'],
+  toast: ['toast/index.js', 'toast/toast.js', 'toast/toaster.js'],
   // The row-virtualization hook from the `hono-preact-ui/table/virtual` entry.
   // `@tanstack/virtual-core` is an optional peer that nothing else in an app
   // brings in, so it is left out of EXTERNAL and its bytes count in this row.

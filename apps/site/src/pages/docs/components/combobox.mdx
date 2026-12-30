@@ -562,13 +562,13 @@ single mode. Renders a `<span>` wrapper and accepts standard HTML attributes
 (like `class` for styling the chip container). Generic over the root's value
 type (`Combobox.Value<Value>`).
 
-| Prop       | Type                                                 | Default | Description                                                                                   |
-| ---------- | ---------------------------------------------------- | ------- | --------------------------------------------------------------------------------------------- |
-| `children` | `ComponentChildren`                                  | -       | Static content; use `render` to display the selected items.                                   |
-| `render`   | `(props, state: ComboboxValueState<Value>) => VNode` | -       | Replace the default `<span>` entirely; receives forwarded props and state.                    |
-| `...props` | `JSX.HTMLAttributes<HTMLSpanElement>`                | -       | Forwarded to the `<span>` wrapper (excluding `children`); e.g. `class` for chip-list styling. |
+| Prop       | Type                                                  | Default | Description                                                                                   |
+| ---------- | ----------------------------------------------------- | ------- | --------------------------------------------------------------------------------------------- |
+| `children` | `ComponentChildren`                                   | -       | Static content; use `render` to display the selected items.                                   |
+| `render`   | `(props, state: Combobox.ValueState<Value>) => VNode` | -       | Replace the default `<span>` entirely; receives forwarded props and state.                    |
+| `...props` | `JSX.HTMLAttributes<HTMLSpanElement>`                 | -       | Forwarded to the `<span>` wrapper (excluding `children`); e.g. `class` for chip-list styling. |
 
-`ComboboxValueState<Value>` has:
+`Combobox.ValueState<Value>` has:
 
 | Field           | Type                     | Description                                                      |
 | --------------- | ------------------------ | ---------------------------------------------------------------- |
