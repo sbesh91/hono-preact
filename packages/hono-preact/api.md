@@ -74,8 +74,6 @@ export type AnyLoaderRef = LoaderRef<any, boolean>;
 ```ts
 export type AppConfig = {
     use?: ReadonlyArray<AppUseElement>;
-    speculation?: boolean;
-    fonts?: ReadonlyArray<string>;
 };
 ```
 
@@ -1808,6 +1806,14 @@ export declare function renderPage(c: Context, node: VNode, options?: {
     appConfig?: AppConfig;
     dev?: boolean;
 }): Promise<Response>;
+```
+
+### setLink
+
+```ts
+export declare function setLink(c: Context, link: LinkOptions & {
+    href: string;
+}): void;
 ```
 
 ### useHonoContext

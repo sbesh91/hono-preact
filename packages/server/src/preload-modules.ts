@@ -138,10 +138,8 @@ const LINK_HEADER_BUDGET = 12_000;
  * rather than emit an empty one). Truncated at {@link LINK_HEADER_BUDGET} bytes
  * minus `usedBytes`, keeping the longest whole-entry prefix that fits.
  *
- * `usedBytes` lets a caller that prepends another `Link` part (e.g. font
- * preloads) share the one budget: pass the byte length that part already
- * consumed so the two parts combined stay within {@link LINK_HEADER_BUDGET}
- * instead of each independently truncating to the full budget.
+ * `usedBytes` is the length of the `Link` header already set, so that the two
+ * combined stay within {@link LINK_HEADER_BUDGET}.
  */
 export function preloadLinkHeader(
   urls: readonly string[],

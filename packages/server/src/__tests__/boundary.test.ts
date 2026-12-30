@@ -61,7 +61,12 @@ describe('server boundary', () => {
   });
 
   it('exports exactly the documented set from the public entry', () => {
-    const expected = new Set(['renderPage', 'HonoContext', 'useHonoContext']);
+    const expected = new Set([
+      'renderPage',
+      'setLink',
+      'HonoContext',
+      'useHonoContext',
+    ]);
     expect([...new Set(Object.keys(publicEntry))].sort()).toEqual(
       [...expected].sort()
     );

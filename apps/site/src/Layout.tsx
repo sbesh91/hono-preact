@@ -7,11 +7,31 @@ import type { ComponentChildren } from 'preact';
 // does not participate in hydration.
 const THEME_INIT = `(function(){try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);}}catch(e){}})();`;
 
+// Prefetch same-origin links on hover or touch. Every page here is a safe GET.
+// `data-no-prefetch` opts a link out.
+const SPECULATION_RULES = JSON.stringify({
+  prefetch: [
+    {
+      where: {
+        and: [
+          { href_matches: '/*' },
+          { not: { selector_matches: '[data-no-prefetch]' } },
+        ],
+      },
+      eagerness: 'moderate',
+    },
+  ],
+});
+
 export default function Layout({ children }: { children: ComponentChildren }) {
   return (
     <html lang="en">
       <Head defaultTitle="hono-preact">
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT }} />
+        <script
+          type="speculationrules"
+          dangerouslySetInnerHTML={{ __html: SPECULATION_RULES }}
+        />
         <link
           rel="alternate"
           type="text/plain"

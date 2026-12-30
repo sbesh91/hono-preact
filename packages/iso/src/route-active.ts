@@ -8,7 +8,7 @@ export interface RouteMatchOptions {
 }
 
 /**
- * Test `path` against a route pattern (same grammar as `<Route path>`).
+ * Test `path` against a route pattern (the grammar of a route's `path`).
  * Returns the captured params on a match, else null. In non-exact mode a
  * descendant path also matches (`/a` matches `/a/b`). Delegates to the shared
  * `matchRouteParams` so client and server capture params identically.

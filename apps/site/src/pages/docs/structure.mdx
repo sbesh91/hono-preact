@@ -89,6 +89,7 @@ The framework's generated server entry imports the default export from `src/app-
 Server-only utilities (`packages/server/`):
 
 - **`renderPage`**: SSR entry that prerenders to HTML, injects head tags, and turns middleware-thrown redirect / deny / render outcomes into the appropriate HTTP response.
+- **`setLink`**: adds a link to the `Link` response header. See [Head Management](/docs/head#links-in-the-response-header).
 - **`HonoContext`** / **`useHonoContext`**: access the Hono `Context` from Preact components during SSR.
 
 ### `hono-preact/vite` (workspace package)

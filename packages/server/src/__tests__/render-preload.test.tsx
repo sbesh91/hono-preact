@@ -1,10 +1,15 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { Hono } from 'hono';
 import type { JSX } from 'preact';
-import { defineLoader } from '@hono-preact/iso';
+import {
+  defineApp,
+  defineLoader,
+  defineServerMiddleware,
+} from '@hono-preact/iso';
 import { Loader } from '@hono-preact/iso/internal';
 import type { RouteLocation } from '@hono-preact/iso/internal/router';
 import { renderPage } from '../render.js';
+import { setLink } from '../set-link.js';
 import {
   installPreloadModules,
   __resetPreloadModulesForTests,
@@ -140,29 +145,43 @@ describe('renderPage: modulepreload closure', () => {
     expect(res.headers.get('Link')).toBeNull();
   });
 
-  it('puts AppConfig font preloads in the Link header before the closure, and in the head', async () => {
-    installPreloadModules(() => ({
-      closure: ['/static/a.js'],
-      routes: {},
-      routeCss: {},
-    }));
+  it('sends links set by app middleware ahead of the closure', async () => {
+    installPreloadModules(() => ({ closure: ['/static/a.js'], routes: {} }));
+    const preloadFont = defineServerMiddleware(async (ctx, next) => {
+      setLink(ctx.c, {
+        rel: 'preload',
+        as: 'font',
+        type: 'font/woff2',
+        href: '/static/regular-abc.woff2',
+        crossorigin: 'anonymous',
+      });
+      await next();
+    });
     const app = new Hono();
     app.get('*', (c) =>
-      renderPage(c, <Page />, {
-        appConfig: { fonts: ['/static/regular-abc.woff2'] },
-      })
+      renderPage(c, <Page />, { appConfig: defineApp({ use: [preloadFont] }) })
     );
 
     const res = await app.request('http://localhost/');
-    const html = await res.text();
 
-    expect(html).toContain(
-      '<link rel="preload" as="font" type="font/woff2" href="/static/regular-abc.woff2" crossorigin="" />'
-    );
     expect(res.headers.get('Link')).toBe(
       '</static/regular-abc.woff2>; rel=preload; as=font; type="font/woff2"; crossorigin, ' +
         '</static/a.js>; rel=modulepreload'
     );
+  });
+
+  it('trims the closure to what is left of the header budget', async () => {
+    installPreloadModules(() => ({ closure: ['/static/a.js'], routes: {} }));
+    const app = new Hono();
+    app.get('*', (c) => {
+      setLink(c, { rel: 'preload', href: '/' + 'x'.repeat(11_980) });
+      return renderPage(c, <Page />);
+    });
+
+    const res = await app.request('http://localhost/');
+
+    expect(res.headers.get('Link')).not.toContain('modulepreload');
+    expect(await res.text()).toContain('href="/static/a.js"');
   });
 });
 

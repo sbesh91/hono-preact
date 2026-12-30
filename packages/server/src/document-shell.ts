@@ -1,7 +1,4 @@
-import type { AppConfig } from '@hono-preact/iso';
 import type { ChannelSnapshot, HeadStatic } from '@hono-preact/iso/internal';
-import { fontMimeType } from './font-preload.js';
-import { speculationRulesTag } from './speculation-rules.js';
 
 /**
  * Serialize a value for interpolation into an inline `<script>`.
@@ -69,9 +66,9 @@ function setHtmlLang(html: string, lang: string): string {
 
 /**
  * Assemble the full HTML document from the prerendered tree plus the collected
- * head metadata. Injects `<title>`/`<meta>`/`<link>`/speculation-rules into the
- * `</head>`, then either threads `lang` into a Layout-owned `<html>` or wraps a
- * fragment in the framework's `<html lang>` shell.
+ * head metadata. Injects `<title>`/`<meta>`/`<link>` into the `</head>`, then
+ * either threads `lang` into a Layout-owned `<html>` or wraps a fragment in the
+ * framework's `<html lang>` shell.
  *
  * Pure string assembly, no streaming concerns, so it is unit-testable in
  * isolation. The `</head>` injection is the one place coupled to the Layout's
@@ -83,7 +80,6 @@ export function assembleDocument(opts: {
   html: string;
   head: HeadStatic;
   defaultTitle?: string;
-  appConfig?: AppConfig;
   /**
    * The client entry's static-import closure as root-relative URLs. Emitted as
    * `<link rel="modulepreload">` hints so the browser fetches these boot chunks
@@ -125,7 +121,6 @@ export function assembleDocument(opts: {
     html,
     head,
     defaultTitle,
-    appConfig,
     preloadModules = [],
     routePreloadModules = [],
     routeStyleSheets = [],
@@ -163,7 +158,6 @@ export function assembleDocument(opts: {
       : '',
     ...metas.map((m) => `<meta ${toAttrs({ ...m, 'data-hp-head': '' })} />`),
     ...links.map((l) => `<link ${toAttrs({ ...l, 'data-hp-head': '' })} />`),
-    speculationRulesTag(appConfig ?? {}),
   ].filter(Boolean);
 
   // Preload hints go first (earliest discovery) and reuse toAttrs so their href
@@ -192,21 +186,7 @@ export function assembleDocument(opts: {
   const globalStyleTags = globalStyleSheets.map(styleTag);
   const routeStyleTags = routeStyleSheets.map(styleTag);
 
-  // Font preloads are render-critical resources (default High priority), so they
-  // go FIRST in the head for earliest discovery, ahead of the fetchpriority=low
-  // modulepreload hints. crossorigin is mandatory: fonts fetch in CORS mode even
-  // same-origin, so a preload without it does not match the request and
-  // double-fetches. type lets the browser skip a format it cannot use (omitted
-  // for an unrecognized extension). Like the modulepreload hints these are
-  // droppable (the Link header still carries them), so they are NOT counted in
-  // the missing-</head> warning below.
-  const fontPreloadTags = (appConfig?.fonts ?? []).map(
-    (href) =>
-      `<link ${toAttrs({ rel: 'preload', as: 'font', type: fontMimeType(href), href, crossorigin: '' })} />`
-  );
-
   const headTags = [
-    ...fontPreloadTags,
     ...preloadTags,
     ...userHeadTags,
     ...globalStyleTags,
