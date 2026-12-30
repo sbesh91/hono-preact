@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { renderToString } from 'preact-render-to-string';
-import { Tooltip } from '../tooltip/index.js';
+import * as Tooltip from '../tooltip/index.js';
 
 describe('Tooltip SSR', () => {
   it('renders the trigger closed and omits the tooltip (mount-on-open)', () => {

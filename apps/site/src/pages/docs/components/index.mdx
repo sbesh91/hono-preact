@@ -26,8 +26,24 @@ The reference is grouped as the library grows:
 
 ## Conventions
 
-Every part follows the same two contracts, so what you learn on one component
+Every part follows the same contracts, so what you learn on one component
 transfers to the rest.
+
+**Parts and their types come from the component.** Import `Dialog`, then reach
+everything through it: `Dialog.Root` is a part, and `Dialog.RootProps` is the
+type of its props.
+
+```tsx
+import { Dialog } from 'hono-preact-ui';
+
+function Panel(props: Dialog.RootProps) {
+  return (
+    <Dialog.Root {...props}>
+      <Dialog.Popup aria-label="Panel">...</Dialog.Popup>
+    </Dialog.Root>
+  );
+}
+```
 
 **Data attributes are the styling contract.** Boolean states are
 presence-style: the attribute is present (with an empty value) when the state

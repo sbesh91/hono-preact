@@ -480,7 +480,7 @@ A column header. Default element `<th>`.
 
 Sets `scope="col"`, `colSpan` when the header spans more than one column, and
 on a sortable header `aria-sort`, `data-sortable`, and `data-sort-direction`.
-The render function's state type is exported as `TableHeaderCellState`.
+The render function's state type is exported as `Table.HeaderCellState`.
 
 ### Table.Cell
 
@@ -529,8 +529,3 @@ function useVirtualRows<TRow extends { id: string }>(
 | ------- | -------- | ----------------------------------------------------- |
 | `row`   | `TRow`   | The row from the row model.                           |
 | `index` | `number` | Zero-based position of the row in the full row model. |
-
-### Flat exports
-
-Each part is also exported by name from `hono-preact-ui/table`: `TableRoot`,
-`TableHead`, `TableBody`, `TableRow`, `TableHeaderCell`, and `TableCell`.

@@ -41,18 +41,16 @@ function runtimeNames(mod: Record<string, unknown>): string[] {
   return Object.keys(mod).filter((k) => k !== 'default');
 }
 
-// Compound UI components export a namespace object (`Dialog`) plus flat parts
-// (`DialogClose`), and the docs cite parts in dot form (`Dialog.Close`). A
-// namespace root is a top-level component name that prefixes other exports;
-// deriving them from the barrel (rather than hardcoding) keeps this in sync as
-// components are added.
-function namespaceRoots(names: string[]): string[] {
-  return names.filter(
-    (n) =>
-      /^[A-Z]/.test(n) &&
-      names.some((o) => o !== n && o.startsWith(n)) &&
-      !names.some((m) => m !== n && n.startsWith(m))
-  );
+// The runtime names of a UI entry, with each component replaced by the parts
+// reached through it: `Dialog` becomes `Dialog.Root`, `Dialog.Close`, and so on.
+// A component is a capitalized export that holds an object, not a function.
+function uiNames(mod: Record<string, unknown>): string[] {
+  return runtimeNames(mod).flatMap((name) => {
+    const value = mod[name];
+    return /^[A-Z]/.test(name) && typeof value === 'object' && value !== null
+      ? Object.keys(value).map((part) => `${name}.${part}`)
+      : [name];
+  });
 }
 
 // `PascalCase`/`camelCase` -> `kebab-case` (`useControllableState` ->
@@ -65,51 +63,35 @@ const kebab = (s: string): string =>
     .toLowerCase();
 
 // UI exports documented on a SHARED page instead of a dedicated
-// `components/<kebab>.mdx` one (submenus live on the menu page; a few filter /
-// positioning utils on a component / hook page). One stated home per entry;
+// `components/<kebab>.mdx` one (a filter util on its component's page, say). One stated home per entry;
 // add to this map ONLY with the page the export is actually documented on.
 const UI_SHARED_PAGE = new Map<string, string>([
-  ['SubmenuRoot', 'menu.mdx'],
-  ['SubmenuTrigger', 'menu.mdx'],
-  ['SubmenuPopup', 'menu.mdx'],
-  ['SubmenuPositioner', 'menu.mdx'],
+  ['Toaster', 'toast.mdx'],
   ['matchSubstring', 'combobox.mdx'],
-  ['placementFor', 'use-position.mdx'],
-  ['sideAlignFromPlacement', 'use-position.mdx'],
   ['normalizeSelectionProps', 'use-listbox-selection.mdx'],
   ['useVirtualRows', 'table.mdx'],
 ]);
 
 // The `components/<file>.mdx` page that OWNS a UI export's documentation: an
-// explicit shared page, else a namespace part on its root's page, else the
-// export's own dedicated kebab page.
-function owningPageFile(name: string, roots: string[]): string {
-  const shared = UI_SHARED_PAGE.get(name);
-  if (shared) return shared;
-  const root = roots.find((r) => name.startsWith(r) && name.length > r.length);
-  return `${kebab(root ?? name)}.mdx`;
+// explicit shared page, else the component's page for a part (`Dialog.Close` ->
+// `dialog.mdx`), else the export's own dedicated kebab page.
+function owningPageFile(name: string): string {
+  return UI_SHARED_PAGE.get(name) ?? `${kebab(name.split('.')[0])}.mdx`;
 }
 
 // Is `name` documented on its OWNING page? The page must EXIST (a deleted page
 // reads as undocumented -- the gap this closes: a whole-corpus match passed
 // green when a single-symbol page was deleted but the symbol was still
-// name-dropped on a sibling page) and cite the symbol flat or, for a namespace
-// part, in `Root.Part` dot form. `readPage` is injected so the deleted-page
+// name-dropped on a sibling page) and cite the symbol as an app writes it, so a
+// part counts only in dot form. `readPage` is injected so the deleted-page
 // behavior is unit-testable without touching the filesystem.
 function isDocumented(
   name: string,
-  roots: string[],
   readPage: (file: string) => string | undefined
 ): boolean {
-  const content = readPage(owningPageFile(name, roots));
+  const content = readPage(owningPageFile(name));
   if (content === undefined) return false;
-  if (new RegExp(`\\b${name}\\b`).test(content)) return true;
-  const root = roots.find((r) => name.startsWith(r) && name.length > r.length);
-  if (root) {
-    const part = name.slice(root.length);
-    return new RegExp(`\\b${root}\\.${part}\\b`).test(content);
-  }
-  return false;
+  return new RegExp(`\\b${name.replace('.', '\\.')}\\b`).test(content);
 }
 
 // CODE SPANS, not whole pages. A prose match calls a symbol documented on
@@ -154,22 +136,17 @@ describe('public runtime exports are documented', () => {
 });
 
 const uiExports = [
-  ...new Set([
-    ...runtimeNames(ui),
-    ...runtimeNames(uiTable),
-    ...runtimeNames(uiTableVirtual),
-  ]),
+  ...new Set([...uiNames(ui), ...uiNames(uiTable), ...uiNames(uiTableVirtual)]),
 ].sort();
-const uiRoots = namespaceRoots(uiExports);
 
 describe('public UI exports are documented', () => {
   for (const name of uiExports) {
     if (UI_INTENTIONALLY_UNDOCUMENTED.has(name)) continue;
     it(`documents ${name}`, () => {
       expect(
-        isDocumented(name, uiRoots, readComponentPage),
+        isDocumented(name, readComponentPage),
         `${name} not documented on its owning components/ page ` +
-          `(${owningPageFile(name, uiRoots)})`
+          `(${owningPageFile(name)})`
       ).toBe(true);
     });
   }
@@ -185,52 +162,47 @@ describe('UI docs gate catches a deleted owning page', () => {
     const readWithout = (file: string) =>
       file === deleted ? undefined : readComponentPage(file);
     // Present -> documented (guards against a vacuous always-false).
-    expect(
-      isDocumented('useControllableState', uiRoots, readComponentPage)
-    ).toBe(true);
+    expect(isDocumented('useControllableState', readComponentPage)).toBe(true);
     // Deleted -> undocumented, even though the symbol is still cited elsewhere.
-    expect(isDocumented('useControllableState', uiRoots, readWithout)).toBe(
-      false
-    );
+    expect(isDocumented('useControllableState', readWithout)).toBe(false);
   });
 
-  // Pins the namespace-part path specifically: `DialogClose` is cited on
-  // dialog.mdx in dot form (`Dialog.Close`), not flat, so this also exercises
-  // the `Root.Part` matcher, which the flat-only hook case above does not.
+  // Pins the part path specifically: a part's page is its component's, which
+  // the hook case above does not exercise.
   it('a namespace part reads undocumented when its root page is deleted', () => {
     const readWithout = (file: string) =>
       file === 'dialog.mdx' ? undefined : readComponentPage(file);
-    expect(isDocumented('DialogClose', uiRoots, readComponentPage)).toBe(true);
-    expect(isDocumented('DialogClose', uiRoots, readWithout)).toBe(false);
+    expect(isDocumented('Dialog.Close', readComponentPage)).toBe(true);
+    expect(isDocumented('Dialog.Close', readWithout)).toBe(false);
   });
 
-  it('a shared-page export reads undocumented when its shared page is deleted', () => {
+  it('a submenu part reads undocumented when the menu page is deleted', () => {
     const readWithout = (file: string) =>
       file === 'menu.mdx' ? undefined : readComponentPage(file);
-    expect(isDocumented('SubmenuRoot', uiRoots, readComponentPage)).toBe(true);
-    expect(isDocumented('SubmenuRoot', uiRoots, readWithout)).toBe(false);
+    expect(isDocumented('Menu.SubmenuRoot', readComponentPage)).toBe(true);
+    expect(isDocumented('Menu.SubmenuRoot', readWithout)).toBe(false);
   });
 });
 
 // The gate's core job: a symbol DROPPED from an existing owning page (page
 // present, symbol absent) must read undocumented. The deleted-page cases above
 // all return early on the missing page, so these lock the "page exists but does
-// not cite the symbol" branch -- flat AND `Root.Part` dot form both absent.
+// not cite the symbol" branch.
 describe('UI docs gate catches a symbol dropped from a present owning page', () => {
   it('a standalone hook whose own page no longer cites it reads undocumented', () => {
     const stubbed = (file: string) =>
       file === 'use-controllable-state.mdx'
         ? '# Some Page\n\nunrelated prose, no symbol here.'
         : readComponentPage(file);
-    expect(isDocumented('useControllableState', uiRoots, stubbed)).toBe(false);
+    expect(isDocumented('useControllableState', stubbed)).toBe(false);
   });
 
-  it('a namespace part absent from its root page (flat and dot form) reads undocumented', () => {
+  it('a namespace part absent from its component page reads undocumented', () => {
     const stubbed = (file: string) =>
       file === 'dialog.mdx'
-        ? '# Dialog\n\nno parts cited here.'
+        ? '# Dialog\n\nDialogClose is not how an app writes it.'
         : readComponentPage(file);
-    expect(isDocumented('DialogClose', uiRoots, stubbed)).toBe(false);
+    expect(isDocumented('Dialog.Close', stubbed)).toBe(false);
   });
 });
 

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, act, cleanup, fireEvent } from '@testing-library/preact';
-import { Combobox } from '../combobox/index.js';
+import * as Combobox from '../combobox/index.js';
 import { makeAnimation, installGetAnimations } from './presence-helpers.js';
 
 // Fake timers so usePresence's internal safety-cap timer (a real setTimeout)

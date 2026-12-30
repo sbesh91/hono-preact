@@ -170,8 +170,6 @@ export function SelectRoot<Value extends {} = string>(
   );
 }
 
-export { OPTION_SELECTOR } from '../listbox/selection.js';
-
 export type SelectTriggerProps = {
   render?: RenderProp<{ open: boolean }>;
   children?: ComponentChildren;

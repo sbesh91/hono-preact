@@ -123,22 +123,32 @@ export function generateReport(packageDir) {
   }
 
   const publicSymbols = new Set();
-  const sections = entries.map(({ importPath, file }) => {
-    const module = checker.getSymbolAtLocation(program.getSourceFile(file));
-    const blocks = checker
+
+  // `export * as Dialog from './dialog/index.js'`: its members are the surface.
+  const isOwnNamespace = (symbol) =>
+    (symbol.flags & ts.SymbolFlags.ValueModule) !== 0 &&
+    ownDeclarations(symbol).some(ts.isSourceFile);
+
+  const describeExports = (module, prefix) =>
+    checker
       .getExportsOfModule(module)
       .toSorted((a, b) => compare(a.name, b.name))
-      .map((exported) => {
+      .flatMap((exported) => {
         const symbol = resolveAlias(exported);
+        const name = prefix + exported.name;
+        if (isOwnNamespace(symbol)) return describeExports(symbol, `${name}.`);
         publicSymbols.add(symbol);
         const code = print(symbol);
         const marker = isTypeOnly(exported, symbol) ? ' (type only)' : '';
         return (
-          `### ${exported.name}${marker}\n\n` +
+          `### ${name}${marker}\n\n` +
           (code ? fence(code) : describeReExport(exported))
         );
       });
-    return `## ${importPath}\n\n${blocks.join('\n')}`;
+
+  const sections = entries.map(({ importPath, file }) => {
+    const module = checker.getSymbolAtLocation(program.getSourceFile(file));
+    return `## ${importPath}\n\n${describeExports(module, '').join('\n')}`;
   });
 
   const isTopLevel = (d) => ts.isSourceFile(statementOf(d).parent);

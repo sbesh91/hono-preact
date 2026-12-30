@@ -288,12 +288,3 @@ export function DialogClose(props: DialogCloseProps): VNode {
     children,
   });
 }
-
-export const Dialog = {
-  Root: DialogRoot,
-  Trigger: DialogTrigger,
-  Popup: DialogPopup,
-  Title: DialogTitle,
-  Description: DialogDescription,
-  Close: DialogClose,
-};
