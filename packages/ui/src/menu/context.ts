@@ -1,14 +1,15 @@
 // packages/ui/src/menu/context.ts
 import { createContext, type RefObject } from 'preact';
 import { useContext } from 'preact/hooks';
+import type { OpenChangeDetails, SetOpen } from '../open-change.js';
 import type { Side, Align, ClientRectGetter } from '../use-position.js';
 
 export interface MenuContextValue {
   open: boolean;
-  setOpen: (open: boolean) => void;
+  setOpen: SetOpen;
   // Close the entire menu tree (root). On a submenu this is the parent's
   // closeAll, so item activation anywhere collapses the whole menu.
-  closeAll: () => void;
+  closeAll: (details: OpenChangeDetails) => void;
   // Dismiss-tree identity.
   dismissId: string;
   parentDismissId: string | null;
@@ -32,9 +33,9 @@ export interface MenuContextValue {
   typeahead: boolean;
   // Context menu only: positions at the pointer. Undefined for Menu.
   getAnchorRect?: ClientRectGetter;
-  // Context menu only: open the menu at the given pointer coordinates. Undefined
-  // for the button-triggered Menu.
-  openAt?: (x: number, y: number) => void;
+  // Context menu only: open the menu at the event's pointer position.
+  // Undefined for the button-triggered Menu.
+  openAt?: (event: MouseEvent) => void;
 }
 
 export const MenuContext = createContext<MenuContextValue | null>(null);

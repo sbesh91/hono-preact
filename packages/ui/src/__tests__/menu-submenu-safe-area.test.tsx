@@ -14,6 +14,8 @@ import {
   SubmenuPositioner,
   SubmenuPopup,
 } from '../menu/submenu.js';
+import { requests } from './open-change-helpers.js';
+import type { SetOpen } from '../open-change.js';
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
@@ -40,14 +42,14 @@ function rect(
   };
 }
 
-function Example() {
+function Example({ onSub }: { onSub?: SetOpen }) {
   return (
     <MenuRoot defaultOpen>
       <MenuTrigger>Actions</MenuTrigger>
       <MenuPositioner>
         <MenuPopup>
           <MenuItem>Top</MenuItem>
-          <SubmenuRoot openDelay={100} closeDelay={300}>
+          <SubmenuRoot openDelay={100} closeDelay={300} onOpenChange={onSub}>
             <SubmenuTrigger>Share</SubmenuTrigger>
             <SubmenuPositioner>
               <SubmenuPopup>
@@ -63,8 +65,8 @@ function Example() {
 
 // Open the submenu via hover, stub the trigger + submenu positioner rects, and
 // engage the safe-area session by moving the pointer over the trigger.
-function openSubmenuAndStub() {
-  const utils = render(<Example />);
+function openSubmenuAndStub(onSub?: SetOpen) {
+  const utils = render(<Example onSub={onSub} />);
   fireEvent.pointerEnter(utils.getByText('Share'), { pointerType: 'mouse' });
   act(() => {
     vi.advanceTimersByTime(100);
@@ -108,5 +110,16 @@ describe('Submenu safe area', () => {
       vi.advanceTimersByTime(300);
     });
     expect(queryByText('Copy link')).toBeNull();
+  });
+
+  it('reports leaving the region as hover', () => {
+    const spy = vi.fn<SetOpen>();
+    openSubmenuAndStub(spy);
+    move(500, 400);
+    act(() => void vi.advanceTimersByTime(300));
+    expect(requests(spy)).toEqual([
+      [true, 'hover'],
+      [false, 'hover'],
+    ]);
   });
 });

@@ -347,7 +347,7 @@ export declare function ContextMenuRoot(props: ContextMenuRootProps): VNode<impo
 export interface ContextMenuRootProps extends PositioningProps {
     open?: boolean;
     defaultOpen?: boolean;
-    onOpenChange?: (open: boolean) => void;
+    onOpenChange?: (open: boolean, details: OpenChangeDetails) => void;
     loop?: boolean;
     typeahead?: boolean;
     children?: ComponentChildren;
@@ -863,7 +863,7 @@ export declare function MenuRoot(props: MenuRootProps): VNode<import("preact").A
 export interface MenuRootProps extends PositioningProps {
     open?: boolean;
     defaultOpen?: boolean;
-    onOpenChange?: (open: boolean) => void;
+    onOpenChange?: (open: boolean, details: OpenChangeDetails) => void;
     loop?: boolean;
     typeahead?: boolean;
     children?: ComponentChildren;
@@ -1442,7 +1442,7 @@ export declare function SubmenuRoot(props: SubmenuRootProps): VNode<import("prea
 export interface SubmenuRootProps extends PositioningProps {
     open?: boolean;
     defaultOpen?: boolean;
-    onOpenChange?: (open: boolean) => void;
+    onOpenChange?: (open: boolean, details: OpenChangeDetails) => void;
     openDelay?: number;
     closeDelay?: number;
     children?: ComponentChildren;
@@ -2275,8 +2275,8 @@ export interface ListboxContextValue {
 ```ts
 export interface MenuContextValue {
     open: boolean;
-    setOpen: (open: boolean) => void;
-    closeAll: () => void;
+    setOpen: SetOpen;
+    closeAll: (details: OpenChangeDetails) => void;
     dismissId: string;
     parentDismissId: string | null;
     anchorRef: RefObject<HTMLElement | null>;
@@ -2293,7 +2293,7 @@ export interface MenuContextValue {
     loop: boolean;
     typeahead: boolean;
     getAnchorRect?: ClientRectGetter;
-    openAt?: (x: number, y: number) => void;
+    openAt?: (event: MouseEvent) => void;
 }
 ```
 
@@ -2434,13 +2434,13 @@ export type SetOpen = (open: boolean, details: OpenChangeDetails) => void;
 interface SubmenuContextValue {
     menuCtx: MenuContextValue;
     open: boolean;
-    setOpen: (open: boolean) => void;
+    setOpen: SetOpen;
     triggerId: string;
     popupId: string;
     anchorRef: RefObject<HTMLElement | null>;
     floatingRef: RefObject<HTMLElement | null>;
     pendingEdgeRef: RefObject<'first' | 'last'>;
-    scheduleOpen: () => void;
+    scheduleOpen: (event: Event) => void;
     cancelOpen: () => void;
     closeDelay: number;
 }

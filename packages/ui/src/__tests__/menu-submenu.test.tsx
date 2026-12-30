@@ -14,6 +14,8 @@ import {
   SubmenuPositioner,
   SubmenuPopup,
 } from '../menu/submenu.js';
+import { requests } from './open-change-helpers.js';
+import type { SetOpen } from '../open-change.js';
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
@@ -21,14 +23,22 @@ afterEach(() => {
   cleanup();
 });
 
-function Harness() {
+function Harness({
+  onRoot,
+  onSub,
+  subOpen,
+}: {
+  onRoot?: SetOpen;
+  onSub?: SetOpen;
+  subOpen?: boolean;
+}) {
   return (
-    <MenuRoot defaultOpen>
+    <MenuRoot defaultOpen onOpenChange={onRoot}>
       <MenuTrigger>Open</MenuTrigger>
       <MenuPositioner>
         <MenuPopup>
           <MenuItem>Top</MenuItem>
-          <SubmenuRoot>
+          <SubmenuRoot open={subOpen} onOpenChange={onSub}>
             <SubmenuTrigger>More</SubmenuTrigger>
             <SubmenuPositioner>
               <SubmenuPopup>
@@ -72,5 +82,59 @@ describe('Submenu', () => {
     await act(async () => {});
     expect(queryByText('Nested')).toBeNull();
     expect(document.activeElement).toBe(getByText('More'));
+  });
+
+  describe('open-change reasons', () => {
+    async function setup(subOpen?: boolean) {
+      const root = vi.fn<SetOpen>();
+      const sub = vi.fn<SetOpen>();
+      const view = render(
+        <Harness onRoot={root} onSub={sub} subOpen={subOpen} />
+      );
+      await act(async () => {});
+      return { ...view, root, sub };
+    }
+
+    it('reports a click and ArrowRight as trigger', async () => {
+      const { getByText, sub } = await setup(false);
+      fireEvent.click(getByText('More'));
+      fireEvent.keyDown(getByText('More'), { key: 'ArrowRight' });
+      expect(requests(sub)).toEqual([
+        [true, 'trigger'],
+        [true, 'trigger'],
+      ]);
+    });
+
+    it('reports a hover past the delay', async () => {
+      const { getByText, sub } = await setup();
+      fireEvent.pointerEnter(getByText('More'), { pointerType: 'mouse' });
+      act(() => void vi.advanceTimersByTime(100));
+      expect(requests(sub)).toEqual([[true, 'hover']]);
+      expect(sub.mock.calls[0][1].event.type).toBe('pointerenter');
+    });
+
+    it('a refused ArrowLeft still moves focus to the trigger', async () => {
+      const { getByText, sub, root } = await setup(true);
+      getByText('Nested').focus();
+      fireEvent.keyDown(getByText('Nested'), { key: 'ArrowLeft' });
+      expect(requests(sub)).toEqual([[false, 'arrow-key']]);
+      expect(requests(root)).toEqual([]);
+      expect(document.activeElement).toBe(getByText('More'));
+    });
+
+    it('choosing a nested item asks the root menu', async () => {
+      const { getByText, root } = await setup(true);
+      fireEvent.click(getByText('Nested'));
+      expect(requests(root)).toEqual([[false, 'item-select']]);
+    });
+
+    it('Escape asks only the submenu', async () => {
+      const { getByText, root, sub } = await setup();
+      fireEvent.keyDown(getByText('More'), { key: 'ArrowRight' });
+      await act(async () => {});
+      fireEvent.keyDown(getByText('Nested'), { key: 'Escape' });
+      expect(requests(sub).slice(1)).toEqual([[false, 'escape']]);
+      expect(requests(root)).toEqual([]);
+    });
   });
 });

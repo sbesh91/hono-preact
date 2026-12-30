@@ -11,6 +11,7 @@ import {
 } from 'preact';
 import { useContext, useId, useLayoutEffect, useMemo } from 'preact/hooks';
 import { renderElement, type RenderProp } from '../render-element.js';
+import type { OpenChangeDetails } from '../open-change.js';
 import { useControllableState } from '../use-controllable-state.js';
 import type { Side, Align, PositioningProps } from '../use-position.js';
 import { useMenuCore } from './use-menu-core.js';
@@ -28,7 +29,7 @@ import {
 export interface MenuRootProps extends PositioningProps {
   open?: boolean;
   defaultOpen?: boolean;
-  onOpenChange?: (open: boolean) => void;
+  onOpenChange?: (open: boolean, details: OpenChangeDetails) => void;
   loop?: boolean; // wrap arrow navigation, default true
   typeahead?: boolean; // type-to-focus, default true
   children?: ComponentChildren;
@@ -71,7 +72,7 @@ export function MenuTrigger(props: MenuTriggerProps): VNode {
   const handleClick = (event: TargetedMouseEvent<HTMLButtonElement>) => {
     onClick?.(event);
     ctx.pendingEdgeRef.current = 'first';
-    ctx.setOpen(!ctx.open);
+    ctx.setOpen(!ctx.open, { reason: 'trigger', event });
   };
   const handleKeyDown = (event: TargetedKeyboardEvent<HTMLButtonElement>) => {
     onKeyDown?.(event);
@@ -82,11 +83,11 @@ export function MenuTrigger(props: MenuTriggerProps): VNode {
     ) {
       event.preventDefault();
       ctx.pendingEdgeRef.current = 'first';
-      ctx.setOpen(true);
+      ctx.setOpen(true, { reason: 'trigger', event });
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
       ctx.pendingEdgeRef.current = 'last';
-      ctx.setOpen(true);
+      ctx.setOpen(true, { reason: 'trigger', event });
     }
   };
 
@@ -132,16 +133,18 @@ export function MenuItem(props: MenuItemProps): VNode {
   const id = useId();
   const highlighted = ctx.activeId === id;
 
-  const activate = () => {
-    const event = new Event('menu-select', { cancelable: true });
-    onSelect?.(event);
-    if (!event.defaultPrevented) ctx.closeAll();
+  const activate = (event: Event) => {
+    const select = new Event('menu-select', { cancelable: true });
+    onSelect?.(select);
+    if (!select.defaultPrevented) {
+      ctx.closeAll({ reason: 'item-select', event });
+    }
   };
 
   const handleClick = (event: TargetedMouseEvent<HTMLDivElement>) => {
     onClick?.(event);
     if (disabled) return;
-    activate();
+    activate(event);
   };
   const handlePointerEnter = (event: TargetedPointerEvent<HTMLDivElement>) => {
     onPointerEnter?.(event);
@@ -226,7 +229,7 @@ export function MenuPopup(props: MenuPopupProps): VNode {
     refs: [ctx.floatingRef, ctx.anchorRef],
     escape: true,
     outsidePress: true,
-    onDismiss: () => ctx.setOpen(false),
+    onDismiss: (details) => ctx.setOpen(false, details),
     id: ctx.dismissId,
     parentId: ctx.parentDismissId,
   });
@@ -251,7 +254,7 @@ export function MenuPopup(props: MenuPopupProps): VNode {
     const list = nav.getItems();
     const current = list.findIndex((el) => el.id === ctx.activeId);
     if (event.key === 'Tab') {
-      ctx.setOpen(false);
+      ctx.setOpen(false, { reason: 'focus', event });
     } else if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       if (current >= 0) list[current].click();
@@ -314,16 +317,18 @@ export function MenuCheckboxItem(props: MenuCheckboxItemProps): VNode {
     onChange: onCheckedChange,
   });
 
-  const activate = () => {
+  const activate = (event: Event) => {
     setChecked(!checked);
-    const event = new Event('menu-select', { cancelable: true });
-    onSelect?.(event);
-    if (!event.defaultPrevented) ctx.closeAll();
+    const select = new Event('menu-select', { cancelable: true });
+    onSelect?.(select);
+    if (!select.defaultPrevented) {
+      ctx.closeAll({ reason: 'item-select', event });
+    }
   };
   const handleClick = (event: TargetedMouseEvent<HTMLDivElement>) => {
     onClick?.(event);
     if (disabled) return;
-    activate();
+    activate(event);
   };
   const handlePointerEnter = (event: TargetedPointerEvent<HTMLDivElement>) => {
     onPointerEnter?.(event);
@@ -430,16 +435,18 @@ export function MenuRadioItem(props: MenuRadioItemProps): VNode {
   const highlighted = ctx.activeId === id;
   const checked = group.value === value;
 
-  const activate = () => {
+  const activate = (event: Event) => {
     group.setValue(value);
-    const event = new Event('menu-select', { cancelable: true });
-    onSelect?.(event);
-    if (!event.defaultPrevented) ctx.closeAll();
+    const select = new Event('menu-select', { cancelable: true });
+    onSelect?.(select);
+    if (!select.defaultPrevented) {
+      ctx.closeAll({ reason: 'item-select', event });
+    }
   };
   const handleClick = (event: TargetedMouseEvent<HTMLDivElement>) => {
     onClick?.(event);
     if (disabled) return;
-    activate();
+    activate(event);
   };
   const handlePointerEnter = (event: TargetedPointerEvent<HTMLDivElement>) => {
     onPointerEnter?.(event);

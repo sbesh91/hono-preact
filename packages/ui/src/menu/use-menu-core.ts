@@ -1,5 +1,6 @@
 import type { RefObject } from 'preact';
 import { useCallback, useId, useMemo, useRef, useState } from 'preact/hooks';
+import type { OpenChangeDetails, SetOpen } from '../open-change.js';
 import { useControllableState } from '../use-controllable-state.js';
 import type { Side, Align } from '../use-position.js';
 import type { MenuContextValue } from './context.js';
@@ -7,27 +8,27 @@ import type { MenuContextValue } from './context.js';
 export interface UseMenuCoreOptions {
   open?: boolean;
   defaultOpen?: boolean;
-  onOpenChange?: (open: boolean) => void;
+  onOpenChange?: (open: boolean, details: OpenChangeDetails) => void;
   // Resolved values — each Root applies its own prop defaults before calling.
   side: Side;
   align: Align;
   offset: number;
   loop: boolean;
   typeahead: boolean;
-  // Default: a hook-owned () => setOpen(false). SubmenuRoot passes parent.closeAll
+  // Default: a hook-owned close of this menu. SubmenuRoot passes parent.closeAll
   // so activating a nested item collapses the whole tree.
-  closeAll?: () => void;
+  closeAll?: (details: OpenChangeDetails) => void;
   // Default: null. SubmenuRoot passes parent.dismissId to link the dismiss tree.
   parentDismissId?: string | null;
   // ContextMenu only (default false): position against a captured pointer via a
-  // virtual anchor and expose openAt(x, y).
+  // virtual anchor and expose openAt(event).
   pointerAnchored?: boolean;
 }
 
 export interface MenuCore {
   menuCtx: MenuContextValue;
   open: boolean;
-  setOpen: (open: boolean) => void;
+  setOpen: SetOpen;
   anchorRef: RefObject<HTMLElement | null>;
   floatingRef: RefObject<HTMLElement | null>;
   popupRef: RefObject<HTMLElement | null>;
@@ -54,7 +55,7 @@ export function useMenuCore(opts: UseMenuCoreOptions): MenuCore {
     pointerAnchored = false,
   } = opts;
 
-  const [open, setOpen] = useControllableState<boolean>({
+  const [open, setOpen] = useControllableState<boolean, [OpenChangeDetails]>({
     value: openProp,
     defaultValue: defaultOpen ?? false,
     onChange: onOpenChange,
@@ -73,7 +74,10 @@ export function useMenuCore(opts: UseMenuCoreOptions): MenuCore {
 
   // closeAll defaults to closing this menu; a parent's closeAll is injected for
   // submenus. ownCloseAll is always created (hooks can't be conditional).
-  const ownCloseAll = useCallback(() => setOpen(false), [setOpen]);
+  const ownCloseAll = useCallback(
+    (details: OpenChangeDetails) => setOpen(false, details),
+    [setOpen]
+  );
   const closeAll = closeAllProp ?? ownCloseAll;
 
   // Pointer-anchor machinery (ContextMenu): always created but only wired into
@@ -85,10 +89,10 @@ export function useMenuCore(opts: UseMenuCoreOptions): MenuCore {
     return { width: 0, height: 0, x, y, top: y, left: x, right: x, bottom: y };
   }, []);
   const openAt = useCallback(
-    (x: number, y: number) => {
-      pointRef.current = { x, y };
+    (event: MouseEvent) => {
+      pointRef.current = { x: event.clientX, y: event.clientY };
       pendingEdgeRef.current = 'first';
-      setOpen(true);
+      setOpen(true, { reason: 'trigger', event });
     },
     [setOpen]
   );
