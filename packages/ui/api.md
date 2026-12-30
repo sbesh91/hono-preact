@@ -430,7 +430,6 @@ export type DialogPopupProps = {
         open: boolean;
     }>;
     'aria-label'?: string;
-    closeOnBackdropClick?: boolean;
     children?: ComponentChildren;
 } & Omit<HTMLAttributes<HTMLDialogElement>, 'children'>;
 ```
@@ -450,7 +449,7 @@ export declare function DialogRoot(props: DialogRootProps): VNode<import("preact
 export interface DialogRootProps {
     open?: boolean;
     defaultOpen?: boolean;
-    onOpenChange?: (open: boolean) => void;
+    onOpenChange?: (open: boolean, details: OpenChangeDetails) => void;
     children?: ComponentChildren;
 }
 ```
@@ -2237,7 +2236,7 @@ export interface ComboboxRootOwnProps extends PositioningProps {
 ```ts
 export interface DialogContextValue {
     open: boolean;
-    setOpen: (open: boolean) => void;
+    setOpen: SetOpen;
     dialogRef: RefObject<HTMLDialogElement | null>;
     triggerId: string;
     popupId: string;
@@ -2421,6 +2420,12 @@ export interface SelectRootOwnProps extends PositioningProps {
     typeahead?: boolean;
     children?: ComponentChildren;
 }
+```
+
+### SetOpen
+
+```ts
+export type SetOpen = (open: boolean, details: OpenChangeDetails) => void;
 ```
 
 ### SubmenuContextValue

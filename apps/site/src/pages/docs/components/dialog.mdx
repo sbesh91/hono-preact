@@ -165,13 +165,12 @@ Sets `aria-haspopup="dialog"`, `aria-expanded`, `aria-controls`, `id`, and `data
 The native `<dialog>`. Renders closed on the server and calls `showModal()` on
 the client when opened.
 
-| Prop                   | Type                                    | Default | Description                                                 |
-| ---------------------- | --------------------------------------- | ------- | ----------------------------------------------------------- |
-| `render`               | `RenderProp<{ open: boolean }>`         | -       | Compose or replace the element.                             |
-| `aria-label`           | `string`                                | -       | Accessible name when there is no `Dialog.Title`.            |
-| `closeOnBackdropClick` | `boolean`                               | `true`  | Close when the backdrop (the dialog's own area) is clicked. |
-| `children`             | `ComponentChildren`                     | -       | Title, description, body, and close controls.               |
-| `...props`             | `JSX.HTMLAttributes<HTMLDialogElement>` | -       | Forwarded to the element.                                   |
+| Prop         | Type                                    | Default | Description                                      |
+| ------------ | --------------------------------------- | ------- | ------------------------------------------------ |
+| `render`     | `RenderProp<{ open: boolean }>`         | -       | Compose or replace the element.                  |
+| `aria-label` | `string`                                | -       | Accessible name when there is no `Dialog.Title`. |
+| `children`   | `ComponentChildren`                     | -       | Title, description, body, and close controls.    |
+| `...props`   | `JSX.HTMLAttributes<HTMLDialogElement>` | -       | Forwarded to the element.                        |
 
 Sets `id`, `data-state`, `aria-labelledby` (the Title) or `aria-label`, and
 `aria-describedby` (only when a `Dialog.Description` is present). `role="dialog"`
