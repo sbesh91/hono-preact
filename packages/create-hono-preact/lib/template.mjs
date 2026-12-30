@@ -95,12 +95,9 @@ async function collectSubstitutableFiles(dir) {
 }
 
 /**
- * Replace `{{name}}` and `{{name_underscore}}` across the scaffolded tree:
- * manifests, READMEs, and source files alike (the `<Head>` default title
- * and the home-page heading carry `{{name}}`, and must render as the real
- * project name on the first `pnpm dev`). The Cloudflare adapter writes its
- * bundle to `dist/<name_with_underscores>/`, so the underscored form is
- * needed in deploy scripts and READMEs.
+ * Replace `{{name}}` across the scaffolded tree: manifests, READMEs, and
+ * source files alike (the `<Head>` default title and the home-page heading
+ * carry it, and must render as the real project name on the first `pnpm dev`).
  *
  * The name is validated as a strict slug before any scaffolding runs (see
  * resolve.mjs), so this textual substitution cannot inject syntax into any
@@ -111,12 +108,9 @@ async function collectSubstitutableFiles(dir) {
  * @param {string} name new project name
  */
 export async function substituteName(target, name) {
-  const underscored = name.replaceAll('-', '_');
   for (const path of await collectSubstitutableFiles(target)) {
     const original = await readFile(path, 'utf8');
-    const updated = original
-      .replaceAll('{{name_underscore}}', underscored)
-      .replaceAll('{{name}}', name);
+    const updated = original.replaceAll('{{name}}', name);
     if (updated !== original) {
       await writeFile(path, updated);
     }

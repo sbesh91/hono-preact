@@ -1,5 +1,9 @@
-import { describe, it, expect } from 'vitest';
+import { cloudflare } from '@cloudflare/vite-plugin';
+import { describe, it, expect, vi } from 'vitest';
 import { cloudflareAdapter } from '../adapter-cloudflare.js';
+import { GENERATED_ENTRY_WRAPPER_RELATIVE } from '../server-entry.js';
+
+vi.mock('@cloudflare/vite-plugin', () => ({ cloudflare: vi.fn(() => []) }));
 
 const ctx = {
   root: '/p',
@@ -11,6 +15,20 @@ const ctx = {
 describe('cloudflareAdapter', () => {
   it('is named "cloudflare"', () => {
     expect(cloudflareAdapter().name).toBe('cloudflare');
+  });
+
+  it('supplies the generated entry as `main` unless the wrangler file sets one', () => {
+    cloudflareAdapter().vitePlugins(ctx);
+    const config = vi.mocked(cloudflare).mock.lastCall?.[0]?.config;
+    if (typeof config !== 'function') throw new Error('no config function');
+    const fileConfig = (main?: string) =>
+      ({ main }) as Parameters<typeof config>[0];
+    expect(config(fileConfig())).toEqual({
+      main: GENERATED_ENTRY_WRAPPER_RELATIVE,
+    });
+    expect(config(fileConfig('/app/src/worker.ts'))).toEqual({
+      main: '/app/src/worker.ts',
+    });
   });
 
   it('wrapEntry installs the ASSETS-backed preload-closure reader', () => {

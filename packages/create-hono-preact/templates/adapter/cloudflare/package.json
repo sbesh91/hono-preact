@@ -1,7 +1,7 @@
 {
   "scripts": {
     "preview": "vite preview",
-    "deploy": "wrangler deploy -c dist/{{name_underscore}}/wrangler.json"
+    "deploy": "wrangler deploy"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.37.1",

@@ -110,7 +110,7 @@ export function generateCoreAppModule(
 
 // Both generated files live in the Vite cache dir. The wrapper keeps the
 // `server-entry.tsx` name because that is the file the adapter's build/dev
-// plugins (and wrangler.jsonc `main`) point at; the core app module is a
+// plugins (and an app's own wrangler `main`) point at; the core app module is a
 // separate file the wrapper imports.
 export const GENERATED_CORE_APP_RELATIVE =
   'node_modules/.vite/hono-preact/core-app.tsx';
@@ -190,7 +190,7 @@ export function serverEntryPlugin(opts: ServerEntryPluginOptions): Plugin {
     enforce: 'pre',
     // Write generated files in `config` -- the earliest hook -- so the entry
     // wrapper exists before @cloudflare/vite-plugin's own `config` hook does
-    // fs.existsSync on wrangler.jsonc `main`.
+    // fs.existsSync on the worker entry.
     config(userConfig, env) {
       const root = rootRef.set(userConfig);
       const coreAppPath = generatedCoreAppAbsPath(root);

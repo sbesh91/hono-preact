@@ -47,7 +47,12 @@ describe('scaffold', () => {
     const pkg = readPkg(target);
     expect(pkg.devDependencies).toHaveProperty('wrangler');
     expect(pkg.devDependencies).not.toHaveProperty('@hono/node-server');
-    expect(pkg.scripts).toHaveProperty('deploy');
+    // Neither names a file the framework generates: the adapter supplies the
+    // entry, and the build tells wrangler where its config is.
+    expect(pkg.scripts.deploy).toBe('wrangler deploy');
+    expect(readFileSync(join(target, 'wrangler.jsonc'), 'utf8')).not.toContain(
+      '"main"'
+    );
     expect(pkg.dependencies).not.toHaveProperty('hono-preact-ui');
     expect(pkg.name).toBe('cf');
     // The bundled agent recipes verify with `pnpm typecheck`.

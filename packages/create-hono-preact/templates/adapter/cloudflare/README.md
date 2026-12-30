@@ -28,7 +28,7 @@ pnpm build
 pnpm deploy
 ```
 
-The framework writes the Worker bundle to `dist/{{name_underscore}}/` (hyphens in your project name become underscores in the bundle dir). The `deploy` script reads the bundle's generated `wrangler.json` from there.
+Build first: `wrangler deploy` uploads the Worker and assets the build wrote to `dist/`.
 
 ## Learn more
 

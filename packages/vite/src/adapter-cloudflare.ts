@@ -7,6 +7,7 @@ import { cloudflare } from '@cloudflare/vite-plugin';
 import type { Plugin } from 'vite';
 import type { HonoPreactAdapter } from './adapter.js';
 import { cfAssetHeadersPlugin } from './cf-asset-headers.js';
+import { GENERATED_ENTRY_WRAPPER_RELATIVE } from './server-entry.js';
 
 /**
  * Options for {@link cloudflareAdapter}. Both names default to the framework's
@@ -56,11 +57,15 @@ export function cloudflareAdapter(
     name: 'cloudflare',
     vitePlugins() {
       // `@cloudflare/vite-plugin` drives both workerd dev and the build via
-      // the Environment API, and reads the worker entry from wrangler.jsonc
-      // `main`. It needs no entry argument from the framework.
+      // the Environment API. The worker entry is a file the framework
+      // generates, so the adapter names it; a `main` in the wrangler file wins.
       // `cloudflare()` may return a single plugin or an array; normalize so
       // the HonoPreactAdapter contract (a flat Plugin[]) holds either way.
-      const produced = cloudflare() as Plugin | Plugin[];
+      const produced = cloudflare({
+        config: ({ main }) => ({
+          main: main ?? GENERATED_ENTRY_WRAPPER_RELATIVE,
+        }),
+      }) as Plugin | Plugin[];
       return [
         ...(Array.isArray(produced) ? produced : [produced]),
         cfAssetHeadersPlugin(),

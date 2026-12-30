@@ -1,6 +1,5 @@
 {
   "name": "hono-preact",
-  "main": "node_modules/.vite/hono-preact/server-entry.tsx",
   "compatibility_date": "2026-02-22",
   "assets": {
     "directory": "./dist/client",

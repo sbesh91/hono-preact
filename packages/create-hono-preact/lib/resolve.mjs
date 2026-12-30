@@ -2,10 +2,9 @@ import { existsSync, readdirSync, statSync } from 'node:fs';
 import { resolve as resolvePath, basename } from 'node:path';
 
 // A project name is substituted into generated files -- most consequentially the
-// `package.json` `name` field and the Cloudflare `deploy` script (via
-// `{{name_underscore}}`). Restrict it to a strict slug so a name can never carry
-// JSON-breaking quotes or shell metacharacters into those sinks (an install-time
-// `postinstall` breakout, or a `deploy`-time command injection). Must start with
+// `package.json` and `wrangler.jsonc` `name` fields. Restrict it to a strict slug
+// so a name can never carry JSON-breaking quotes into those sinks (an
+// install-time `postinstall` breakout) or shell metacharacters. Must start with
 // a letter or digit, then letters/digits/`.`/`_`/`-` only. This also rules out
 // `..` and leading-dot names.
 const PROJECT_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
