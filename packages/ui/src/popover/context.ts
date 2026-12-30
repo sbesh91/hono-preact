@@ -1,11 +1,12 @@
 // packages/ui/src/popover/context.ts
 import { createContext, type RefObject } from 'preact';
 import { useContext } from 'preact/hooks';
+import type { SetOpen } from '../open-change.js';
 import type { Side, Align } from '../use-position.js';
 
 export interface PopoverContextValue {
   open: boolean;
-  setOpen: (open: boolean) => void;
+  setOpen: SetOpen;
   anchorRef: RefObject<HTMLElement | null>;
   floatingRef: RefObject<HTMLElement | null>; // the Positioner element
   popupRef: RefObject<HTMLElement | null>; // the Popup element (focus target)

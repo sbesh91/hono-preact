@@ -9,6 +9,7 @@ import {
 } from 'preact';
 import { useCallback, useEffect, useId, useMemo, useRef } from 'preact/hooks';
 import { renderElement, type RenderProp } from '../render-element.js';
+import type { OpenChangeDetails, SetOpen } from '../open-change.js';
 import { useControllableState } from '../use-controllable-state.js';
 import {
   type Side,
@@ -23,7 +24,7 @@ import { TooltipContext, useTooltipContext } from './context.js';
 export interface TooltipRootProps extends PositioningProps {
   open?: boolean;
   defaultOpen?: boolean;
-  onOpenChange?: (open: boolean) => void;
+  onOpenChange?: (open: boolean, details: OpenChangeDetails) => void;
   openDelay?: number; // open delay (ms), default 600
   closeDelay?: number; // grace before close after leaving the safe corridor (ms), default 300
   children?: ComponentChildren;
@@ -42,7 +43,7 @@ export function TooltipRoot(props: TooltipRootProps) {
     children,
   } = props;
 
-  const [open, setOpen] = useControllableState<boolean>({
+  const [open, setOpen] = useControllableState<boolean, [OpenChangeDetails]>({
     value: openProp,
     defaultValue: defaultOpen ?? false,
     onChange: onOpenChange,
@@ -59,17 +60,34 @@ export function TooltipRoot(props: TooltipRootProps) {
       timer.current = null;
     }
   }, []);
-  const setOpenImmediate = useCallback(
-    (next: boolean) => {
+
+  // Hover, focus and Escape overlap, so a request can match the state the
+  // tooltip is already in; skip it. `requested` differs from `open` between a
+  // request and its render, so a blur right after a focus still closes.
+  const openRef = useRef(open);
+  const requested = useRef(open);
+  openRef.current = open;
+  requested.current = open;
+
+  const setOpenImmediate = useCallback<SetOpen>(
+    (next, details) => {
       cancelPending();
-      setOpen(next);
+      if (next === openRef.current && next === requested.current) return;
+      requested.current = next;
+      setOpen(next, details);
     },
     [cancelPending, setOpen]
   );
-  const scheduleOpen = useCallback(() => {
-    cancelPending();
-    timer.current = setTimeout(() => setOpen(true), openDelay);
-  }, [cancelPending, setOpen, openDelay]);
+  const scheduleOpen = useCallback(
+    (event: Event) => {
+      cancelPending();
+      timer.current = setTimeout(
+        () => setOpenImmediate(true, { reason: 'hover', event }),
+        openDelay
+      );
+    },
+    [cancelPending, setOpenImmediate, openDelay]
+  );
 
   // Clear any pending open/close timer if the Root unmounts mid-delay, so the
   // timer cannot fire setOpen after unmount.
@@ -128,7 +146,7 @@ export function TooltipTrigger(props: TooltipTriggerProps): VNode {
     onPointerEnter?.(event);
     // Tooltips are inaccessible on touch; do not open on a touch pointer.
     if (event.pointerType === 'touch') return;
-    ctx.scheduleOpen();
+    ctx.scheduleOpen(event);
   };
   const handlePointerLeave = (
     event: TargetedPointerEvent<HTMLButtonElement>
@@ -141,11 +159,11 @@ export function TooltipTrigger(props: TooltipTriggerProps): VNode {
   };
   const handleFocus = (event: TargetedFocusEvent<HTMLButtonElement>) => {
     onFocus?.(event);
-    ctx.setOpenImmediate(true);
+    ctx.setOpenImmediate(true, { reason: 'focus', event });
   };
   const handleBlur = (event: TargetedFocusEvent<HTMLButtonElement>) => {
     onBlur?.(event);
-    ctx.setOpenImmediate(false);
+    ctx.setOpenImmediate(false, { reason: 'focus', event });
   };
 
   return renderElement<{ open: boolean }>({
@@ -204,7 +222,7 @@ export function TooltipPopup(props: TooltipPopupProps): VNode {
     refs: [ctx.floatingRef, ctx.anchorRef],
     escape: true,
     outsidePress: false,
-    onDismiss: () => ctx.setOpenImmediate(false),
+    onDismiss: (details) => ctx.setOpenImmediate(false, details),
   });
 
   // While open, keep the tooltip open while the pointer rests over the trigger,
@@ -214,7 +232,7 @@ export function TooltipPopup(props: TooltipPopupProps): VNode {
     enabled: ctx.open,
     anchorRef: ctx.anchorRef,
     floatingRef: ctx.floatingRef,
-    onClose: () => ctx.setOpenImmediate(false),
+    onClose: (event) => ctx.setOpenImmediate(false, { reason: 'hover', event }),
     graceMs: ctx.closeDelay,
   });
 

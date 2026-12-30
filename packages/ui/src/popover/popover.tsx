@@ -11,6 +11,7 @@ import { useDescriptionRegistry } from '../use-description-registry.js';
 import { useDismiss } from '../use-dismiss.js';
 import { useFocusReturn } from '../use-focus-return.js';
 import { renderElement, type RenderProp } from '../render-element.js';
+import type { OpenChangeDetails } from '../open-change.js';
 import { useControllableState } from '../use-controllable-state.js';
 import type { Side, Align, PositioningProps } from '../use-position.js';
 import { Positioner } from '../positioner.js';
@@ -19,7 +20,7 @@ import { PopoverContext, usePopoverContext } from './context.js';
 export interface PopoverRootProps extends PositioningProps {
   open?: boolean;
   defaultOpen?: boolean;
-  onOpenChange?: (open: boolean) => void;
+  onOpenChange?: (open: boolean, details: OpenChangeDetails) => void;
   children?: ComponentChildren;
 }
 
@@ -34,7 +35,7 @@ export function PopoverRoot(props: PopoverRootProps) {
     children,
   } = props;
 
-  const [open, setOpen] = useControllableState<boolean>({
+  const [open, setOpen] = useControllableState<boolean, [OpenChangeDetails]>({
     value: openProp,
     defaultValue: defaultOpen ?? false,
     onChange: onOpenChange,
@@ -98,7 +99,7 @@ export function PopoverTrigger(props: PopoverTriggerProps): VNode {
 
   const handleClick = (event: TargetedMouseEvent<HTMLButtonElement>) => {
     onClick?.(event);
-    ctx.setOpen(!ctx.open);
+    ctx.setOpen(!ctx.open, { reason: 'trigger', event });
   };
 
   return renderElement<{ open: boolean }>({
@@ -176,7 +177,7 @@ export function PopoverPopup(props: PopoverPopupProps): VNode {
   useDismiss({
     enabled: ctx.open,
     refs: [ctx.floatingRef, ctx.anchorRef],
-    onDismiss: () => ctx.setOpen(false),
+    onDismiss: (details) => ctx.setOpen(false, details),
   });
 
   useFocusReturn({ open: ctx.open, popupRef: ctx.popupRef });
@@ -248,7 +249,7 @@ export function PopoverClose(props: PopoverCloseProps): VNode {
   const ctx = usePopoverContext('Close');
   const handleClick = (event: TargetedMouseEvent<HTMLButtonElement>) => {
     onClick?.(event);
-    ctx.setOpen(false);
+    ctx.setOpen(false, { reason: 'close-button', event });
   };
   return renderElement<{ open: boolean }>({
     render,

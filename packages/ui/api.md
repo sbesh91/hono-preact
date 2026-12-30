@@ -1093,7 +1093,7 @@ export declare function PopoverRoot(props: PopoverRootProps): VNode<import("prea
 export interface PopoverRootProps extends PositioningProps {
     open?: boolean;
     defaultOpen?: boolean;
-    onOpenChange?: (open: boolean) => void;
+    onOpenChange?: (open: boolean, details: OpenChangeDetails) => void;
     children?: ComponentChildren;
 }
 ```
@@ -1730,7 +1730,7 @@ export declare function TooltipRoot(props: TooltipRootProps): VNode<import("prea
 export interface TooltipRootProps extends PositioningProps {
     open?: boolean;
     defaultOpen?: boolean;
-    onOpenChange?: (open: boolean) => void;
+    onOpenChange?: (open: boolean, details: OpenChangeDetails) => void;
     openDelay?: number;
     closeDelay?: number;
     children?: ComponentChildren;
@@ -2334,7 +2334,7 @@ type PartProps<E extends HTMLElement, State = Record<never, never>> = {
 ```ts
 export interface PopoverContextValue {
     open: boolean;
-    setOpen: (open: boolean) => void;
+    setOpen: SetOpen;
     anchorRef: RefObject<HTMLElement | null>;
     floatingRef: RefObject<HTMLElement | null>;
     popupRef: RefObject<HTMLElement | null>;
@@ -2459,8 +2459,8 @@ export interface ToastItemContextValue {
 ```ts
 export interface TooltipContextValue {
     open: boolean;
-    scheduleOpen: () => void;
-    setOpenImmediate: (open: boolean) => void;
+    scheduleOpen: (event: Event) => void;
+    setOpenImmediate: SetOpen;
     cancelPending: () => void;
     anchorRef: RefObject<HTMLElement | null>;
     floatingRef: RefObject<HTMLElement | null>;
