@@ -6,8 +6,8 @@ import dialogCode from '../../../components/docs/DialogDemo.tsx?highlighted';
 # Dialog
 
 An accessible modal dialog built on the native `<dialog>` element. The browser
-supplies the focus trap, background `inert`, top layer, and Escape-to-close;
-`hono-preact-ui` adds the ARIA wiring, open-state, and `render`-prop
+supplies the focus trap, background `inert`, and top layer; `hono-preact-ui`
+adds the ARIA wiring, open-state, Escape handling, and `render`-prop
 composition. It ships unstyled: style it through the `data-state` contract.
 
 ## Demo
@@ -130,6 +130,62 @@ dialog[data-state='closed']::backdrop {
 
 </CodeTabs>
 
+## Refusing a close
+
+Sometimes a dialog should stay put: the form has unsaved changes, or a save is
+still running. Control `open` yourself, and look at why the dialog is asking.
+If you don't set `open`, it doesn't close.
+
+```tsx
+import { useState } from 'preact/hooks';
+import { Dialog } from 'hono-preact-ui';
+
+function EditProfile() {
+  const [open, setOpen] = useState(false);
+  const [dirty, setDirty] = useState(false);
+
+  return (
+    <Dialog.Root
+      open={open}
+      onOpenChange={(next, { reason }) => {
+        if (!next && dirty && reason !== 'close-button') return;
+        setOpen(next);
+      }}
+    >
+      <Dialog.Trigger>Edit profile</Dialog.Trigger>
+      <Dialog.Popup>
+        <Dialog.Title>Edit profile</Dialog.Title>
+        <input aria-label="Name" onInput={() => setDirty(true)} />
+        <Dialog.Close>Discard</Dialog.Close>
+      </Dialog.Popup>
+    </Dialog.Root>
+  );
+}
+```
+
+Every overlay in `hono-preact-ui` works this way. The second argument of
+`onOpenChange` is an `OpenChangeDetails`: `{ reason, event }`, where `event` is
+the DOM event behind the request. If you don't need it, `onOpenChange={setOpen}`
+is all you write.
+
+| Reason          | Reported when                                                                                                                |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `trigger`       | The Trigger is pressed, by pointer, key, or context-menu gesture.                                                            |
+| `hover`         | The pointer rests on a Tooltip or Submenu trigger, or leaves the safe area.                                                  |
+| `focus`         | Focus enters or leaves: a Tooltip trigger, a Combobox input (also a click on it), or Tab out of a Menu, Select, or Combobox. |
+| `input`         | Someone types in a Combobox.                                                                                                 |
+| `arrow-key`     | An arrow key opens or closes a Combobox from its input, or ArrowLeft closes a Submenu.                                       |
+| `item-select`   | An item or option is chosen, or a Combobox value is created.                                                                 |
+| `close-button`  | A Close part is pressed.                                                                                                     |
+| `outside-press` | The press lands outside, including on a Dialog backdrop.                                                                     |
+| `escape`        | Escape is pressed, or the platform asks to close (Android back).                                                             |
+| `native-close`  | The browser closed the `<dialog>`: a `<form method="dialog">` submit or a direct `close()` call.                             |
+
+With `native-close` the browser has already closed the element by the time you
+are asked, so a refusal reopens it: the entry animation plays again and focus
+returns to the first focusable element. To keep a form's dialog steady, handle
+`onSubmit` and skip `method="dialog"`.
+
 ## API reference
 
 Every part accepts a `render` prop for composition (see
@@ -141,12 +197,15 @@ expose `data-state="open" | "closed"` and pass `{ open }` to a render function.
 
 Provides state and id wiring to the parts. Renders only its children.
 
-| Prop           | Type                      | Default | Description                                       |
-| -------------- | ------------------------- | ------- | ------------------------------------------------- |
-| `open`         | `boolean`                 | -       | Controlled open state. Pair with `onOpenChange`.  |
-| `defaultOpen`  | `boolean`                 | `false` | Initial open state when uncontrolled.             |
-| `onOpenChange` | `(open: boolean) => void` | -       | Called when the dialog requests an open or close. |
-| `children`     | `ComponentChildren`       | -       | The trigger and popup.                            |
+| Prop           | Type                                                  | Default | Description                                       |
+| -------------- | ----------------------------------------------------- | ------- | ------------------------------------------------- |
+| `open`         | `boolean`                                             | -       | Controlled open state. Pair with `onOpenChange`.  |
+| `defaultOpen`  | `boolean`                                             | `false` | Initial open state when uncontrolled.             |
+| `onOpenChange` | `(open: boolean, details: OpenChangeDetails) => void` | -       | Called when the dialog requests an open or close. |
+| `children`     | `ComponentChildren`                                   | -       | The trigger and popup.                            |
+
+The Root reports `trigger`, `close-button`, `escape`, `outside-press` and
+`native-close`; see [Refusing a close](#refusing-a-close).
 
 ### Dialog.Trigger
 
@@ -165,13 +224,12 @@ Sets `aria-haspopup="dialog"`, `aria-expanded`, `aria-controls`, `id`, and `data
 The native `<dialog>`. Renders closed on the server and calls `showModal()` on
 the client when opened.
 
-| Prop                   | Type                                    | Default | Description                                                 |
-| ---------------------- | --------------------------------------- | ------- | ----------------------------------------------------------- |
-| `render`               | `RenderProp<{ open: boolean }>`         | -       | Compose or replace the element.                             |
-| `aria-label`           | `string`                                | -       | Accessible name when there is no `Dialog.Title`.            |
-| `closeOnBackdropClick` | `boolean`                               | `true`  | Close when the backdrop (the dialog's own area) is clicked. |
-| `children`             | `ComponentChildren`                     | -       | Title, description, body, and close controls.               |
-| `...props`             | `JSX.HTMLAttributes<HTMLDialogElement>` | -       | Forwarded to the element.                                   |
+| Prop         | Type                                    | Default | Description                                      |
+| ------------ | --------------------------------------- | ------- | ------------------------------------------------ |
+| `render`     | `RenderProp<{ open: boolean }>`         | -       | Compose or replace the element.                  |
+| `aria-label` | `string`                                | -       | Accessible name when there is no `Dialog.Title`. |
+| `children`   | `ComponentChildren`                     | -       | Title, description, body, and close controls.    |
+| `...props`   | `JSX.HTMLAttributes<HTMLDialogElement>` | -       | Forwarded to the element.                        |
 
 Sets `id`, `data-state`, `aria-labelledby` (the Title) or `aria-label`, and
 `aria-describedby` (only when a `Dialog.Description` is present). `role="dialog"`

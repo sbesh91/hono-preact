@@ -2,6 +2,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, fireEvent, cleanup } from '@testing-library/preact';
 import { DialogRoot, DialogTrigger } from '../dialog/dialog.js';
+import { requests } from './open-change-helpers.js';
+import type { SetOpen } from '../open-change.js';
 
 // Testing Library auto-cleanup does not register without vitest `globals`, so
 // unmount between cases or document-scoped queries find stale renders.
@@ -54,5 +56,16 @@ describe('Dialog Root + Trigger', () => {
       </DialogRoot>
     );
     expect(getByText('Open').getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('reports the trigger when opening', () => {
+    const onOpenChange = vi.fn<SetOpen>();
+    const { getByText } = render(
+      <DialogRoot onOpenChange={onOpenChange}>
+        <DialogTrigger>Open</DialogTrigger>
+      </DialogRoot>
+    );
+    fireEvent.click(getByText('Open'));
+    expect(requests(onOpenChange)).toEqual([[true, 'trigger']]);
   });
 });

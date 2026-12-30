@@ -30,7 +30,9 @@ describe('dismiss stack', () => {
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
 
-    expect(top.onDismiss).toHaveBeenCalledWith('escape');
+    expect(top.onDismiss).toHaveBeenCalledWith(
+      expect.objectContaining({ reason: 'escape' })
+    );
     expect(bottom.onDismiss).not.toHaveBeenCalled();
   });
 
@@ -59,7 +61,46 @@ describe('dismiss stack', () => {
     cleanups.push(registerDismissLayer(l));
 
     outside.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
-    expect(l.onDismiss).toHaveBeenCalledWith('outside-press');
+    expect(l.onDismiss).toHaveBeenCalledWith(
+      expect.objectContaining({ reason: 'outside-press' })
+    );
+  });
+
+  it('marks the Escape it handles as handled', () => {
+    const l = layer({});
+    cleanups.push(registerDismissLayer(l));
+    const event = new KeyboardEvent('keydown', {
+      key: 'Escape',
+      cancelable: true,
+    });
+    document.dispatchEvent(event);
+    expect(l.onDismiss).toHaveBeenCalledWith({ reason: 'escape', event });
+    expect(event.defaultPrevented).toBe(true);
+  });
+
+  it('leaves an Escape no layer takes unhandled', () => {
+    cleanups.push(registerDismissLayer(layer({ escape: false })));
+    const event = new KeyboardEvent('keydown', {
+      key: 'Escape',
+      cancelable: true,
+    });
+    document.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+  });
+
+  it('hands over the outside press without preventing it', () => {
+    const l = layer({});
+    cleanups.push(registerDismissLayer(l));
+    const event = new MouseEvent('pointerdown', {
+      bubbles: true,
+      cancelable: true,
+    });
+    document.body.dispatchEvent(event);
+    expect(l.onDismiss).toHaveBeenCalledWith({
+      reason: 'outside-press',
+      event,
+    });
+    expect(event.defaultPrevented).toBe(false);
   });
 
   it('detaches listeners when the stack empties', () => {

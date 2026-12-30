@@ -1,9 +1,10 @@
 import { createContext, type RefObject } from 'preact';
 import { useContext } from 'preact/hooks';
+import type { SetOpen } from '../open-change.js';
 
 export interface DialogContextValue {
   open: boolean;
-  setOpen: (open: boolean) => void;
+  setOpen: SetOpen;
   dialogRef: RefObject<HTMLDialogElement | null>;
   triggerId: string;
   popupId: string;

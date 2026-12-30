@@ -286,7 +286,7 @@ to the parts. Generic over the value type (`Select.Root<Value>`); defaults to
 | `multiple`       | `true \| false`                                                              | `false`     | Discriminates the value shape: omitted or `false` is scalar, `true` is array. Use a literal so TypeScript pins the mode.            |
 | `open`           | `boolean`                                                                    | -           | Controlled open state. Pair with `onOpenChange`.                                                                                    |
 | `defaultOpen`    | `boolean`                                                                    | `false`     | Initial open state when uncontrolled.                                                                                               |
-| `onOpenChange`   | `(open: boolean) => void`                                                    | -           | Called when the listbox requests an open or close.                                                                                  |
+| `onOpenChange`   | `(open: boolean, details: OpenChangeDetails) => void`                        | -           | Called when the listbox requests an open or close.                                                                                  |
 | `name`           | `string`                                                                     | -           | Submit the value as a hidden field (one per value in multiple mode).                                                                |
 | `disabled`       | `boolean`                                                                    | `false`     | Disable the trigger and skip the hidden field.                                                                                      |
 | `required`       | `boolean`                                                                    | `false`     | Mark the trigger `aria-required`.                                                                                                   |
@@ -298,6 +298,12 @@ to the parts. Generic over the value type (`Select.Root<Value>`); defaults to
 | `loop`           | `boolean`                                                                    | `true`      | Wrap arrow navigation at the first / last option.                                                                                   |
 | `typeahead`      | `boolean`                                                                    | `true`      | Activate options by typing their leading characters.                                                                                |
 | `children`       | `ComponentChildren`                                                          | -           | The trigger and positioner.                                                                                                         |
+
+The Root reports `trigger`, `item-select`, `focus`, `escape` and
+`outside-press`. Choosing an option in multiple mode leaves the popup open, so it
+reports nothing. See
+[Refusing a close](/docs/components/dialog#refusing-a-close) for what each one means
+and how to say no.
 
 ### Select.Trigger
 

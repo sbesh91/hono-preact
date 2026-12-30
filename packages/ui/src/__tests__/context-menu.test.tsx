@@ -1,11 +1,13 @@
 // @vitest-environment happy-dom
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, cleanup, fireEvent, act } from '@testing-library/preact';
 import {
   ContextMenuRoot,
   ContextMenuTrigger,
 } from '../context-menu/context-menu.js';
 import { MenuPositioner, MenuPopup, MenuItem } from '../menu/menu.js';
+import { requests } from './open-change-helpers.js';
+import type { SetOpen } from '../open-change.js';
 
 afterEach(cleanup);
 
@@ -69,5 +71,17 @@ describe('ContextMenu', () => {
     await act(async () => {});
     expect(area.getAttribute('data-open')).toBe('true');
     expect(area.getAttribute('data-state')).toBe('open');
+  });
+
+  it('reports the context-menu gesture as trigger', () => {
+    const spy = vi.fn<SetOpen>();
+    const { getByText } = render(
+      <ContextMenuRoot onOpenChange={spy}>
+        <ContextMenuTrigger>Area</ContextMenuTrigger>
+      </ContextMenuRoot>
+    );
+    fireEvent.contextMenu(getByText('Area'));
+    expect(requests(spy)).toEqual([[true, 'trigger']]);
+    expect(spy.mock.calls[0][1].event.type).toBe('contextmenu');
   });
 });

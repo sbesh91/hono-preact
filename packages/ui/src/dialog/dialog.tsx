@@ -3,6 +3,7 @@ import {
   type ComponentChildren,
   type VNode,
   type HTMLAttributes,
+  type TargetedKeyboardEvent,
   type TargetedMouseEvent,
 } from 'preact';
 import {
@@ -10,9 +11,11 @@ import {
   useId,
   useLayoutEffect,
   useMemo,
+  useReducer,
   useRef,
 } from 'preact/hooks';
 import { renderElement, type RenderProp } from '../render-element.js';
+import type { OpenChangeDetails, OpenChangeReason } from '../open-change.js';
 import { useControllableState } from '../use-controllable-state.js';
 import { useDescriptionRegistry } from '../use-description-registry.js';
 import { mergeRefs } from '../merge-refs.js';
@@ -22,7 +25,7 @@ import { DialogContext, useDialogContext } from './context.js';
 export interface DialogRootProps {
   open?: boolean; // controlled
   defaultOpen?: boolean; // uncontrolled (default false)
-  onOpenChange?: (open: boolean) => void;
+  onOpenChange?: (open: boolean, details: OpenChangeDetails) => void;
   children?: ComponentChildren;
 }
 
@@ -36,7 +39,7 @@ export type DialogTriggerProps = {
 // parts return. Matches the repo's provider components, which also infer.
 export function DialogRoot(props: DialogRootProps) {
   const { open: openProp, defaultOpen, onOpenChange, children } = props;
-  const [open, setOpen] = useControllableState<boolean>({
+  const [open, setOpen] = useControllableState<boolean, [OpenChangeDetails]>({
     value: openProp,
     defaultValue: defaultOpen ?? false,
     onChange: onOpenChange,
@@ -84,7 +87,7 @@ export function DialogTrigger(props: DialogTriggerProps): VNode {
 
   const handleClick = (event: TargetedMouseEvent<HTMLButtonElement>) => {
     onClick?.(event);
-    ctx.setOpen(true);
+    ctx.setOpen(true, { reason: 'trigger', event });
   };
 
   return renderElement<{ open: boolean }>({
@@ -124,7 +127,6 @@ export function DialogTitle(props: DialogTitleProps): VNode {
 export type DialogPopupProps = {
   render?: RenderProp<{ open: boolean }>;
   'aria-label'?: string; // alternative to a Title
-  closeOnBackdropClick?: boolean; // default true
   children?: ComponentChildren;
 } & Omit<HTMLAttributes<HTMLDialogElement>, 'children'>;
 
@@ -132,23 +134,33 @@ export function DialogPopup(props: DialogPopupProps): VNode {
   const {
     render,
     children,
-    closeOnBackdropClick = true,
     'aria-label': ariaLabel,
     onClick,
+    onKeyDown,
     ...rest
   } = props;
   const ctx = useDialogContext('Popup');
 
-  // Track the live open-state for the close listener. Updated during render so
-  // it is already false by the time our own el.close() (in the layout effect
-  // below) fires the close event, letting that listener skip the redundant
-  // state sync that would otherwise fire onOpenChange(false) twice.
+  // The live open-state, updated during render. It is already false while the
+  // exit animation plays and when our own el.close() fires `close`, so neither
+  // asks the app to close a second time.
   const openRef = useRef(ctx.open);
   openRef.current = ctx.open;
 
   const presence = usePresence(ctx.open, {
     onExitComplete: () => ctx.dialogRef.current?.close(),
   });
+
+  const requestClose = (reason: OpenChangeReason, event: Event) => {
+    if (openRef.current) ctx.setOpen(false, { reason, event });
+  };
+
+  // Bumped after the browser closes the element itself, so the layout effect
+  // below runs again and reopens it if the app kept `open` true.
+  const [nativeCloses, countNativeClose] = useReducer<number, void>(
+    (n) => n + 1,
+    0
+  );
 
   // Open imperatively; the close is deferred to the exit animation
   // (usePresence.onExitComplete), so the dialog stays in the top layer with
@@ -157,40 +169,57 @@ export function DialogPopup(props: DialogPopupProps): VNode {
     const el = ctx.dialogRef.current;
     if (!el) return;
     if (ctx.open && !el.open) el.showModal();
-  }, [ctx.open]);
+  }, [ctx.open, nativeCloses]);
 
-  // Native dismissal (Escape, programmatic close()) fires `close`; mirror it
-  // back into open-state so the two never desync. Guard on openRef so a close
-  // we initiated ourselves (state -> layout effect -> el.close()) does not
-  // re-enter and double-fire onOpenChange.
   useEffect(() => {
     const el = ctx.dialogRef.current;
     if (!el) return;
-    const onClose = () => {
-      if (openRef.current) ctx.setOpen(false);
-    };
-    el.addEventListener('close', onClose);
-    return () => el.removeEventListener('close', onClose);
-  }, [ctx.setOpen]);
-
-  // Esc fires `cancel` then natively closes instantly. Intercept it and route
-  // through state so the close animates like every other close path.
-  useEffect(() => {
-    const el = ctx.dialogRef.current;
-    if (!el) return;
+    let forcedCancel = false;
+    // The platform asks to close without a key press (Android back). A file
+    // input's `cancel` bubbles through here too and is not about the dialog.
     const onCancel = (event: Event) => {
+      if (event.target !== el) return;
+      if (!event.cancelable) {
+        // The browser closes the element regardless; ask once, on `close`.
+        forcedCancel = true;
+        return;
+      }
       event.preventDefault();
-      ctx.setOpen(false);
+      requestClose('escape', event);
+    };
+    const onClose = (event: Event) => {
+      const reason = forcedCancel ? 'escape' : 'native-close';
+      forcedCancel = false;
+      // Our own el.close() runs once `open` is already false.
+      if (!openRef.current) return;
+      requestClose(reason, event);
+      countNativeClose();
     };
     el.addEventListener('cancel', onCancel);
-    return () => el.removeEventListener('cancel', onCancel);
+    el.addEventListener('close', onClose);
+    return () => {
+      el.removeEventListener('cancel', onCancel);
+      el.removeEventListener('close', onClose);
+    };
   }, [ctx.setOpen]);
+
+  // Handle Escape before the browser does: it honors only a few refused
+  // `cancel` events in a row, then closes the element anyway.
+  const handleKeyDown = (event: TargetedKeyboardEvent<HTMLDialogElement>) => {
+    onKeyDown?.(event);
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    // The IME's own Escape. Safari ends the composition before this event, so
+    // only the legacy key code 229 marks it there.
+    if (event.isComposing || event.keyCode === 229) return;
+    event.preventDefault();
+    requestClose('escape', event);
+  };
 
   const handleClick = (event: TargetedMouseEvent<HTMLDialogElement>) => {
     onClick?.(event);
     // A modal <dialog> reports backdrop clicks as targeting the element itself.
-    if (closeOnBackdropClick && event.target === ctx.dialogRef.current) {
-      ctx.setOpen(false);
+    if (event.target === ctx.dialogRef.current) {
+      requestClose('outside-press', event);
     }
   };
 
@@ -206,6 +235,7 @@ export function DialogPopup(props: DialogPopupProps): VNode {
       'aria-labelledby': ariaLabel ? undefined : ctx.titleId,
       'aria-describedby': ctx.hasDescription ? ctx.descriptionId : undefined,
       onClick: handleClick,
+      onKeyDown: handleKeyDown,
     },
     state: { open: ctx.open },
     children,
@@ -242,7 +272,7 @@ export function DialogClose(props: DialogCloseProps): VNode {
 
   const handleClick = (event: TargetedMouseEvent<HTMLButtonElement>) => {
     onClick?.(event);
-    ctx.setOpen(false);
+    ctx.setOpen(false, { reason: 'close-button', event });
   };
 
   return renderElement<{ open: boolean }>({

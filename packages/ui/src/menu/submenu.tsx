@@ -19,6 +19,7 @@ import {
 } from 'preact/hooks';
 import { renderElement, type RenderProp } from '../render-element.js';
 import { useSafeArea } from '../use-safe-area.js';
+import type { OpenChangeDetails, SetOpen } from '../open-change.js';
 import type { Side, Align, PositioningProps } from '../use-position.js';
 import { useMenuCore } from './use-menu-core.js';
 import {
@@ -33,13 +34,13 @@ import { MenuPositioner, MenuPopup, type MenuPopupProps } from './menu.js';
 interface SubmenuContextValue {
   menuCtx: MenuContextValue;
   open: boolean;
-  setOpen: (open: boolean) => void;
+  setOpen: SetOpen;
   triggerId: string;
   popupId: string;
   anchorRef: RefObject<HTMLElement | null>;
   floatingRef: RefObject<HTMLElement | null>;
   pendingEdgeRef: RefObject<'first' | 'last'>;
-  scheduleOpen: () => void;
+  scheduleOpen: (event: Event) => void;
   cancelOpen: () => void;
   closeDelay: number;
 }
@@ -56,7 +57,7 @@ function useSubmenuContext(part: string): SubmenuContextValue {
 export interface SubmenuRootProps extends PositioningProps {
   open?: boolean;
   defaultOpen?: boolean;
-  onOpenChange?: (open: boolean) => void;
+  onOpenChange?: (open: boolean, details: OpenChangeDetails) => void;
   openDelay?: number; // hover open delay (ms), default 100
   closeDelay?: number; // safe-area grace (ms), default 300
   children?: ComponentChildren;
@@ -96,10 +97,16 @@ export function SubmenuRoot(props: SubmenuRootProps) {
       openTimer.current = null;
     }
   }, []);
-  const scheduleOpen = useCallback(() => {
-    cancelOpen();
-    openTimer.current = setTimeout(() => core.setOpen(true), openDelay);
-  }, [cancelOpen, core.setOpen, openDelay]);
+  const scheduleOpen = useCallback(
+    (event: Event) => {
+      cancelOpen();
+      openTimer.current = setTimeout(
+        () => core.setOpen(true, { reason: 'hover', event }),
+        openDelay
+      );
+    },
+    [cancelOpen, core.setOpen, openDelay]
+  );
   // Clear a pending open if the SubmenuRoot unmounts mid-delay.
   useEffect(() => cancelOpen, [cancelOpen]);
 
@@ -162,7 +169,7 @@ export function SubmenuTrigger(props: SubmenuTriggerProps): VNode {
     enabled: sub.open,
     anchorRef: sub.anchorRef,
     floatingRef: sub.floatingRef,
-    onClose: () => sub.setOpen(false),
+    onClose: (event) => sub.setOpen(false, { reason: 'hover', event }),
     graceMs: sub.closeDelay,
   });
 
@@ -171,7 +178,7 @@ export function SubmenuTrigger(props: SubmenuTriggerProps): VNode {
     if (disabled || event.pointerType === 'touch') return;
     parent.setActiveId(id);
     event.currentTarget.focus();
-    sub.scheduleOpen();
+    sub.scheduleOpen(event);
   };
   const handlePointerLeave = (event: TargetedPointerEvent<HTMLDivElement>) => {
     onPointerLeave?.(event);
@@ -195,7 +202,7 @@ export function SubmenuTrigger(props: SubmenuTriggerProps): VNode {
       parent.setActiveId(id);
       event.currentTarget.focus();
       sub.pendingEdgeRef.current = 'first';
-      sub.setOpen(true);
+      sub.setOpen(true, { reason: 'trigger', event });
     }
   };
   const handleClick = (event: TargetedMouseEvent<HTMLDivElement>) => {
@@ -206,7 +213,7 @@ export function SubmenuTrigger(props: SubmenuTriggerProps): VNode {
     parent.setActiveId(id);
     event.currentTarget.focus();
     sub.pendingEdgeRef.current = 'first';
-    sub.setOpen(true);
+    sub.setOpen(true, { reason: 'trigger', event });
   };
 
   return renderElement<{ open: boolean; highlighted: boolean }>({
@@ -261,7 +268,7 @@ export function SubmenuPopup(props: SubmenuPopupProps) {
     if (event.key === 'ArrowLeft') {
       event.preventDefault();
       event.stopPropagation();
-      ctx.setOpen(false);
+      ctx.setOpen(false, { reason: 'arrow-key', event });
       ctx.anchorRef.current?.focus();
     }
   };

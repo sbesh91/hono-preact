@@ -130,7 +130,6 @@ export interface UseListboxSelectionOptions<Value> {
   values: readonly Value[];
   setValues: (next: Value[]) => void;
   multiple: boolean;
-  setOpen: (open: boolean) => void;
   isValueEqual?: (a: Value, b: Value) => boolean;
   serializeValue?: (value: Value) => string;
   itemToString?: (value: Value) => string;
@@ -161,7 +160,6 @@ export function useListboxSelection<Value = string>(
     values,
     setValues,
     multiple,
-    setOpen,
     isValueEqual,
     serializeValue,
     itemToString,
@@ -265,10 +263,9 @@ export function useListboxSelection<Value = string>(
         setValues(next);
       } else {
         setValues([picked]);
-        setOpen(false);
       }
     },
-    [snapshotLabel, multiple, values, equal, setValues, setOpen]
+    [snapshotLabel, multiple, values, equal, setValues]
   );
 
   const selectedLabels = useCallback(

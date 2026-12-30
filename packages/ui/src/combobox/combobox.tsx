@@ -22,6 +22,11 @@ import {
   useRef,
   useState,
 } from 'preact/hooks';
+import type {
+  OpenChangeDetails,
+  OpenChangeReason,
+  SetOpen,
+} from '../open-change.js';
 import { useControllableState } from '../use-controllable-state.js';
 import { useFormReset } from '../use-form-reset.js';
 import type { Side, Align, PositioningProps } from '../use-position.js';
@@ -59,7 +64,7 @@ export type ComboboxFilter = ((label: string, query: string) => boolean) | null;
 export interface ComboboxRootOwnProps extends PositioningProps {
   open?: boolean;
   defaultOpen?: boolean;
-  onOpenChange?: (open: boolean) => void;
+  onOpenChange?: (open: boolean, details: OpenChangeDetails) => void;
   inputValue?: string;
   defaultInputValue?: string;
   onInputChange?: (value: string) => void;
@@ -130,11 +135,23 @@ export function ComboboxRoot<Value extends {} = string>(
     defaultValue: norm.defaultValues,
     onChange: onValuesChange,
   });
-  const [open, setOpen] = useControllableState<boolean>({
+  const [open, requestOpen] = useControllableState<
+    boolean,
+    [OpenChangeDetails]
+  >({
     value: openProp,
     defaultValue: defaultOpen ?? false,
     onChange: onOpenChange,
   });
+  // Why the latest close was requested, until the popup closes for it.
+  const closeReasonRef = useRef<OpenChangeReason | null>(null);
+  const setOpen = useCallback<SetOpen>(
+    (next, details) => {
+      closeReasonRef.current = next ? null : details.reason;
+      requestOpen(next, details);
+    },
+    [requestOpen]
+  );
   const [inputValue, setInputValue] = useControllableState<string>({
     value: inputValueProp,
     defaultValue: defaultInputValue ?? '',
@@ -151,6 +168,7 @@ export function ComboboxRoot<Value extends {} = string>(
   const anchorRef = useRef<HTMLElement>(null);
   const triggerRef = useRef<HTMLElement>(null);
   const clearRef = useRef<HTMLElement>(null);
+  const triggerFocusRef = useRef(false);
   const floatingRef = useRef<HTMLElement>(null);
   const listboxRef = useRef<HTMLElement>(null);
   const baseId = useId();
@@ -162,7 +180,6 @@ export function ComboboxRoot<Value extends {} = string>(
     values,
     setValues,
     multiple: norm.multiple,
-    setOpen,
     isValueEqual,
     serializeValue,
     itemToString,
@@ -170,9 +187,8 @@ export function ComboboxRoot<Value extends {} = string>(
     disabled,
   });
 
-  // Combobox-specific commit: core toggle (updates value, closes if single)
-  // plus the input-text side effects (single resets to the label, multi clears
-  // for the next token).
+  // Combobox-specific commit: core toggle plus the input-text side
+  // effects (single resets to the label, multi clears for the next token).
   const selectOption = useCallback(
     (optionValue: unknown) => {
       sel.toggle(optionValue);
@@ -182,17 +198,12 @@ export function ComboboxRoot<Value extends {} = string>(
   );
 
   // Creatable: route to onCreate (consumer persists + selects). Mirror the
-  // input/open side effects without owning value. The created label is assumed
+  // input side effects without owning value. The created label is assumed
   // to be the typed text.
   const createOption = useCallback(() => {
     onCreate?.(inputValue);
-    if (norm.multiple) {
-      setInputValue('');
-    } else {
-      setInputValue(inputValue);
-      setOpen(false);
-    }
-  }, [onCreate, inputValue, norm.multiple, setInputValue, setOpen]);
+    setInputValue(norm.multiple ? '' : inputValue);
+  }, [onCreate, inputValue, norm.multiple, setInputValue]);
 
   // Clearing writes the empty array; the consumer observes it as
   // onValueChange(null) in single mode and onValueChange([]) in multiple mode.
@@ -209,6 +220,16 @@ export function ComboboxRoot<Value extends {} = string>(
     const items = sel.selectedItems();
     setInputValue(norm.multiple ? '' : (items[0]?.label ?? ''));
   }, [sel.selectedItems, norm.multiple, setInputValue]);
+
+  // Leaving the field reverts once the popup has actually closed, so a refused
+  // close keeps the typed text.
+  useLayoutEffect(() => {
+    const reason = closeReasonRef.current;
+    closeReasonRef.current = null;
+    if (!open && (reason === 'outside-press' || reason === 'focus')) {
+      revertInput();
+    }
+  }, [open]);
 
   // Whether an option passes the filter against the typed query. The label is
   // the option's string children when present; otherwise itemToString(value),
@@ -250,6 +271,7 @@ export function ComboboxRoot<Value extends {} = string>(
       anchorRef,
       triggerRef,
       clearRef,
+      triggerFocusRef,
       floatingRef,
       listboxRef,
       inputId,
@@ -351,10 +373,7 @@ export function ComboboxPopup(props: ComboboxPopupProps): VNode {
     ],
     escape: false, // Escape is handled by the Input (close then revert)
     outsidePress: true,
-    onDismiss: () => {
-      ctx.revertInput(); // restore the committed label; drop any dangling query
-      ctx.setOpen(false);
-    },
+    onDismiss: (details) => ctx.setOpen(false, details),
   });
 
   return renderElement<{ open: boolean }>({
@@ -458,6 +477,7 @@ export function ComboboxOption<Value = string>(
     onClick?.(event);
     if (disabled) return;
     commit();
+    if (!ctx.multiple) ctx.setOpen(false, { reason: 'item-select', event });
   };
   const handlePointerEnter = (event: TargetedPointerEvent<HTMLDivElement>) => {
     onPointerEnter?.(event);
@@ -632,13 +652,13 @@ export function ComboboxInput(props: ComboboxInputProps): VNode {
     else ctx.setActiveId(null);
   }, [ctx.inputValue, ctx.optionCount, ctx.open, ctx.autocomplete]);
 
-  const runInput = (raw: string) => {
+  const runInput = (raw: string, event: Event) => {
     const forward = isForwardEdit(prevQueryRef.current, raw);
     prevQueryRef.current = raw;
     setSelRange(null);
     setDisplay(raw);
     ctx.setInputValue(raw);
-    if (!ctx.open) ctx.setOpen(true);
+    if (!ctx.open) ctx.setOpen(true, { reason: 'input', event });
     if (inline && forward) attemptRef.current = true;
   };
 
@@ -649,7 +669,7 @@ export function ComboboxInput(props: ComboboxInputProps): VNode {
       setDisplay(raw); // mirror the composing text; do not filter/complete yet
       return;
     }
-    runInput(raw);
+    runInput(raw, event);
   };
 
   const handleCompositionStart = () => {
@@ -659,7 +679,7 @@ export function ComboboxInput(props: ComboboxInputProps): VNode {
     event: TargetedCompositionEvent<HTMLInputElement>
   ) => {
     composingRef.current = false;
-    runInput(event.currentTarget.value);
+    runInput(event.currentTarget.value, event);
   };
 
   const commitActive = () => {
@@ -690,7 +710,7 @@ export function ComboboxInput(props: ComboboxInputProps): VNode {
     if (!ctx.open) {
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault();
-        ctx.setOpen(true);
+        ctx.setOpen(true, { reason: 'arrow-key', event });
       }
       return;
     }
@@ -698,7 +718,7 @@ export function ComboboxInput(props: ComboboxInputProps): VNode {
     // Open: Alt+ArrowUp closes; let the nav hook handle Arrow up/down.
     if (event.altKey && event.key === 'ArrowUp') {
       event.preventDefault();
-      ctx.setOpen(false);
+      ctx.setOpen(false, { reason: 'arrow-key', event });
       return;
     }
     nav.onKeyDown(event);
@@ -737,11 +757,9 @@ export function ComboboxInput(props: ComboboxInputProps): VNode {
       event.preventDefault();
       setSelRange(null);
       setDisplay(ctx.inputValue);
-      ctx.setOpen(false);
+      ctx.setOpen(false, { reason: 'escape', event });
     } else if (event.key === 'Tab') {
-      // Leaving the field without a fresh pick: revert to the committed value.
-      ctx.revertInput();
-      ctx.setOpen(false);
+      ctx.setOpen(false, { reason: 'focus', event });
     }
   };
 
@@ -756,8 +774,10 @@ export function ComboboxInput(props: ComboboxInputProps): VNode {
 
   // openOnFocus: open the popup when the input gains focus, and when it is
   // clicked while focused-but-closed (focus does not re-fire on a repeat click).
-  const openIfFocusOpen = () => {
-    if (ctx.openOnFocus && !ctx.disabled && !ctx.open) ctx.setOpen(true);
+  const openIfFocusOpen = (event: Event) => {
+    if (ctx.openOnFocus && !ctx.disabled && !ctx.open) {
+      ctx.setOpen(true, { reason: 'focus', event });
+    }
   };
   const handleFocus = (event: TargetedFocusEvent<HTMLInputElement>) => {
     onFocus?.(event);
@@ -765,11 +785,11 @@ export function ComboboxInput(props: ComboboxInputProps): VNode {
     // focus; a mouse click then places the caret, which is the expected
     // behavior). Reverts on dismiss if nothing new is picked.
     event.currentTarget.select();
-    openIfFocusOpen();
+    if (!ctx.triggerFocusRef.current) openIfFocusOpen(event);
   };
   const handleClick = (event: TargetedMouseEvent<HTMLInputElement>) => {
     onClick?.(event);
-    openIfFocusOpen();
+    openIfFocusOpen(event);
   };
 
   return renderElement<{ open: boolean }>({
@@ -817,8 +837,10 @@ export function ComboboxTrigger(props: ComboboxTriggerProps): VNode {
   const handleClick = (event: TargetedMouseEvent<HTMLButtonElement>) => {
     onClick?.(event);
     if (ctx.disabled) return;
-    ctx.setOpen(!ctx.open);
+    ctx.setOpen(!ctx.open, { reason: 'trigger', event });
+    ctx.triggerFocusRef.current = true;
     ctx.inputRef.current?.focus();
+    ctx.triggerFocusRef.current = false;
   };
   return renderElement<{ open: boolean }>({
     render,

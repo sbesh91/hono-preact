@@ -7,15 +7,22 @@ import {
   type TargetedFocusEvent,
   type TargetedPointerEvent,
 } from 'preact';
-import { useCallback, useEffect, useId, useMemo, useRef } from 'preact/hooks';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from 'preact/hooks';
 import { renderElement, type RenderProp } from '../render-element.js';
+import type { OpenChangeDetails, SetOpen } from '../open-change.js';
 import { useControllableState } from '../use-controllable-state.js';
 import {
   type Side,
   type Align,
   type PositioningProps,
 } from '../use-position.js';
-import { useDismiss } from '../use-dismiss.js';
 import { useSafeArea } from '../use-safe-area.js';
 import { Positioner } from '../positioner.js';
 import { TooltipContext, useTooltipContext } from './context.js';
@@ -23,7 +30,7 @@ import { TooltipContext, useTooltipContext } from './context.js';
 export interface TooltipRootProps extends PositioningProps {
   open?: boolean;
   defaultOpen?: boolean;
-  onOpenChange?: (open: boolean) => void;
+  onOpenChange?: (open: boolean, details: OpenChangeDetails) => void;
   openDelay?: number; // open delay (ms), default 600
   closeDelay?: number; // grace before close after leaving the safe corridor (ms), default 300
   children?: ComponentChildren;
@@ -42,7 +49,7 @@ export function TooltipRoot(props: TooltipRootProps) {
     children,
   } = props;
 
-  const [open, setOpen] = useControllableState<boolean>({
+  const [open, setOpen] = useControllableState<boolean, [OpenChangeDetails]>({
     value: openProp,
     defaultValue: defaultOpen ?? false,
     onChange: onOpenChange,
@@ -59,17 +66,34 @@ export function TooltipRoot(props: TooltipRootProps) {
       timer.current = null;
     }
   }, []);
-  const setOpenImmediate = useCallback(
-    (next: boolean) => {
+
+  // Hover, focus and Escape overlap, so a request can match the state the
+  // tooltip is already in; skip it. `requested` differs from `open` between a
+  // request and its render, so a blur right after a focus still closes.
+  const openRef = useRef(open);
+  const requested = useRef(open);
+  openRef.current = open;
+  requested.current = open;
+
+  const setOpenImmediate = useCallback<SetOpen>(
+    (next, details) => {
       cancelPending();
-      setOpen(next);
+      if (next === openRef.current && next === requested.current) return;
+      requested.current = next;
+      setOpen(next, details);
     },
     [cancelPending, setOpen]
   );
-  const scheduleOpen = useCallback(() => {
-    cancelPending();
-    timer.current = setTimeout(() => setOpen(true), openDelay);
-  }, [cancelPending, setOpen, openDelay]);
+  const scheduleOpen = useCallback(
+    (event: Event) => {
+      cancelPending();
+      timer.current = setTimeout(
+        () => setOpenImmediate(true, { reason: 'hover', event }),
+        openDelay
+      );
+    },
+    [cancelPending, setOpenImmediate, openDelay]
+  );
 
   // Clear any pending open/close timer if the Root unmounts mid-delay, so the
   // timer cannot fire setOpen after unmount.
@@ -128,7 +152,7 @@ export function TooltipTrigger(props: TooltipTriggerProps): VNode {
     onPointerEnter?.(event);
     // Tooltips are inaccessible on touch; do not open on a touch pointer.
     if (event.pointerType === 'touch') return;
-    ctx.scheduleOpen();
+    ctx.scheduleOpen(event);
   };
   const handlePointerLeave = (
     event: TargetedPointerEvent<HTMLButtonElement>
@@ -141,11 +165,11 @@ export function TooltipTrigger(props: TooltipTriggerProps): VNode {
   };
   const handleFocus = (event: TargetedFocusEvent<HTMLButtonElement>) => {
     onFocus?.(event);
-    ctx.setOpenImmediate(true);
+    ctx.setOpenImmediate(true, { reason: 'focus', event });
   };
   const handleBlur = (event: TargetedFocusEvent<HTMLButtonElement>) => {
     onBlur?.(event);
-    ctx.setOpenImmediate(false);
+    ctx.setOpenImmediate(false, { reason: 'focus', event });
   };
 
   return renderElement<{ open: boolean }>({
@@ -198,14 +222,19 @@ export function TooltipPopup(props: TooltipPopupProps): VNode {
   const { render, children, onPointerEnter, onPointerLeave, ...rest } = props;
   const ctx = useTooltipContext('Popup');
 
-  // Escape closes; no outside-press for a tooltip.
-  useDismiss({
-    enabled: ctx.open,
-    refs: [ctx.floatingRef, ctx.anchorRef],
-    escape: true,
-    outsidePress: false,
-    onDismiss: () => ctx.setOpenImmediate(false),
-  });
+  // Escape closes the tooltip without claiming the key: a tooltip can open just
+  // because focus moved, so the overlay it sits in must still get the press.
+  // Capture, so a handler that stops the event cannot keep the tooltip open.
+  useLayoutEffect(() => {
+    if (!ctx.open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        ctx.setOpenImmediate(false, { reason: 'escape', event });
+      }
+    };
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => document.removeEventListener('keydown', onKeyDown, true);
+  }, [ctx.open, ctx.setOpenImmediate]);
 
   // While open, keep the tooltip open while the pointer rests over the trigger,
   // the popup, or the safe corridor between them; once it leaves that region,
@@ -214,7 +243,7 @@ export function TooltipPopup(props: TooltipPopupProps): VNode {
     enabled: ctx.open,
     anchorRef: ctx.anchorRef,
     floatingRef: ctx.floatingRef,
-    onClose: () => ctx.setOpenImmediate(false),
+    onClose: (event) => ctx.setOpenImmediate(false, { reason: 'hover', event }),
     graceMs: ctx.closeDelay,
   });
 

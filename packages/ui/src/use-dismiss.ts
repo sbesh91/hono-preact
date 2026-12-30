@@ -1,18 +1,19 @@
 // packages/ui/src/use-dismiss.ts
 import type { RefObject } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
-import { registerDismissLayer, type DismissReason } from './dismiss-stack.js';
+import { registerDismissLayer } from './dismiss-stack.js';
+import type { OpenChangeDetails } from './open-change.js';
 
 export interface UseDismissOptions {
   enabled: boolean; // typically the open state
   refs: Array<RefObject<HTMLElement | null>>; // stable RefObjects treated as "inside"
   escape?: boolean; // default true
   outsidePress?: boolean; // default true
-  // Dismiss-tree node id for menus. Omitted = single-node layer (Popover/Tooltip).
+  // Dismiss-tree node id for menus. Omitted = single-node layer (Popover).
   id?: string;
   // Parent menu's id for submenu coordination. Omitted = tree root.
   parentId?: string | null;
-  onDismiss: (reason: DismissReason) => void;
+  onDismiss: (details: OpenChangeDetails) => void;
 }
 
 export function useDismiss(opts: UseDismissOptions): void {
@@ -46,7 +47,7 @@ export function useDismiss(opts: UseDismissOptions): void {
       outsidePress,
       id,
       parentId,
-      onDismiss: (reason) => onDismissRef.current(reason),
+      onDismiss: (details) => onDismissRef.current(details),
     });
   }, [enabled, escape, outsidePress, id, parentId]);
 }

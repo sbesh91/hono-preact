@@ -154,15 +154,19 @@ expose `data-state="open" | "closed"` and pass state to a render function.
 Provides open state, ids, refs, and placement config to the parts. Renders only
 its children.
 
-| Prop           | Type                               | Default    | Description                                        |
-| -------------- | ---------------------------------- | ---------- | -------------------------------------------------- |
-| `open`         | `boolean`                          | -          | Controlled open state. Pair with `onOpenChange`.   |
-| `defaultOpen`  | `boolean`                          | `false`    | Initial open state when uncontrolled.              |
-| `onOpenChange` | `(open: boolean) => void`          | -          | Called when the popover requests an open or close. |
-| `side`         | `'top'\|'right'\|'bottom'\|'left'` | `'bottom'` | Preferred side of the anchor to place the popup.   |
-| `align`        | `'start'\|'center'\|'end'`         | `'center'` | Alignment along that side.                         |
-| `offset`       | `number`                           | `8`        | Gap in pixels between the anchor and the popup.    |
-| `children`     | `ComponentChildren`                | -          | The trigger, optional anchor, and positioner.      |
+| Prop           | Type                                                  | Default    | Description                                        |
+| -------------- | ----------------------------------------------------- | ---------- | -------------------------------------------------- |
+| `open`         | `boolean`                                             | -          | Controlled open state. Pair with `onOpenChange`.   |
+| `defaultOpen`  | `boolean`                                             | `false`    | Initial open state when uncontrolled.              |
+| `onOpenChange` | `(open: boolean, details: OpenChangeDetails) => void` | -          | Called when the popover requests an open or close. |
+| `side`         | `'top'\|'right'\|'bottom'\|'left'`                    | `'bottom'` | Preferred side of the anchor to place the popup.   |
+| `align`        | `'start'\|'center'\|'end'`                            | `'center'` | Alignment along that side.                         |
+| `offset`       | `number`                                              | `8`        | Gap in pixels between the anchor and the popup.    |
+| `children`     | `ComponentChildren`                                   | -          | The trigger, optional anchor, and positioner.      |
+
+The Root reports `trigger`, `close-button`, `escape` and `outside-press`. See
+[Refusing a close](/docs/components/dialog#refusing-a-close) for what each one means
+and how to say no.
 
 ### Popover.Trigger
 

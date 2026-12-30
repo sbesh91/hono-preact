@@ -7,6 +7,8 @@ import {
   TooltipPositioner,
   TooltipPopup,
 } from '../tooltip/tooltip.js';
+import { requests } from './open-change-helpers.js';
+import type { SetOpen } from '../open-change.js';
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
@@ -33,9 +35,9 @@ function rect(
   };
 }
 
-function Example() {
+function Example({ onOpenChange }: { onOpenChange?: SetOpen }) {
   return (
-    <TooltipRoot openDelay={100} closeDelay={300}>
+    <TooltipRoot openDelay={100} closeDelay={300} onOpenChange={onOpenChange}>
       <TooltipTrigger>Help</TooltipTrigger>
       <TooltipPositioner>
         <TooltipPopup>More info</TooltipPopup>
@@ -45,8 +47,8 @@ function Example() {
 }
 
 // Open via hover, stub the trigger + positioner rects, and engage the session.
-function openAndStub() {
-  const utils = render(<Example />);
+function openAndStub(onOpenChange?: SetOpen) {
+  const utils = render(<Example onOpenChange={onOpenChange} />);
   fireEvent.pointerEnter(utils.getByText('Help'), { pointerType: 'mouse' });
   act(() => {
     vi.advanceTimersByTime(100);
@@ -102,5 +104,17 @@ describe('Tooltip safe area', () => {
       vi.advanceTimersByTime(300);
     });
     expect(queryByRole('tooltip')).not.toBeNull();
+  });
+
+  it('reports leaving the corridor as hover', () => {
+    const spy = vi.fn<SetOpen>();
+    openAndStub(spy);
+    move(150, 130);
+    act(() => void vi.advanceTimersByTime(300));
+    expect(requests(spy)).toEqual([
+      [true, 'hover'],
+      [false, 'hover'],
+    ]);
+    expect(spy.mock.calls[1][1].event.type).toBe('pointermove');
   });
 });

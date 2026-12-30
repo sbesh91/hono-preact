@@ -1,6 +1,7 @@
 // packages/ui/src/select/context.ts
 import { createContext, type RefObject } from 'preact';
 import { useContext } from 'preact/hooks';
+import type { SetOpen } from '../open-change.js';
 import type { Side, Align } from '../use-position.js';
 
 // The value generic is erased to `unknown` at this module-level context (a
@@ -9,7 +10,7 @@ import type { Side, Align } from '../use-position.js';
 // stays in one typed place.
 export interface SelectContextValue {
   open: boolean;
-  setOpen: (open: boolean) => void;
+  setOpen: SetOpen;
   multiple: boolean;
   isSelected: (optionValue: unknown) => boolean;
   toggle: (optionValue: unknown) => void;

@@ -8,6 +8,8 @@ import {
   MenuPopup,
   MenuItem,
 } from '../menu/menu.js';
+import { requests } from './open-change-helpers.js';
+import type { SetOpen } from '../open-change.js';
 
 afterEach(cleanup);
 
@@ -17,7 +19,7 @@ function Harness({
   keepOpen,
 }: {
   onSelect?: (e: Event) => void;
-  onOpenChange?: (o: boolean) => void;
+  onOpenChange?: SetOpen;
   keepOpen?: boolean;
 }) {
   return (
@@ -43,25 +45,26 @@ function Harness({
 describe('Menu Item', () => {
   it('fires onSelect and closes the menu on click', async () => {
     const onSelect = vi.fn();
-    const onOpenChange = vi.fn();
+    const onOpenChange = vi.fn<SetOpen>();
     const { getByText } = render(
       <Harness onSelect={onSelect} onOpenChange={onOpenChange} />
     );
     await act(async () => {});
     fireEvent.click(getByText('Cut'));
     expect(onSelect).toHaveBeenCalled();
-    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(requests(onOpenChange)).toEqual([[false, 'item-select']]);
+    expect(onOpenChange.mock.calls[0][1].event.type).toBe('click');
   });
 
   it('preventDefault in onSelect keeps the menu open', async () => {
-    const onOpenChange = vi.fn();
+    const onOpenChange = vi.fn<SetOpen>();
     const { getByText } = render(
       <Harness keepOpen onOpenChange={onOpenChange} />
     );
     await act(async () => {});
     onOpenChange.mockClear();
     fireEvent.click(getByText('Cut'));
-    expect(onOpenChange).not.toHaveBeenCalledWith(false);
+    expect(requests(onOpenChange)).toEqual([]);
   });
 
   it('marks disabled items aria-disabled and skips them in navigation', async () => {

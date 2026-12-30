@@ -66,24 +66,26 @@ uncontrolled does not re-seed internal state, which matches typical usage.
 ```tsx
 import { useControllableState } from 'hono-preact-ui';
 
-function useControllableState<T>(opts: {
+function useControllableState<T, Details extends unknown[] = []>(opts: {
   value?: T; // controlled; when defined, the component is controlled
   defaultValue: T; // uncontrolled initial value
-  onChange?: (value: T) => void;
-}): [T, (next: T) => void];
+  onChange?: (value: T, ...details: Details) => void;
+}): [T, (next: T, ...details: Details) => void];
 ```
 
 When `value` is defined the hook is controlled: it reads `value` and never
 updates internal state, so the parent must apply the change. When `value` is
 absent it is uncontrolled, seeded from `defaultValue`. The setter always calls
-`onChange`.
+`onChange`, and passes on any arguments after the value. Name them with the
+second type parameter: `useControllableState<boolean, [OpenChangeDetails]>`
+returns `setOpen(open, details)`.
 
 ### Options
 
-| Option         | Type                 | Description                                             |
-| -------------- | -------------------- | ------------------------------------------------------- |
-| `value`        | `T`                  | Controlled value. When defined, the hook is controlled. |
-| `defaultValue` | `T`                  | Initial value when uncontrolled.                        |
-| `onChange`     | `(value: T) => void` | Called with the next value on every change.             |
+| Option         | Type                                      | Description                                                                  |
+| -------------- | ----------------------------------------- | ---------------------------------------------------------------------------- |
+| `value`        | `T`                                       | Controlled value. When defined, the hook is controlled.                      |
+| `defaultValue` | `T`                                       | Initial value when uncontrolled.                                             |
+| `onChange`     | `(value: T, ...details: Details) => void` | Called with the next value, and any extra setter arguments, on every change. |
 
 Returns `[value, setValue]`: the current value and a stable setter.

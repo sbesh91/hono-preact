@@ -7,6 +7,8 @@ import {
   ComboboxPopup,
   ComboboxOption,
 } from '../combobox/combobox.js';
+import { requests } from './open-change-helpers.js';
+import type { SetOpen } from '../open-change.js';
 
 afterEach(cleanup);
 
@@ -67,5 +69,33 @@ describe('Combobox Option', () => {
     await act(async () => {});
     expect(onCreate).toHaveBeenCalledWith('kiwi');
     expect(onValueChange).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['Banana', false, [[false, 'item-select']]],
+    ['Create', false, [[false, 'item-select']]],
+    ['Banana', true, []],
+    ['Create', true, []],
+  ])('choosing %s with multiple=%s', (label, multiple, expected) => {
+    const spy = vi.fn<SetOpen>();
+    const { getByText } = render(
+      <ComboboxRoot
+        defaultOpen
+        multiple={multiple}
+        onOpenChange={spy}
+        onCreate={() => {}}
+      >
+        <ComboboxPositioner>
+          <ComboboxPopup aria-label="Fruits">
+            <ComboboxOption value="banana">Banana</ComboboxOption>
+            <ComboboxOption value="new" create>
+              Create
+            </ComboboxOption>
+          </ComboboxPopup>
+        </ComboboxPositioner>
+      </ComboboxRoot>
+    );
+    fireEvent.click(getByText(label));
+    expect(requests(spy)).toEqual(expected);
   });
 });

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, cleanup, fireEvent, act } from '@testing-library/preact';
 import {
   SelectRoot,
@@ -9,12 +9,18 @@ import {
   SelectPopup,
   SelectOption,
 } from '../select/select.js';
+import { requests } from './open-change-helpers.js';
+import type { SetOpen } from '../open-change.js';
 
 afterEach(cleanup);
 
-function Harness(props: { multiple?: boolean }) {
+function Harness(props: {
+  multiple?: boolean;
+  defaultOpen?: boolean;
+  onOpenChange?: SetOpen;
+}) {
   return (
-    <SelectRoot multiple={props.multiple}>
+    <SelectRoot {...props}>
       <SelectTrigger>
         <SelectValue placeholder="Pick" />
       </SelectTrigger>
@@ -51,5 +57,45 @@ describe('Select navigation', () => {
     expect(document.activeElement).toBe(trigger);
     const active = trigger.getAttribute('aria-activedescendant');
     expect(active).toBeTruthy();
+  });
+
+  describe('open-change reasons', () => {
+    function openSelect(multiple?: boolean) {
+      const spy = vi.fn<SetOpen>();
+      const view = render(
+        <Harness defaultOpen multiple={multiple} onOpenChange={spy} />
+      );
+      return { ...view, spy, trigger: view.getByRole('combobox') };
+    }
+
+    it('asks once on Escape', () => {
+      const { spy, trigger } = openSelect();
+      fireEvent.keyDown(trigger, { key: 'Escape' });
+      expect(requests(spy)).toEqual([[false, 'escape']]);
+    });
+
+    it('reports Tab as focus', () => {
+      const { spy, trigger } = openSelect();
+      fireEvent.keyDown(trigger, { key: 'Tab' });
+      expect(requests(spy)).toEqual([[false, 'focus']]);
+    });
+
+    it('reports an outside press', () => {
+      const { spy } = openSelect();
+      fireEvent.pointerDown(document.body);
+      expect(requests(spy)).toEqual([[false, 'outside-press']]);
+    });
+
+    it('reports a single choice as item-select', () => {
+      const { spy, getByText } = openSelect();
+      fireEvent.click(getByText('Banana'));
+      expect(requests(spy)).toEqual([[false, 'item-select']]);
+    });
+
+    it('makes no request for a choice in multiple mode', () => {
+      const { spy, getByText } = openSelect(true);
+      fireEvent.click(getByText('Banana'));
+      expect(requests(spy)).toEqual([]);
+    });
   });
 });

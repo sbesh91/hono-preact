@@ -1,12 +1,11 @@
 // packages/ui/src/dismiss-stack.ts
 import type { RefObject } from 'preact';
-
-export type DismissReason = 'escape' | 'outside-press';
+import type { OpenChangeDetails } from './open-change.js';
 
 export interface DismissLayer {
   // Optional tree identity. A layer with a parentId coordinates with its
   // ancestors/descendants for outside-press (whole-tree dismissal). Layers with
-  // no id are single-node trees (Popover, Tooltip), preserving prior behavior.
+  // no id are single-node trees (Popover), preserving prior behavior.
   id?: string;
   parentId?: string | null;
   // Elements considered "inside" this layer. A pointerdown within any of them
@@ -14,7 +13,7 @@ export interface DismissLayer {
   refs: Array<RefObject<HTMLElement | null>>;
   escape: boolean;
   outsidePress: boolean;
-  onDismiss: (reason: DismissReason) => void;
+  onDismiss: (details: OpenChangeDetails) => void;
 }
 
 const stack: DismissLayer[] = [];
@@ -25,7 +24,10 @@ function onKeyDown(event: KeyboardEvent) {
   if (event.key !== 'Escape') return;
   for (let i = stack.length - 1; i >= 0; i--) {
     if (stack[i].escape) {
-      stack[i].onDismiss('escape');
+      // Handled here: an enclosing <dialog> or a part's own key handler must
+      // not act on the same press.
+      event.preventDefault();
+      stack[i].onDismiss({ reason: 'escape', event });
       return;
     }
   }
@@ -65,7 +67,7 @@ function onPointerDown(event: Event) {
     if (inside) return;
 
     // Outside the whole tree: dismiss the root (which unmounts the subtree).
-    root.onDismiss('outside-press');
+    root.onDismiss({ reason: 'outside-press', event });
     return;
   }
 }

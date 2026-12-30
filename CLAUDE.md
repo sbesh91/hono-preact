@@ -77,6 +77,8 @@ A real deploy applies the DO migration itself, so **no manual seeding is needed*
 
 ## PR workflow
 
+When development work is finished (the pre-push verification above passes), always push the branch and open a pull request. This is standing permission to do both; do not ask first. Merging and force-pushing still need an explicit go-ahead.
+
 Any time a PR is opened, immediately run a deep PR review as the first follow-up step (before any other post-open work). A `PostToolUse` hook (`.claude/hooks/pr-review-reminder.sh`) injects this reminder after a successful `gh pr create`.
 
 The review checklist is canonical in [`REVIEW.md`](REVIEW.md) at the repo root. It reviews from a seasoned framework-developer stance across six lenses (performance, maintainability, effective testing, modularity, bundle size, effective use of web platform features) plus the repo-specific must-checks: replacement parity, cross-cutting concerns end-to-end (a silently dropped auth/permission middleware layer is a P0 that blocks merge), the public-API/breaking-change surface (including breaking changes invisible in the export-surface diff), and docs sync. Follow `REVIEW.md` for every review, and edit it (not this section) when the criteria change.

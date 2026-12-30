@@ -10,6 +10,8 @@ import {
   MenuRadioGroup,
   MenuRadioItem,
 } from '../menu/menu.js';
+import { requests } from './open-change-helpers.js';
+import type { SetOpen } from '../open-change.js';
 
 afterEach(cleanup);
 
@@ -82,5 +84,26 @@ describe('Menu checkable items', () => {
     await act(async () => {});
     fireEvent.click(getByText('Large'));
     expect(onValueChange).toHaveBeenCalledWith('lg');
+  });
+
+  it.each(['Bold', 'Small'])('choosing %s asks to close', async (label) => {
+    const onOpenChange = vi.fn<SetOpen>();
+    const { getByText } = render(
+      <MenuRoot defaultOpen onOpenChange={onOpenChange}>
+        <MenuTrigger>Open</MenuTrigger>
+        <MenuPositioner>
+          <MenuPopup>
+            <MenuCheckboxItem>Bold</MenuCheckboxItem>
+            <MenuRadioGroup>
+              <MenuRadioItem value="sm">Small</MenuRadioItem>
+            </MenuRadioGroup>
+          </MenuPopup>
+        </MenuPositioner>
+      </MenuRoot>
+    );
+    await act(async () => {});
+    fireEvent.click(getByText(label));
+    expect(requests(onOpenChange)).toEqual([[false, 'item-select']]);
+    expect(onOpenChange.mock.calls[0][1].event.type).toBe('click');
   });
 });

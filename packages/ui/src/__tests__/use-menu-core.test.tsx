@@ -3,8 +3,14 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, cleanup, act } from '@testing-library/preact';
 import { useMenuCore, type UseMenuCoreOptions } from '../menu/use-menu-core.js';
 import type { MenuContextValue } from '../menu/context.js';
+import type { OpenChangeDetails } from '../open-change.js';
 
 afterEach(cleanup);
+
+const CHOSEN: OpenChangeDetails = {
+  reason: 'item-select',
+  event: new Event('click'),
+};
 
 const BASE: UseMenuCoreOptions = {
   side: 'bottom',
@@ -28,17 +34,23 @@ function renderCore(opts: UseMenuCoreOptions) {
 }
 
 describe('useMenuCore', () => {
-  it('closeAll defaults to setOpen(false)', () => {
-    const { cap, utils } = renderCore({ ...BASE, defaultOpen: true });
+  it('closeAll defaults to closing this menu with the given details', () => {
+    const onOpenChange = vi.fn();
+    const { cap, utils } = renderCore({
+      ...BASE,
+      defaultOpen: true,
+      onOpenChange,
+    });
     expect(cap.ctx.open).toBe(true);
-    act(() => cap.ctx.closeAll());
+    act(() => cap.ctx.closeAll(CHOSEN));
     expect(utils.getByTestId('open').textContent).toBe('false');
+    expect(onOpenChange.mock.calls).toEqual([[false, CHOSEN]]);
   });
 
   it('uses an injected closeAll instead of the default', () => {
     const closeAll = vi.fn();
     const { cap, utils } = renderCore({ ...BASE, defaultOpen: true, closeAll });
-    act(() => cap.ctx.closeAll());
+    act(() => cap.ctx.closeAll(CHOSEN));
     expect(closeAll).toHaveBeenCalledTimes(1);
     // open is unchanged: the injected closeAll did not touch our state
     expect(utils.getByTestId('open').textContent).toBe('true');
@@ -58,7 +70,9 @@ describe('useMenuCore', () => {
     const { openAt, getAnchorRect } = cap.ctx;
     expect(openAt).toBeTypeOf('function');
     expect(getAnchorRect).toBeTypeOf('function');
-    act(() => openAt?.(10, 20));
+    act(() =>
+      openAt?.(new MouseEvent('contextmenu', { clientX: 10, clientY: 20 }))
+    );
     expect(utils.getByTestId('open').textContent).toBe('true');
     expect(cap.ctx.pendingEdgeRef.current).toBe('first');
     expect(getAnchorRect?.()).toMatchObject({

@@ -1,9 +1,9 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'preact/hooks';
 
-interface UseControllableStateOptions<T> {
+interface UseControllableStateOptions<T, Details extends unknown[]> {
   value?: T; // controlled; when defined the component is controlled
   defaultValue: T; // uncontrolled initial value
-  onChange?: (value: T) => void;
+  onChange?: (value: T, ...details: Details) => void;
 }
 
 // A controlled/uncontrolled state hook. When `value` is provided the hook is
@@ -13,9 +13,11 @@ interface UseControllableStateOptions<T> {
 // on it without re-subscribing. The mode is assumed fixed for the component's
 // lifetime: switching controlled <-> uncontrolled does not re-seed internal
 // state (matches typical usage and React's own controllable-state hooks).
-export function useControllableState<T>(
-  opts: UseControllableStateOptions<T>
-): [T, (next: T) => void] {
+// Arguments after the value go to `onChange` untouched, so a caller can say why
+// the value changes.
+export function useControllableState<T, Details extends unknown[] = []>(
+  opts: UseControllableStateOptions<T, Details>
+): [T, (next: T, ...details: Details) => void] {
   const { value, defaultValue, onChange } = opts;
   const isControlled = value !== undefined;
 
@@ -33,9 +35,9 @@ export function useControllableState<T>(
   // `value !== undefined` narrows `T | undefined` to `T`, so no cast is needed.
   const current = value !== undefined ? value : internal;
 
-  const setValue = useCallback((next: T) => {
+  const setValue = useCallback((next: T, ...details: Details) => {
     if (!isControlledRef.current) setInternal(next);
-    onChangeRef.current?.(next);
+    onChangeRef.current?.(next, ...details);
   }, []);
 
   return [current, setValue];

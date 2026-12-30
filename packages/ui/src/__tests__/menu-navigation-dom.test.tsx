@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, cleanup, fireEvent, act } from '@testing-library/preact';
 import {
   MenuRoot,
@@ -8,12 +8,14 @@ import {
   MenuPopup,
   MenuItem,
 } from '../menu/menu.js';
+import { requests } from './open-change-helpers.js';
+import type { SetOpen } from '../open-change.js';
 
 afterEach(cleanup);
 
-function Harness() {
+function Harness({ onOpenChange }: { onOpenChange?: SetOpen }) {
   return (
-    <MenuRoot defaultOpen>
+    <MenuRoot defaultOpen onOpenChange={onOpenChange}>
       <MenuTrigger>Open</MenuTrigger>
       <MenuPositioner>
         <MenuPopup>
@@ -72,5 +74,24 @@ describe('Menu navigation', () => {
     fireEvent.keyDown(getByText('Open'), { key: 'ArrowUp' });
     await act(async () => {});
     expect(document.activeElement).toBe(getByText('Paste'));
+  });
+
+  it.each([
+    ['Tab', 'focus'],
+    ['Escape', 'escape'],
+  ])('%s asks to close with %s', async (key, reason) => {
+    const spy = vi.fn<SetOpen>();
+    const { getByText } = render(<Harness onOpenChange={spy} />);
+    await act(async () => {});
+    fireEvent.keyDown(getByText('Cut'), { key });
+    expect(requests(spy)).toEqual([[false, reason]]);
+  });
+
+  it('an outside press asks to close', async () => {
+    const spy = vi.fn<SetOpen>();
+    render(<Harness onOpenChange={spy} />);
+    await act(async () => {});
+    fireEvent.pointerDown(document.body);
+    expect(requests(spy)).toEqual([[false, 'outside-press']]);
   });
 });

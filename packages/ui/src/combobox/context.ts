@@ -1,6 +1,7 @@
 // packages/ui/src/combobox/context.ts
 import { createContext, type RefObject } from 'preact';
 import { useContext } from 'preact/hooks';
+import type { SetOpen } from '../open-change.js';
 import type { Side, Align } from '../use-position.js';
 import type { OptionEntry } from '../listbox/selection.js';
 
@@ -11,15 +12,15 @@ export type AutocompleteMode = 'none' | 'list' | 'both';
 // value handling stays in one typed place (mirrors Select).
 export interface ComboboxContextValue {
   open: boolean;
-  setOpen: (open: boolean) => void;
+  setOpen: SetOpen;
   multiple: boolean;
   inputValue: string; // the typed query (never the inline completion)
   setInputValue: (v: string) => void;
   autocomplete: AutocompleteMode;
   // selection
   isSelected: (optionValue: unknown) => boolean;
-  selectOption: (optionValue: unknown) => void; // commit + input/open side effects
-  createOption: () => void; // route to onCreate + input/open side effects
+  selectOption: (optionValue: unknown) => void; // commit + input side effects
+  createOption: () => void; // route to onCreate + input side effects
   hasOnCreate: boolean;
   registerOption: (id: string, value: unknown, label: string) => () => void;
   selectedItems: () => OptionEntry[];
@@ -31,7 +32,7 @@ export interface ComboboxContextValue {
   optionCount: number;
   clear: () => void; // reset value + input
   // revert the input text to the committed value's label (or '' for multiple);
-  // used when dismissing without a fresh selection (outside-press, Tab, Escape)
+  // used by Escape on a closed popup
   revertInput: () => void;
   // navigation / active descendant
   activeId: string | null;
@@ -43,6 +44,9 @@ export interface ComboboxContextValue {
   anchorRef: RefObject<HTMLElement | null>;
   triggerRef: RefObject<HTMLElement | null>;
   clearRef: RefObject<HTMLElement | null>;
+  // True while the Trigger focuses the input: the Trigger has made its own
+  // request, so that focus must not make another.
+  triggerFocusRef: RefObject<boolean>;
   floatingRef: RefObject<HTMLElement | null>;
   listboxRef: RefObject<HTMLElement | null>;
   inputId: string;

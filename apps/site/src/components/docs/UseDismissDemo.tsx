@@ -1,4 +1,4 @@
-import { useDismiss, type DismissReason } from 'hono-preact-ui';
+import { useDismiss, type OpenChangeReason } from 'hono-preact-ui';
 import { useRef, useState } from 'preact/hooks';
 
 // A panel registered with the dismissal stack. Pressing Escape or clicking
@@ -7,13 +7,13 @@ import { useRef, useState } from 'preact/hooks';
 export function UseDismissDemo() {
   const ref = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
-  const [reason, setReason] = useState<DismissReason | null>(null);
+  const [reason, setReason] = useState<OpenChangeReason | null>(null);
 
   useDismiss({
     enabled: open,
     refs: [ref],
-    onDismiss: (r) => {
-      setReason(r);
+    onDismiss: (details) => {
+      setReason(details.reason);
       setOpen(false);
     },
   });

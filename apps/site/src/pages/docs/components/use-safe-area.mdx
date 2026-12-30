@@ -69,20 +69,20 @@ interface UseSafeAreaOptions {
   enabled: boolean; // typically the open state of a hover-driven element
   anchorRef: RefObject<HTMLElement>; // the trigger the corridor starts from
   floatingRef: RefObject<HTMLElement>; // the floating element it points at
-  onClose: () => void; // pointer left the safe region and the grace lapsed
+  onClose: (event: PointerEvent) => void; // pointer left the safe region and the grace lapsed
   graceMs?: number; // close grace after leaving the safe region, default 300
 }
 ```
 
 ## Options
 
-| Option        | Type                     | Default | Notes                                                                                                 |
-| ------------- | ------------------------ | ------- | ----------------------------------------------------------------------------------------------------- |
-| `enabled`     | `boolean`                | none    | Watch the pointer only while the element is open.                                                     |
-| `anchorRef`   | `RefObject<HTMLElement>` | none    | The trigger the corridor starts from.                                                                 |
-| `floatingRef` | `RefObject<HTMLElement>` | none    | The floating element the corridor points at.                                                          |
-| `onClose`     | `() => void`             | none    | Called after the pointer leaves the safe region and the grace period lapses.                          |
-| `graceMs`     | `number`                 | `300`   | Grace period after the pointer leaves the safe region before `onClose` fires; re-entering cancels it. |
+| Option        | Type                            | Default | Notes                                                                                                     |
+| ------------- | ------------------------------- | ------- | --------------------------------------------------------------------------------------------------------- |
+| `enabled`     | `boolean`                       | none    | Watch the pointer only while the element is open.                                                         |
+| `anchorRef`   | `RefObject<HTMLElement>`        | none    | The trigger the corridor starts from.                                                                     |
+| `floatingRef` | `RefObject<HTMLElement>`        | none    | The floating element the corridor points at.                                                              |
+| `onClose`     | `(event: PointerEvent) => void` | none    | Called after the pointer leaves the safe region and the grace period lapses, with the event that left it. |
+| `graceMs`     | `number`                        | `300`   | Grace period after the pointer leaves the safe region before `onClose` fires; re-entering cancels it.     |
 
 It injects no DOM: it listens to `pointermove` while enabled and runs a
 point-in-polygon test against the live rects of the two elements, so nothing

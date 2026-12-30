@@ -7,6 +7,7 @@ import {
   type TargetedMouseEvent,
 } from 'preact';
 import { renderElement, type RenderProp } from '../render-element.js';
+import type { OpenChangeDetails } from '../open-change.js';
 import type { PositioningProps } from '../use-position.js';
 import { MenuContext, useMenuContext } from '../menu/context.js';
 import { useMenuCore } from '../menu/use-menu-core.js';
@@ -14,7 +15,7 @@ import { useMenuCore } from '../menu/use-menu-core.js';
 export interface ContextMenuRootProps extends PositioningProps {
   open?: boolean;
   defaultOpen?: boolean;
-  onOpenChange?: (open: boolean) => void;
+  onOpenChange?: (open: boolean, details: OpenChangeDetails) => void;
   loop?: boolean;
   typeahead?: boolean;
   children?: ComponentChildren;
@@ -58,7 +59,7 @@ export function ContextMenuTrigger(props: ContextMenuTriggerProps): VNode {
   const handleContextMenu = (event: TargetedMouseEvent<HTMLDivElement>) => {
     onContextMenu?.(event);
     event.preventDefault(); // suppress the native context menu
-    ctx.openAt?.(event.clientX, event.clientY);
+    ctx.openAt?.(event);
   };
 
   return renderElement<{ open: boolean }>({

@@ -347,7 +347,7 @@ export declare function ContextMenuRoot(props: ContextMenuRootProps): VNode<impo
 export interface ContextMenuRootProps extends PositioningProps {
     open?: boolean;
     defaultOpen?: boolean;
-    onOpenChange?: (open: boolean) => void;
+    onOpenChange?: (open: boolean, details: OpenChangeDetails) => void;
     loop?: boolean;
     typeahead?: boolean;
     children?: ComponentChildren;
@@ -430,7 +430,6 @@ export type DialogPopupProps = {
         open: boolean;
     }>;
     'aria-label'?: string;
-    closeOnBackdropClick?: boolean;
     children?: ComponentChildren;
 } & Omit<HTMLAttributes<HTMLDialogElement>, 'children'>;
 ```
@@ -450,7 +449,7 @@ export declare function DialogRoot(props: DialogRootProps): VNode<import("preact
 export interface DialogRootProps {
     open?: boolean;
     defaultOpen?: boolean;
-    onOpenChange?: (open: boolean) => void;
+    onOpenChange?: (open: boolean, details: OpenChangeDetails) => void;
     children?: ComponentChildren;
 }
 ```
@@ -485,12 +484,6 @@ export type DialogTriggerProps = {
     }>;
     children?: ComponentChildren;
 } & Omit<HTMLAttributes<HTMLButtonElement>, 'children'>;
-```
-
-### DismissReason
-
-```ts
-export type DismissReason = 'escape' | 'outside-press';
 ```
 
 ### ListNavigation
@@ -870,7 +863,7 @@ export declare function MenuRoot(props: MenuRootProps): VNode<import("preact").A
 export interface MenuRootProps extends PositioningProps {
     open?: boolean;
     defaultOpen?: boolean;
-    onOpenChange?: (open: boolean) => void;
+    onOpenChange?: (open: boolean, details: OpenChangeDetails) => void;
     loop?: boolean;
     typeahead?: boolean;
     children?: ComponentChildren;
@@ -928,6 +921,21 @@ export interface NormalizedSelection<Value> {
     defaultValues: readonly Value[];
     onValuesChange: ((next: readonly Value[]) => void) | undefined;
 }
+```
+
+### OpenChangeDetails
+
+```ts
+export interface OpenChangeDetails {
+    reason: OpenChangeReason;
+    event: Event;
+}
+```
+
+### OpenChangeReason
+
+```ts
+export type OpenChangeReason = 'trigger' | 'hover' | 'focus' | 'input' | 'arrow-key' | 'item-select' | 'close-button' | 'outside-press' | 'escape' | 'native-close';
 ```
 
 ### OptionEntry
@@ -1085,7 +1093,7 @@ export declare function PopoverRoot(props: PopoverRootProps): VNode<import("prea
 export interface PopoverRootProps extends PositioningProps {
     open?: boolean;
     defaultOpen?: boolean;
-    onOpenChange?: (open: boolean) => void;
+    onOpenChange?: (open: boolean, details: OpenChangeDetails) => void;
     children?: ComponentChildren;
 }
 ```
@@ -1434,7 +1442,7 @@ export declare function SubmenuRoot(props: SubmenuRootProps): VNode<import("prea
 export interface SubmenuRootProps extends PositioningProps {
     open?: boolean;
     defaultOpen?: boolean;
-    onOpenChange?: (open: boolean) => void;
+    onOpenChange?: (open: boolean, details: OpenChangeDetails) => void;
     openDelay?: number;
     closeDelay?: number;
     children?: ComponentChildren;
@@ -1722,7 +1730,7 @@ export declare function TooltipRoot(props: TooltipRootProps): VNode<import("prea
 export interface TooltipRootProps extends PositioningProps {
     open?: boolean;
     defaultOpen?: boolean;
-    onOpenChange?: (open: boolean) => void;
+    onOpenChange?: (open: boolean, details: OpenChangeDetails) => void;
     openDelay?: number;
     closeDelay?: number;
     children?: ComponentChildren;
@@ -1756,7 +1764,7 @@ export interface UseDismissOptions {
     outsidePress?: boolean;
     id?: string;
     parentId?: string | null;
-    onDismiss: (reason: DismissReason) => void;
+    onDismiss: (details: OpenChangeDetails) => void;
 }
 ```
 
@@ -1794,7 +1802,6 @@ export interface UseListboxSelectionOptions<Value> {
     values: readonly Value[];
     setValues: (next: Value[]) => void;
     multiple: boolean;
-    setOpen: (open: boolean) => void;
     isValueEqual?: (a: Value, b: Value) => boolean;
     serializeValue?: (value: Value) => string;
     itemToString?: (value: Value) => string;
@@ -1874,7 +1881,7 @@ export interface UseSafeAreaOptions {
     enabled: boolean;
     anchorRef: RefObject<HTMLElement | null>;
     floatingRef: RefObject<HTMLElement | null>;
-    onClose: () => void;
+    onClose: (event: PointerEvent) => void;
     graceMs?: number;
 }
 ```
@@ -1944,9 +1951,10 @@ declare const toast: typeof toastFn & {
 ### useControllableState
 
 ```ts
-export declare function useControllableState<T>(opts: UseControllableStateOptions<T>): [
+export declare function useControllableState<T, Details extends unknown[] = [
+]>(opts: UseControllableStateOptions<T, Details>): [
     T,
-    (next: T) => void
+    (next: T, ...details: Details) => void
 ];
 ```
 
@@ -2164,7 +2172,7 @@ export type AnyRef<T> = Ref<T | null> | null | undefined;
 ```ts
 export interface ComboboxContextValue {
     open: boolean;
-    setOpen: (open: boolean) => void;
+    setOpen: SetOpen;
     multiple: boolean;
     inputValue: string;
     setInputValue: (v: string) => void;
@@ -2186,6 +2194,7 @@ export interface ComboboxContextValue {
     anchorRef: RefObject<HTMLElement | null>;
     triggerRef: RefObject<HTMLElement | null>;
     clearRef: RefObject<HTMLElement | null>;
+    triggerFocusRef: RefObject<boolean>;
     floatingRef: RefObject<HTMLElement | null>;
     listboxRef: RefObject<HTMLElement | null>;
     inputId: string;
@@ -2206,7 +2215,7 @@ export interface ComboboxContextValue {
 export interface ComboboxRootOwnProps extends PositioningProps {
     open?: boolean;
     defaultOpen?: boolean;
-    onOpenChange?: (open: boolean) => void;
+    onOpenChange?: (open: boolean, details: OpenChangeDetails) => void;
     inputValue?: string;
     defaultInputValue?: string;
     onInputChange?: (value: string) => void;
@@ -2227,7 +2236,7 @@ export interface ComboboxRootOwnProps extends PositioningProps {
 ```ts
 export interface DialogContextValue {
     open: boolean;
-    setOpen: (open: boolean) => void;
+    setOpen: SetOpen;
     dialogRef: RefObject<HTMLDialogElement | null>;
     triggerId: string;
     popupId: string;
@@ -2266,8 +2275,8 @@ export interface ListboxContextValue {
 ```ts
 export interface MenuContextValue {
     open: boolean;
-    setOpen: (open: boolean) => void;
-    closeAll: () => void;
+    setOpen: SetOpen;
+    closeAll: (details: OpenChangeDetails) => void;
     dismissId: string;
     parentDismissId: string | null;
     anchorRef: RefObject<HTMLElement | null>;
@@ -2284,7 +2293,7 @@ export interface MenuContextValue {
     loop: boolean;
     typeahead: boolean;
     getAnchorRect?: ClientRectGetter;
-    openAt?: (x: number, y: number) => void;
+    openAt?: (event: MouseEvent) => void;
 }
 ```
 
@@ -2325,7 +2334,7 @@ type PartProps<E extends HTMLElement, State = Record<never, never>> = {
 ```ts
 export interface PopoverContextValue {
     open: boolean;
-    setOpen: (open: boolean) => void;
+    setOpen: SetOpen;
     anchorRef: RefObject<HTMLElement | null>;
     floatingRef: RefObject<HTMLElement | null>;
     popupRef: RefObject<HTMLElement | null>;
@@ -2374,7 +2383,7 @@ interface RenderElementOptions<State> {
 ```ts
 export interface SelectContextValue {
     open: boolean;
-    setOpen: (open: boolean) => void;
+    setOpen: SetOpen;
     multiple: boolean;
     isSelected: (optionValue: unknown) => boolean;
     toggle: (optionValue: unknown) => void;
@@ -2403,7 +2412,7 @@ export interface SelectContextValue {
 export interface SelectRootOwnProps extends PositioningProps {
     open?: boolean;
     defaultOpen?: boolean;
-    onOpenChange?: (open: boolean) => void;
+    onOpenChange?: (open: boolean, details: OpenChangeDetails) => void;
     name?: string;
     disabled?: boolean;
     required?: boolean;
@@ -2413,19 +2422,25 @@ export interface SelectRootOwnProps extends PositioningProps {
 }
 ```
 
+### SetOpen
+
+```ts
+export type SetOpen = (open: boolean, details: OpenChangeDetails) => void;
+```
+
 ### SubmenuContextValue
 
 ```ts
 interface SubmenuContextValue {
     menuCtx: MenuContextValue;
     open: boolean;
-    setOpen: (open: boolean) => void;
+    setOpen: SetOpen;
     triggerId: string;
     popupId: string;
     anchorRef: RefObject<HTMLElement | null>;
     floatingRef: RefObject<HTMLElement | null>;
     pendingEdgeRef: RefObject<'first' | 'last'>;
-    scheduleOpen: () => void;
+    scheduleOpen: (event: Event) => void;
     cancelOpen: () => void;
     closeDelay: number;
 }
@@ -2444,8 +2459,8 @@ export interface ToastItemContextValue {
 ```ts
 export interface TooltipContextValue {
     open: boolean;
-    scheduleOpen: () => void;
-    setOpenImmediate: (open: boolean) => void;
+    scheduleOpen: (event: Event) => void;
+    setOpenImmediate: SetOpen;
     cancelPending: () => void;
     anchorRef: RefObject<HTMLElement | null>;
     floatingRef: RefObject<HTMLElement | null>;
@@ -2460,10 +2475,10 @@ export interface TooltipContextValue {
 ### UseControllableStateOptions
 
 ```ts
-interface UseControllableStateOptions<T> {
+interface UseControllableStateOptions<T, Details extends unknown[]> {
     value?: T;
     defaultValue: T;
-    onChange?: (value: T) => void;
+    onChange?: (value: T, ...details: Details) => void;
 }
 ```
 

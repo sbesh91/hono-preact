@@ -30,6 +30,15 @@ describe('useControllableState', () => {
     expect(onChange).toHaveBeenCalledWith(false);
   });
 
+  it('forwards extra setter arguments to onChange', () => {
+    const onChange = vi.fn();
+    const { result } = renderHook(() =>
+      useControllableState<boolean, [string]>({ defaultValue: false, onChange })
+    );
+    act(() => result.current[1](true, 'why'));
+    expect(onChange).toHaveBeenCalledWith(true, 'why');
+  });
+
   it('returns a stable setter across renders', () => {
     const { result, rerender } = renderHook(() =>
       useControllableState<number>({ defaultValue: 0 })
