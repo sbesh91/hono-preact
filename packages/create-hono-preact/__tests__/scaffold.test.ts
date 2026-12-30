@@ -39,6 +39,7 @@ function listAllFiles(dir: string, base = dir): string[] {
   return out;
 }
 
+const version = '1.2.3';
 const allFeatures = listLayers(join(templatesRoot, 'feature')).map(
   (f) => f.name
 );
@@ -48,7 +49,7 @@ describe('scaffold', () => {
     const target = join(workDir, 'cf');
     await scaffold(
       target,
-      { adapter: 'cloudflare', features: [] },
+      { adapter: 'cloudflare', features: [], version },
       templatesRoot
     );
     expect(existsSync(join(target, 'wrangler.jsonc'))).toBe(true);
@@ -70,11 +71,25 @@ describe('scaffold', () => {
 
   it('node: writes node devDeps and start script, no wrangler.jsonc', async () => {
     const target = join(workDir, 'nd');
-    await scaffold(target, { adapter: 'node', features: [] }, templatesRoot);
+    await scaffold(
+      target,
+      { adapter: 'node', features: [], version },
+      templatesRoot
+    );
     expect(existsSync(join(target, 'wrangler.jsonc'))).toBe(false);
     const pkg = readPkg(target);
     expect(pkg.devDependencies).not.toHaveProperty('wrangler');
     expect(pkg.scripts).toHaveProperty('start');
+  });
+
+  it("pins hono-preact to the CLI version's minor", async () => {
+    const target = join(workDir, 'pin');
+    await scaffold(
+      target,
+      { adapter: 'node', features: [], version },
+      templatesRoot
+    );
+    expect(readPkg(target).dependencies['hono-preact']).toBe('^1.2.0');
   });
 
   // An app's manifest is the app's own: it lists what the app uses, and
@@ -84,7 +99,7 @@ describe('scaffold', () => {
     ['cloudflare', ['@cloudflare/vite-plugin', 'wrangler']],
   ] as const)('%s: lists only what the app uses', async (adapter, extra) => {
     const target = join(workDir, `deps-${adapter}`);
-    await scaffold(target, { adapter, features: [] }, templatesRoot);
+    await scaffold(target, { adapter, features: [], version }, templatesRoot);
     const pkg = readPkg(target);
     expect(
       Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).sort()
@@ -97,7 +112,7 @@ describe('scaffold', () => {
     const target = join(workDir, 'ui');
     await scaffold(
       target,
-      { adapter: 'node', features: ['ui'] },
+      { adapter: 'node', features: ['ui'], version },
       templatesRoot
     );
     const pkg = readPkg(target);
@@ -109,7 +124,11 @@ describe('scaffold', () => {
 
   it('without ui: home.tsx has no hono-preact-ui import', async () => {
     const target = join(workDir, 'noui');
-    await scaffold(target, { adapter: 'node', features: [] }, templatesRoot);
+    await scaffold(
+      target,
+      { adapter: 'node', features: [], version },
+      templatesRoot
+    );
     const home = readFileSync(join(target, 'src', 'pages', 'home.tsx'), 'utf8');
     expect(home).not.toContain('hono-preact-ui');
   });
@@ -118,7 +137,7 @@ describe('scaffold', () => {
     const target = join(workDir, 'my-app');
     await scaffold(
       target,
-      { adapter: 'cloudflare', features: [] },
+      { adapter: 'cloudflare', features: [], version },
       templatesRoot
     );
     expect(readPkg(target).name).toBe('my-app');
@@ -141,7 +160,7 @@ describe('scaffold', () => {
     const target = join(workDir, 'placeholder-check');
     await scaffold(
       target,
-      { adapter: 'cloudflare', features: allFeatures },
+      { adapter: 'cloudflare', features: allFeatures, version },
       templatesRoot
     );
     expect(existsSync(join(target, 'template.json'))).toBe(false);
