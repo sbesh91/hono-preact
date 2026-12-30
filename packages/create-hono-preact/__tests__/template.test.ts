@@ -67,12 +67,11 @@ describe('substituteName', () => {
     expect(readme).not.toContain('{{name}}');
   });
 
-  it('replaces {{name_underscore}} with the hyphen-to-underscore form', async () => {
+  it('replaces {{name}} in wrangler.jsonc', async () => {
     await copyTemplate(fixture, target);
     await substituteName(target, 'my-cool-app');
     const wrangler = readFileSync(join(target, 'wrangler.jsonc'), 'utf8');
     expect(wrangler).toContain('"name": "my-cool-app"');
-    expect(wrangler).toContain('"main": "dist/my_cool_app/index.js"');
   });
 
   it('replaces {{name}} in nested source files', async () => {

@@ -261,7 +261,7 @@ On Node, rooms fan out within a single process. Each Cloudflare Worker request i
 
 ## Cloudflare setup
 
-Rooms on Cloudflare run inside a Durable Object. The framework provides and re-exports the `HonoPreactRealtimeDO` class from the generated worker entry; you only need to declare the binding and migration in `wrangler.jsonc`. Apps scaffolded with the Cloudflare template get this pre-wired.
+Rooms on Cloudflare run inside a Durable Object. The framework provides and re-exports the `HonoPreactRealtimeDO` class from the generated worker entry; you only need to declare the binding and migration in `wrangler.jsonc`. In a scaffolded app they are already there, commented out.
 
 Add these two fields to `wrangler.jsonc`:
 

@@ -264,5 +264,20 @@ describe.each(CELLS)('packed-package smoke: $adapter app, $pm', (cell) => {
     it('ships a client module graph that loads', async () => {
       await expectBootGraphLoads(port, 1);
     });
+
+    it.runIf(adapter === 'cloudflare')(
+      'deploys with a plain `wrangler deploy`',
+      () => {
+        // Run wrangler itself, not the script: a package manager that dropped
+        // `--dry-run` would deploy for real.
+        const out = execFileSync(
+          join(app, 'node_modules/.bin/wrangler'),
+          ['deploy', '--dry-run'],
+          { cwd: app, encoding: 'utf8', stdio: 'pipe', env: userEnv({}) }
+        );
+        expect(out).toContain('env.ASSETS');
+      },
+      60_000
+    );
   });
 });

@@ -94,7 +94,6 @@ Runs `vite preview`, which serves the production build through `workerd` again.
 ```jsonc
 {
   "name": "your-app-name", // also names the dist/<name>/ worker directory
-  "main": "node_modules/.vite/hono-preact/server-entry.tsx",
   "compatibility_date": "2026-02-22",
   "compatibility_flags": ["nodejs_compat"],
   "assets": {
@@ -104,8 +103,8 @@ Runs `vite preview`, which serves the production build through `workerd` again.
 }
 ```
 
-`main` points at the server entry the framework generates into the Vite cache
-directory; the framework writes that file before the build starts. `assets`
+There is no `main`: the adapter points Cloudflare's plugin at the server entry
+the framework generates. If you set `main`, yours is used. `assets`
 points at the client build output; `assets.binding` exposes those files to the
 Worker as `env.ASSETS`, which the framework reads at render time to emit
 `modulepreload` hints for the client entry's boot chunks. No `run_worker_first` list is needed: the
@@ -120,9 +119,10 @@ asset upload.
 npm run deploy
 ```
 
-This runs `wrangler deploy` against the generated config in the Worker output
-directory (`dist/hono_preact/wrangler.json`), which references the built Worker
-and the `dist/client/` assets. Run `npm run build` first so the output exists.
+This runs `wrangler deploy`. The build tells wrangler to use the config it
+generated in the Worker output directory, which references the built Worker and
+the `dist/client/` assets. Run `npm run build` first: `wrangler.jsonc` on its own
+does not name an entry.
 
 ## Node.js
 
