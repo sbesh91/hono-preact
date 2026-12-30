@@ -1,5 +1,7 @@
 import { useComputed, useSignal } from '@preact/signals';
 import type { ReadonlySignal } from '@preact/signals';
+import type { ActionRef } from '../action.js';
+import { toInternalActionRef } from './action-ref.js';
 
 /**
  * How a reader hook should match store entries for the action it was given.
@@ -43,15 +45,18 @@ export type StubKey = {
  * mirrored values are two primitive strings and a boolean, so a fresh stub
  * object literal per render is a no-op write.
  */
-export function useStubKey(
-  stub: { __module?: string; __action?: string } | undefined
+export function useStubKey<TPayload, TResult>(
+  given: ActionRef<TPayload, TResult, never> | undefined
 ): ReadonlySignal<StubKey> {
-  const module = useSignal<string | undefined>(stub?.__module);
-  const action = useSignal<string | undefined>(stub?.__action);
-  const given = useSignal<boolean>(stub !== undefined);
+  // Typed as possibly missing: see `StubKey`.
+  const stub: { __module?: string; __action?: string } | undefined =
+    given && toInternalActionRef(given);
+  const module = useSignal(stub?.__module);
+  const action = useSignal(stub?.__action);
+  const named = useSignal(stub !== undefined);
   module.value = stub?.__module;
   action.value = stub?.__action;
-  given.value = stub !== undefined;
+  named.value = stub !== undefined;
 
   return useComputed(() => {
     const m = module.value;
@@ -60,6 +65,6 @@ export function useStubKey(
       m !== undefined && a !== undefined
         ? { __module: m, __action: a }
         : undefined;
-    return { ref, unmatchable: given.value && ref === undefined };
+    return { ref, unmatchable: named.value && ref === undefined };
   });
 }

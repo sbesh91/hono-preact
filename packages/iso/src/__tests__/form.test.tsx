@@ -10,34 +10,20 @@ import {
 import { renderToString } from 'preact-render-to-string';
 import { Form } from '../form.js';
 import { makeActionRef } from '../action.js';
-import type { ActionRef } from '../action.js';
+import { toInternalActionRef } from '../internal/action-ref.js';
 import { FORM_MODULE_FIELD, FORM_ACTION_FIELD } from '../internal/contract.js';
 import {
   clearLastActionResult,
   getLastActionResult,
 } from '../internal/action-result-store.js';
 
-function makeStub(): ActionRef<{ text: string }, { id: number }, never> {
-  const stub = (async () => ({ id: 1 })) as unknown as ActionRef<
-    { text: string },
-    { id: number },
-    never
-  >;
-  (
-    stub as unknown as {
-      __module: string;
-      __action: string;
-      useAction: unknown;
-    }
-  ).__module = 'pages/test.server';
-  (
-    stub as unknown as {
-      __module: string;
-      __action: string;
-      useAction: unknown;
-    }
-  ).__action = 'submit';
-  return stub;
+function makeStub() {
+  return toInternalActionRef(
+    makeActionRef<{ text: string }, { id: number }>(async () => ({ id: 1 }), {
+      __module: 'pages/test.server',
+      __action: 'submit',
+    })
+  );
 }
 
 afterEach(() => {
