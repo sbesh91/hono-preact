@@ -3,13 +3,7 @@
 // usage and welcome copy in sync with base/src/pages/home.tsx (a parity test
 // in __tests__/scaffold.test.ts guards the shared markers).
 import { definePage } from 'hono-preact';
-import {
-  DialogRoot,
-  DialogTrigger,
-  DialogPopup,
-  DialogTitle,
-  DialogClose,
-} from 'hono-preact-ui';
+import { Dialog } from 'hono-preact-ui';
 import { serverLoaders } from './home.server.js';
 
 // `.View(render)` wraps the render in the loader's error boundary and data
@@ -23,9 +17,9 @@ const HomeView = serverLoaders.default.View(({ data }) =>
       <p>
         <small>Rendered at {data.renderedAt}</small>
       </p>
-      <DialogRoot>
-        <DialogTrigger>Open dialog</DialogTrigger>
-        <DialogPopup
+      <Dialog.Root>
+        <Dialog.Trigger>Open dialog</Dialog.Trigger>
+        <Dialog.Popup
           aria-label="Demo dialog"
           style={{
             padding: '1.25rem',
@@ -34,11 +28,11 @@ const HomeView = serverLoaders.default.View(({ data }) =>
             background: 'white',
           }}
         >
-          <DialogTitle>hono-preact-ui</DialogTitle>
+          <Dialog.Title>hono-preact-ui</Dialog.Title>
           <p>This dialog is a headless component from hono-preact-ui.</p>
-          <DialogClose>Close</DialogClose>
-        </DialogPopup>
-      </DialogRoot>
+          <Dialog.Close>Close</Dialog.Close>
+        </Dialog.Popup>
+      </Dialog.Root>
       <p>
         <a href="/about">About</a>
       </p>

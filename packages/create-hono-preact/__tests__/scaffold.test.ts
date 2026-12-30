@@ -146,7 +146,7 @@ describe('scaffold', () => {
     expect(pkg.dependencies).toHaveProperty('hono-preact-ui');
     const home = readFileSync(join(target, 'src', 'pages', 'home.tsx'), 'utf8');
     expect(home).toContain("from 'hono-preact-ui'");
-    expect(home).toContain('DialogRoot');
+    expect(home).toContain('<Dialog.Root>');
   });
 
   it('without ui: home.tsx has no hono-preact-ui import', async () => {
