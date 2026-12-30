@@ -23,7 +23,8 @@ export function applyOutcomeHeaders(
 /**
  * Outcome translation for the root chain dispatched around prerender. The
  * root layer (appConfig.use) produces `redirect` or `deny`, and a loader's
- * `timeout` reaches here when it has no `errorFallback`; a `render` outcome is page-scope and must not flow through here.
+ * `timeout` reaches here when it has no `errorFallback`; a `render` outcome is
+ * page-scope and must not flow through here.
  * Defense-in-depth: surface programmer error as a 500 rather than crash.
  */
 export function translateRootOutcome(c: Context, outcome: Outcome): Response {

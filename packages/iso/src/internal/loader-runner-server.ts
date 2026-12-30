@@ -33,7 +33,7 @@ export class StreamingLoaderResult extends Error {}
  * test), dispatch its server middleware, and register any streaming
  * async-generator with the per-request streaming-SSR registry. This module is
  * loaded lazily by runLoader (a dynamic import) precisely because everything it
- * imports (createCaller, dispatchServer, streaming-SSR, the partitioner, the
+ * imports (callerFor, dispatchServer, streaming-SSR, the partitioner, the
  * request scope) is server-only: a browser loader route takes the RPC-fetch
  * path and must never bundle this code. The dynamic import resolves from the
  * server/worker bundle; the client never reaches this branch, so it never

@@ -38,10 +38,10 @@ export interface ComposedServerChain<S extends Scope> {
  * enforced, and the signal the unit runs under.
  *
  * Both handlers composed this identically; centralizing it keeps the chain
- * ordering in one place. Page-level `use` and
- * a unit's `use` are structural reads off user-defined modules, so they enter
- * as `ReadonlyArray<unknown>`; `partitionUse` validates every entry and its
- * predicates are what return the chain to typed land.
+ * ordering in one place. Page-level `use` and a unit's `use` are structural
+ * reads off user-defined modules, so they enter as `ReadonlyArray<unknown>`;
+ * `partitionUse` validates every entry and its predicates are what return the
+ * chain to typed land.
  *
  * The app tier is the reason `AppConfig['use']` admits only all-scope
  * middleware: this function folds that one array into the loader chain AND the

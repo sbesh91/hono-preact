@@ -189,8 +189,9 @@ function buildSseResponse(
  * Each yield is JSON-encoded and written as a `data:` event. If `emitResult`
  * is true and the generator's return value is defined, it is written as
  * `event: result\ndata: <json>` before the stream closes. If the generator
- * throws, an `event: error` frame is written and the stream closes cleanly. Observer lifecycle hooks (`onStart` / `onChunk` /
- * `onEnd` / `onError` / `onAbort`) fire from inside the pump.
+ * throws, an `event: error` frame is written and the stream closes cleanly.
+ * Observer lifecycle hooks (`onStart` / `onChunk` / `onEnd` / `onError` /
+ * `onAbort`) fire from inside the pump.
  */
 export function sseGeneratorResponse(
   gen: AsyncGenerator<unknown, unknown, unknown>,

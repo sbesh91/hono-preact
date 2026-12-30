@@ -118,9 +118,9 @@ function DataReader<T>({
     // loader deny: a throw from the suspended DataReader subtree escapes
     // ancestor boundaries in preact-render-to-string).
     if (errorFallback == null) throw e;
-    // Loader-local deny or timeout WITH a fallback: record the response facts and render
-    // the fallback wrapped in an Envelope carrying the deny marker, so the
-    // client seeds a coldError on hydration instead of refetching.
+    // Loader-local deny or timeout WITH a fallback: record the response facts
+    // and render the fallback wrapped in an Envelope carrying the deny marker,
+    // so the client seeds a coldError on hydration instead of refetching.
     recordServerDeny(
       isTimeout(e)
         ? { status: 504, headers: undefined }
