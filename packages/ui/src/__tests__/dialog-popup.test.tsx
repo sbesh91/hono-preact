@@ -212,6 +212,12 @@ describe('Dialog Popup close requests', () => {
     expect(requests(spy)).toEqual([]);
   });
 
+  it('leaves Escape to the IME in Safari, which ends the composition first', () => {
+    const { spy, field } = setup();
+    fireEvent.keyDown(field, { key: 'Escape', keyCode: 229 });
+    expect(requests(spy)).toEqual([]);
+  });
+
   it('asks only the inner dialog', () => {
     const outer = vi.fn<SetOpen>();
     const inner = vi.fn<SetOpen>();

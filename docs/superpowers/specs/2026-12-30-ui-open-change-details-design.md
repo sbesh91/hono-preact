@@ -98,6 +98,9 @@ handlers further along already skip a prevented event. This fixes two faults:
 - Escape in a Popover inside a Dialog asks both to close. It asks only the
   Popover.
 
+A Tooltip closes on Escape without claiming the key, so the overlay it sits in
+is asked by the same press.
+
 ### Dialog
 
 Chrome lets a page refuse only so many close requests in a row. Without other

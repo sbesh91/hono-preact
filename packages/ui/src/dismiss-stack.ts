@@ -5,7 +5,7 @@ import type { OpenChangeDetails } from './open-change.js';
 export interface DismissLayer {
   // Optional tree identity. A layer with a parentId coordinates with its
   // ancestors/descendants for outside-press (whole-tree dismissal). Layers with
-  // no id are single-node trees (Popover, Tooltip), preserving prior behavior.
+  // no id are single-node trees (Popover), preserving prior behavior.
   id?: string;
   parentId?: string | null;
   // Elements considered "inside" this layer. A pointerdown within any of them

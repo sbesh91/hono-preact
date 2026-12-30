@@ -9,7 +9,7 @@ export interface UseDismissOptions {
   refs: Array<RefObject<HTMLElement | null>>; // stable RefObjects treated as "inside"
   escape?: boolean; // default true
   outsidePress?: boolean; // default true
-  // Dismiss-tree node id for menus. Omitted = single-node layer (Popover/Tooltip).
+  // Dismiss-tree node id for menus. Omitted = single-node layer (Popover).
   id?: string;
   // Parent menu's id for submenu coordination. Omitted = tree root.
   parentId?: string | null;

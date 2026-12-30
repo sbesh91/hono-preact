@@ -7,7 +7,14 @@ import {
   type TargetedFocusEvent,
   type TargetedPointerEvent,
 } from 'preact';
-import { useCallback, useEffect, useId, useMemo, useRef } from 'preact/hooks';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from 'preact/hooks';
 import { renderElement, type RenderProp } from '../render-element.js';
 import type { OpenChangeDetails, SetOpen } from '../open-change.js';
 import { useControllableState } from '../use-controllable-state.js';
@@ -16,7 +23,6 @@ import {
   type Align,
   type PositioningProps,
 } from '../use-position.js';
-import { useDismiss } from '../use-dismiss.js';
 import { useSafeArea } from '../use-safe-area.js';
 import { Positioner } from '../positioner.js';
 import { TooltipContext, useTooltipContext } from './context.js';
@@ -216,14 +222,19 @@ export function TooltipPopup(props: TooltipPopupProps): VNode {
   const { render, children, onPointerEnter, onPointerLeave, ...rest } = props;
   const ctx = useTooltipContext('Popup');
 
-  // Escape closes; no outside-press for a tooltip.
-  useDismiss({
-    enabled: ctx.open,
-    refs: [ctx.floatingRef, ctx.anchorRef],
-    escape: true,
-    outsidePress: false,
-    onDismiss: (details) => ctx.setOpenImmediate(false, details),
-  });
+  // Escape closes the tooltip without claiming the key: a tooltip can open just
+  // because focus moved, so the overlay it sits in must still get the press.
+  // Capture, so a handler that stops the event cannot keep the tooltip open.
+  useLayoutEffect(() => {
+    if (!ctx.open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        ctx.setOpenImmediate(false, { reason: 'escape', event });
+      }
+    };
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => document.removeEventListener('keydown', onKeyDown, true);
+  }, [ctx.open, ctx.setOpenImmediate]);
 
   // While open, keep the tooltip open while the pointer rests over the trigger,
   // the popup, or the safe corridor between them; once it leaves that region,

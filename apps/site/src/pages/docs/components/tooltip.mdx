@@ -151,7 +151,8 @@ The element the tooltip describes. Binds hover and focus, wires
 Sets `data-state` and `aria-describedby` (the popup id, only while open). Opens
 after `openDelay` on a mouse `pointerenter`, immediately on `focus`; once open, it
 closes `closeDelay` after the pointer leaves the trigger, popup, and safe
-corridor, immediately on `blur`, or on Escape. A touch pointer does not open it.
+corridor, immediately on `blur`, or on Escape. Inside a Dialog or Popover, that
+Escape also reaches the overlay. A touch pointer does not open it.
 
 ### Tooltip.Positioner
 

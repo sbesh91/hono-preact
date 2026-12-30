@@ -53,15 +53,15 @@ interface UseDismissOptions {
 
 ## Options
 
-| Option         | Type                                   | Default  | Notes                                                                                    |
-| -------------- | -------------------------------------- | -------- | ---------------------------------------------------------------------------------------- |
-| `enabled`      | `boolean`                              | none     | Register only while open.                                                                |
-| `refs`         | `RefObject[]`                          | none     | Elements treated as inside (no outside-press).                                           |
-| `escape`       | `boolean`                              | `true`   | Dismiss on Escape.                                                                       |
-| `outsidePress` | `boolean`                              | `true`   | Dismiss on an outside pointer press.                                                     |
-| `id`           | `string`                               | optional | Dismiss-tree node id for nested menus; omit for a single-node layer (Popover / Tooltip). |
-| `parentId`     | `string \| null`                       | optional | Parent node's id for submenu coordination; omit at the tree root.                        |
-| `onDismiss`    | `(details: OpenChangeDetails) => void` | none     | Called with the reason and the DOM event.                                                |
+| Option         | Type                                   | Default  | Notes                                                                          |
+| -------------- | -------------------------------------- | -------- | ------------------------------------------------------------------------------ |
+| `enabled`      | `boolean`                              | none     | Register only while open.                                                      |
+| `refs`         | `RefObject[]`                          | none     | Elements treated as inside (no outside-press).                                 |
+| `escape`       | `boolean`                              | `true`   | Dismiss on Escape.                                                             |
+| `outsidePress` | `boolean`                              | `true`   | Dismiss on an outside pointer press.                                           |
+| `id`           | `string`                               | optional | Dismiss-tree node id for nested menus; omit for a single-node layer (Popover). |
+| `parentId`     | `string \| null`                       | optional | Parent node's id for submenu coordination; omit at the tree root.              |
+| `onDismiss`    | `(details: OpenChangeDetails) => void` | none     | Called with the reason and the DOM event.                                      |
 
 `OpenChangeDetails` is `{ reason, event }`. This hook reports two reasons:
 `'escape'` and `'outside-press'`. The same object is the second argument of every

@@ -7,6 +7,14 @@ import {
   TooltipPositioner,
   TooltipPopup,
 } from '../tooltip/tooltip.js';
+import { DialogRoot, DialogPopup } from '../dialog/dialog.js';
+import {
+  PopoverRoot,
+  PopoverTrigger,
+  PopoverPositioner,
+  PopoverPopup,
+} from '../popover/popover.js';
+import type { SetOpen } from '../open-change.js';
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
@@ -53,5 +61,44 @@ describe('Tooltip Positioner + Popup', () => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     });
     expect(queryByRole('tooltip')).toBeNull();
+  });
+
+  it('leaves Escape to the Dialog it sits in', () => {
+    const spy = vi.fn<SetOpen>();
+    const { getByText, queryByRole } = render(
+      <DialogRoot open onOpenChange={spy}>
+        <DialogPopup aria-label="d">
+          <Example />
+        </DialogPopup>
+      </DialogRoot>
+    );
+    fireEvent.focus(getByText('Help'));
+    expect(queryByRole('tooltip')).not.toBeNull();
+    fireEvent.keyDown(getByText('Help'), { key: 'Escape' });
+    expect(queryByRole('tooltip')).toBeNull();
+    expect(spy.mock.calls.map(([open, d]) => [open, d.reason])).toEqual([
+      [false, 'escape'],
+    ]);
+  });
+
+  it('leaves Escape to the Popover it sits in', () => {
+    const spy = vi.fn<SetOpen>();
+    const { getByText, queryByRole } = render(
+      <PopoverRoot open onOpenChange={spy}>
+        <PopoverTrigger>Pop</PopoverTrigger>
+        <PopoverPositioner>
+          <PopoverPopup aria-label="p">
+            <Example />
+          </PopoverPopup>
+        </PopoverPositioner>
+      </PopoverRoot>
+    );
+    fireEvent.focus(getByText('Help'));
+    expect(queryByRole('tooltip')).not.toBeNull();
+    fireEvent.keyDown(getByText('Help'), { key: 'Escape' });
+    expect(queryByRole('tooltip')).toBeNull();
+    expect(spy.mock.calls.map(([open, d]) => [open, d.reason])).toEqual([
+      [false, 'escape'],
+    ]);
   });
 });

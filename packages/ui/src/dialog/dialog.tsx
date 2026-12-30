@@ -207,9 +207,10 @@ export function DialogPopup(props: DialogPopupProps): VNode {
   // `cancel` events in a row, then closes the element anyway.
   const handleKeyDown = (event: TargetedKeyboardEvent<HTMLDialogElement>) => {
     onKeyDown?.(event);
-    if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) {
-      return;
-    }
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    // The IME's own Escape. Safari ends the composition before this event, so
+    // only the legacy key code 229 marks it there.
+    if (event.isComposing || event.keyCode === 229) return;
     event.preventDefault();
     requestClose('escape', event);
   };
