@@ -186,17 +186,22 @@ on checkbox / radio items) state to a render function.
 Provides open state, ids, refs, navigation config, and placement to the parts.
 Renders only its children.
 
-| Prop           | Type                               | Default    | Description                                       |
-| -------------- | ---------------------------------- | ---------- | ------------------------------------------------- |
-| `open`         | `boolean`                          | -          | Controlled open state. Pair with `onOpenChange`.  |
-| `defaultOpen`  | `boolean`                          | `false`    | Initial open state when uncontrolled.             |
-| `onOpenChange` | `(open: boolean) => void`          | -          | Called when the menu requests an open or close.   |
-| `side`         | `'top'\|'right'\|'bottom'\|'left'` | `'bottom'` | Preferred side of the trigger to place the popup. |
-| `align`        | `'start'\|'center'\|'end'`         | `'start'`  | Alignment along that side.                        |
-| `offset`       | `number`                           | `8`        | Gap in pixels between the trigger and the popup.  |
-| `loop`         | `boolean`                          | `true`     | Wrap arrow navigation at the first / last item.   |
-| `typeahead`    | `boolean`                          | `true`     | Focus items by typing their leading characters.   |
-| `children`     | `ComponentChildren`                | -          | The trigger and positioner.                       |
+| Prop           | Type                                                  | Default    | Description                                       |
+| -------------- | ----------------------------------------------------- | ---------- | ------------------------------------------------- |
+| `open`         | `boolean`                                             | -          | Controlled open state. Pair with `onOpenChange`.  |
+| `defaultOpen`  | `boolean`                                             | `false`    | Initial open state when uncontrolled.             |
+| `onOpenChange` | `(open: boolean, details: OpenChangeDetails) => void` | -          | Called when the menu requests an open or close.   |
+| `side`         | `'top'\|'right'\|'bottom'\|'left'`                    | `'bottom'` | Preferred side of the trigger to place the popup. |
+| `align`        | `'start'\|'center'\|'end'`                            | `'start'`  | Alignment along that side.                        |
+| `offset`       | `number`                                              | `8`        | Gap in pixels between the trigger and the popup.  |
+| `loop`         | `boolean`                                             | `true`     | Wrap arrow navigation at the first / last item.   |
+| `typeahead`    | `boolean`                                             | `true`     | Focus items by typing their leading characters.   |
+| `children`     | `ComponentChildren`                                   | -          | The trigger and positioner.                       |
+
+The Root reports `trigger`, `item-select`, `focus`, `escape` and
+`outside-press`. See
+[Refusing a close](/docs/components/dialog#refusing-a-close) for what each one means
+and how to say no.
 
 ### Menu.Trigger
 
@@ -357,17 +362,22 @@ Sets `data-side` and `position: absolute` with the computed offset.
 Provides a nested menu's open state and placement off a trigger row. Must be
 placed inside a `Menu.Popup`. Renders only its children.
 
-| Prop           | Type                               | Default   | Description                                                |
-| -------------- | ---------------------------------- | --------- | ---------------------------------------------------------- |
-| `open`         | `boolean`                          | -         | Controlled open state. Pair with `onOpenChange`.           |
-| `defaultOpen`  | `boolean`                          | `false`   | Initial open state when uncontrolled.                      |
-| `onOpenChange` | `(open: boolean) => void`          | -         | Called when the submenu requests an open or close.         |
-| `side`         | `'top'\|'right'\|'bottom'\|'left'` | `'right'` | Preferred side of the trigger to place the submenu.        |
-| `align`        | `'start'\|'center'\|'end'`         | `'start'` | Alignment along that side.                                 |
-| `offset`       | `number`                           | `0`       | Gap in pixels between the trigger and the submenu.         |
-| `openDelay`    | `number`                           | `100`     | Hover open delay in ms.                                    |
-| `closeDelay`   | `number`                           | `300`     | Safe-corridor grace in ms before closing on pointer leave. |
-| `children`     | `ComponentChildren`                | -         | The submenu trigger and positioner.                        |
+| Prop           | Type                                                  | Default   | Description                                                |
+| -------------- | ----------------------------------------------------- | --------- | ---------------------------------------------------------- |
+| `open`         | `boolean`                                             | -         | Controlled open state. Pair with `onOpenChange`.           |
+| `defaultOpen`  | `boolean`                                             | `false`   | Initial open state when uncontrolled.                      |
+| `onOpenChange` | `(open: boolean, details: OpenChangeDetails) => void` | -         | Called when the submenu requests an open or close.         |
+| `side`         | `'top'\|'right'\|'bottom'\|'left'`                    | `'right'` | Preferred side of the trigger to place the submenu.        |
+| `align`        | `'start'\|'center'\|'end'`                            | `'start'` | Alignment along that side.                                 |
+| `offset`       | `number`                                              | `0`       | Gap in pixels between the trigger and the submenu.         |
+| `openDelay`    | `number`                                              | `100`     | Hover open delay in ms.                                    |
+| `closeDelay`   | `number`                                              | `300`     | Safe-corridor grace in ms before closing on pointer leave. |
+| `children`     | `ComponentChildren`                                   | -         | The submenu trigger and positioner.                        |
+
+The SubmenuRoot reports `trigger`, `hover`, `arrow-key`, `focus` and `escape`.
+Choosing an item inside it, or pressing outside, asks the Root to close. See
+[Refusing a close](/docs/components/dialog#refusing-a-close) for what each one means
+and how to say no.
 
 ### Menu.SubmenuTrigger
 

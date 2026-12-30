@@ -120,17 +120,21 @@ element it renders. The Trigger, Positioner, Popup, and Arrow also expose
 Provides open state, ids, refs, timing, and placement config to the parts.
 Renders only its children.
 
-| Prop           | Type                               | Default    | Description                                                                              |
-| -------------- | ---------------------------------- | ---------- | ---------------------------------------------------------------------------------------- |
-| `open`         | `boolean`                          | -          | Controlled open state. Pair with `onOpenChange`.                                         |
-| `defaultOpen`  | `boolean`                          | `false`    | Initial open state when uncontrolled.                                                    |
-| `onOpenChange` | `(open: boolean) => void`          | -          | Called when the tooltip requests an open or close.                                       |
-| `openDelay`    | `number`                           | `600`      | Open delay in ms after the pointer enters the trigger.                                   |
-| `closeDelay`   | `number`                           | `300`      | Grace in ms before closing once the pointer leaves the trigger, popup, or safe corridor. |
-| `side`         | `'top'\|'right'\|'bottom'\|'left'` | `'top'`    | Preferred side of the anchor to place the popup.                                         |
-| `align`        | `'start'\|'center'\|'end'`         | `'center'` | Alignment along that side.                                                               |
-| `offset`       | `number`                           | `8`        | Gap in pixels between the anchor and the popup.                                          |
-| `children`     | `ComponentChildren`                | -          | The trigger and positioner.                                                              |
+| Prop           | Type                                                  | Default    | Description                                                                              |
+| -------------- | ----------------------------------------------------- | ---------- | ---------------------------------------------------------------------------------------- |
+| `open`         | `boolean`                                             | -          | Controlled open state. Pair with `onOpenChange`.                                         |
+| `defaultOpen`  | `boolean`                                             | `false`    | Initial open state when uncontrolled.                                                    |
+| `onOpenChange` | `(open: boolean, details: OpenChangeDetails) => void` | -          | Called when the tooltip requests an open or close.                                       |
+| `openDelay`    | `number`                                              | `600`      | Open delay in ms after the pointer enters the trigger.                                   |
+| `closeDelay`   | `number`                                              | `300`      | Grace in ms before closing once the pointer leaves the trigger, popup, or safe corridor. |
+| `side`         | `'top'\|'right'\|'bottom'\|'left'`                    | `'top'`    | Preferred side of the anchor to place the popup.                                         |
+| `align`        | `'start'\|'center'\|'end'`                            | `'center'` | Alignment along that side.                                                               |
+| `offset`       | `number`                                              | `8`        | Gap in pixels between the anchor and the popup.                                          |
+| `children`     | `ComponentChildren`                                   | -          | The trigger and positioner.                                                              |
+
+The Root reports `hover`, `focus` and `escape`. See
+[Refusing a close](/docs/components/dialog#refusing-a-close) for what each one means
+and how to say no.
 
 ### Tooltip.Trigger
 
