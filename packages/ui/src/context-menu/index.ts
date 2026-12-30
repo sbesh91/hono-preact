@@ -1,13 +1,14 @@
-// Same underlying parts as Menu, under ContextMenu names so examples stay
-// self-consistent (never mix Menu.Item inside ContextMenu.Root).
+// Root, Trigger and Positioner are ContextMenu's own. The rest are Menu's parts
+// under ContextMenu names so examples stay self-consistent (never mix Menu.Item
+// inside ContextMenu.Root).
 export {
   ContextMenuRoot as Root,
   ContextMenuTrigger as Trigger,
+  ContextMenuPositioner as Positioner,
   type ContextMenuRootProps as RootProps,
   type ContextMenuTriggerProps as TriggerProps,
 } from './context-menu.js';
 export {
-  MenuPositioner as Positioner,
   MenuPopup as Popup,
   MenuItem as Item,
   MenuCheckboxItem as CheckboxItem,

@@ -2,7 +2,6 @@
 import { createContext, type RefObject } from 'preact';
 import { useContext } from 'preact/hooks';
 import type { SetOpen } from '../open-change.js';
-import type { Side, Align } from '../use-position.js';
 
 export interface PopoverContextValue {
   open: boolean;
@@ -16,9 +15,6 @@ export interface PopoverContextValue {
   descriptionId: string;
   hasDescription: boolean;
   registerDescription: () => () => void;
-  side: Side;
-  align: Align;
-  offset: number;
 }
 
 export const PopoverContext = createContext<PopoverContextValue | null>(null);

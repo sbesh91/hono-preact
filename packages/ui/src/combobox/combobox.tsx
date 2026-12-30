@@ -61,7 +61,7 @@ import {
 // entirely (the escape hatch for consumers that filter server-side).
 export type ComboboxFilter = ((label: string, query: string) => boolean) | null;
 
-export interface ComboboxRootOwnProps extends PositioningProps {
+export interface ComboboxRootOwnProps {
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean, details: OpenChangeDetails) => void;
@@ -110,9 +110,6 @@ export function ComboboxRoot<Value extends {} = string>(
     required = false,
     isValueEqual,
     serializeValue,
-    side = 'bottom',
-    align = 'start',
-    offset = 8,
     loop = true,
     openOnFocus = true,
     children,
@@ -280,9 +277,6 @@ export function ComboboxRoot<Value extends {} = string>(
       required,
       loop,
       openOnFocus,
-      side,
-      align,
-      offset,
     }),
     [
       open,
@@ -308,9 +302,6 @@ export function ComboboxRoot<Value extends {} = string>(
       required,
       loop,
       openOnFocus,
-      side,
-      align,
-      offset,
     ]
   );
 
@@ -321,13 +312,20 @@ export function ComboboxRoot<Value extends {} = string>(
   );
 }
 
-export type ComboboxPositionerProps = {
+export type ComboboxPositionerProps = PositioningProps & {
   render?: RenderProp<{ side: Side; align: Align }>;
   children?: ComponentChildren;
 } & Omit<HTMLAttributes<HTMLDivElement>, 'children'>;
 
 export function ComboboxPositioner(props: ComboboxPositionerProps) {
-  const { render, children, ...rest } = props;
+  const {
+    side = 'bottom',
+    align = 'start',
+    offset = 8,
+    render,
+    children,
+    ...rest
+  } = props;
   const ctx = useComboboxContext('Positioner');
   // Anchor to the <Combobox.Anchor> field if one is rendered, else the input.
   const getAnchorRect = useCallback(
@@ -341,9 +339,9 @@ export function ComboboxPositioner(props: ComboboxPositionerProps) {
     open: ctx.open,
     anchorRef: ctx.inputRef,
     floatingRef: ctx.floatingRef,
-    side: ctx.side,
-    align: ctx.align,
-    offset: ctx.offset,
+    side,
+    align,
+    offset,
     getAnchorRect,
     mount: 'hidden',
     render,

@@ -2,17 +2,13 @@ import type { RefObject } from 'preact';
 import { useCallback, useId, useMemo, useRef, useState } from 'preact/hooks';
 import type { OpenChangeDetails, SetOpen } from '../open-change.js';
 import { useControllableState } from '../use-controllable-state.js';
-import type { Side, Align } from '../use-position.js';
 import type { MenuContextValue } from './context.js';
 
 export interface UseMenuCoreOptions {
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean, details: OpenChangeDetails) => void;
-  // Resolved values — each Root applies its own prop defaults before calling.
-  side: Side;
-  align: Align;
-  offset: number;
+  // Resolved values: each Root applies its own prop defaults before calling.
   loop: boolean;
   typeahead: boolean;
   // Default: a hook-owned close of this menu. SubmenuRoot passes parent.closeAll
@@ -45,9 +41,6 @@ export function useMenuCore(opts: UseMenuCoreOptions): MenuCore {
     open: openProp,
     defaultOpen,
     onOpenChange,
-    side,
-    align,
-    offset,
     loop,
     typeahead,
     closeAll: closeAllProp,
@@ -112,9 +105,6 @@ export function useMenuCore(opts: UseMenuCoreOptions): MenuCore {
       activeId,
       setActiveId,
       pendingEdgeRef,
-      side,
-      align,
-      offset,
       loop,
       typeahead,
       getAnchorRect: pointerAnchored ? getAnchorRect : undefined,
@@ -127,9 +117,6 @@ export function useMenuCore(opts: UseMenuCoreOptions): MenuCore {
       baseId,
       parentDismissId,
       activeId,
-      side,
-      align,
-      offset,
       loop,
       typeahead,
       pointerAnchored,

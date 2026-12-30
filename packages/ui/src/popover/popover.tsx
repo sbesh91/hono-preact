@@ -17,7 +17,7 @@ import type { Side, Align, PositioningProps } from '../use-position.js';
 import { Positioner } from '../positioner.js';
 import { PopoverContext, usePopoverContext } from './context.js';
 
-export interface PopoverRootProps extends PositioningProps {
+export interface PopoverRootProps {
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean, details: OpenChangeDetails) => void;
@@ -25,15 +25,7 @@ export interface PopoverRootProps extends PositioningProps {
 }
 
 export function PopoverRoot(props: PopoverRootProps) {
-  const {
-    open: openProp,
-    defaultOpen,
-    onOpenChange,
-    side = 'bottom',
-    align = 'center',
-    offset = 8,
-    children,
-  } = props;
+  const { open: openProp, defaultOpen, onOpenChange, children } = props;
 
   const [open, setOpen] = useControllableState<boolean, [OpenChangeDetails]>({
     value: openProp,
@@ -66,9 +58,6 @@ export function PopoverRoot(props: PopoverRootProps) {
       descriptionId,
       hasDescription,
       registerDescription,
-      side,
-      align,
-      offset,
     }),
     [
       open,
@@ -79,9 +68,6 @@ export function PopoverRoot(props: PopoverRootProps) {
       descriptionId,
       hasDescription,
       registerDescription,
-      side,
-      align,
-      offset,
     ]
   );
 
@@ -142,21 +128,28 @@ export function PopoverAnchor(props: PopoverAnchorProps): VNode {
   });
 }
 
-export type PopoverPositionerProps = {
+export type PopoverPositionerProps = PositioningProps & {
   render?: RenderProp<{ side: Side; align: Align }>;
   children?: ComponentChildren;
 } & Omit<HTMLAttributes<HTMLDivElement>, 'children'>;
 
 export function PopoverPositioner(props: PopoverPositionerProps) {
-  const { render, children, ...rest } = props;
+  const {
+    side = 'bottom',
+    align = 'center',
+    offset = 8,
+    render,
+    children,
+    ...rest
+  } = props;
   const ctx = usePopoverContext('Positioner');
   return h(Positioner, {
     open: ctx.open,
     anchorRef: ctx.anchorRef,
     floatingRef: ctx.floatingRef,
-    side: ctx.side,
-    align: ctx.align,
-    offset: ctx.offset,
+    side,
+    align,
+    offset,
     mount: 'unmount',
     render,
     children,

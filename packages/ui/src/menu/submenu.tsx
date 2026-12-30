@@ -54,7 +54,7 @@ function useSubmenuContext(part: string): SubmenuContextValue {
   return ctx;
 }
 
-export interface SubmenuRootProps extends PositioningProps {
+export interface SubmenuRootProps {
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean, details: OpenChangeDetails) => void;
@@ -68,9 +68,6 @@ export function SubmenuRoot(props: SubmenuRootProps) {
     open,
     defaultOpen,
     onOpenChange,
-    side = 'right',
-    align = 'start',
-    offset = 0,
     openDelay = 100,
     closeDelay = 300,
     children,
@@ -81,9 +78,6 @@ export function SubmenuRoot(props: SubmenuRootProps) {
     open,
     defaultOpen,
     onOpenChange,
-    side,
-    align,
-    offset,
     loop: parent.loop,
     typeahead: parent.typeahead,
     closeAll: parent.closeAll,
@@ -242,7 +236,7 @@ export function SubmenuTrigger(props: SubmenuTriggerProps): VNode {
   });
 }
 
-export type SubmenuPositionerProps = {
+export type SubmenuPositionerProps = PositioningProps & {
   render?: RenderProp<{ side: Side; align: Align }>;
   children?: ComponentChildren;
 } & Omit<HTMLAttributes<HTMLDivElement>, 'children'>;
@@ -250,11 +244,12 @@ export type SubmenuPositionerProps = {
 // The submenu surface reuses the generic Menu Positioner/Popup against the
 // submenu's MenuContext (provided here, not by SubmenuRoot).
 export function SubmenuPositioner(props: SubmenuPositionerProps) {
+  const { side = 'right', align = 'start', offset = 0, ...rest } = props;
   const sub = useSubmenuContext('SubmenuPositioner');
   return h(
     MenuContext.Provider,
     { value: sub.menuCtx },
-    h(MenuPositioner, props)
+    h(MenuPositioner, { side, align, offset, ...rest })
   );
 }
 

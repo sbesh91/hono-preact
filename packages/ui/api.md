@@ -202,7 +202,7 @@ export declare function ComboboxPositioner(props: ComboboxPositionerProps): VNod
 ### Combobox.PositionerProps
 
 ```ts
-export type ComboboxPositionerProps = {
+export type ComboboxPositionerProps = PositioningProps & {
     render?: RenderProp<{
         side: Side;
         align: Align;
@@ -405,18 +405,10 @@ export type MenuPopupProps = {
 ### ContextMenu.Positioner
 
 ```ts
-export declare function MenuPositioner(props: MenuPositionerProps): VNode<import("preact").Attributes & {
-    open: boolean;
-    anchorRef: import("preact").RefObject<HTMLElement | null>;
-    floatingRef: import("preact").RefObject<HTMLElement | null>;
-    side: Side;
-    align: Align;
-    offset: number;
-    getAnchorRect?: import("../use-position.js").ClientRectGetter;
-    mount: "unmount" | "hidden";
+export declare function ContextMenuPositioner(props: MenuPositionerProps): VNode<import("preact").Attributes & import("../use-position.js").PositioningProps & {
     render?: RenderProp<{
-        side: Side;
-        align: Align;
+        side: import("../use-position.js").Side;
+        align: import("../use-position.js").Align;
     }>;
     children?: ComponentChildren;
 } & Omit<HTMLAttributes<HTMLDivElement>, "children">>;
@@ -425,7 +417,7 @@ export declare function MenuPositioner(props: MenuPositionerProps): VNode<import
 ### ContextMenu.PositionerProps
 
 ```ts
-export type MenuPositionerProps = {
+export type MenuPositionerProps = PositioningProps & {
     render?: RenderProp<{
         side: Side;
         align: Align;
@@ -489,7 +481,7 @@ export declare function ContextMenuRoot(props: ContextMenuRootProps): VNode<impo
 ### ContextMenu.RootProps
 
 ```ts
-export interface ContextMenuRootProps extends PositioningProps {
+export interface ContextMenuRootProps {
     open?: boolean;
     defaultOpen?: boolean;
     onOpenChange?: (open: boolean, details: OpenChangeDetails) => void;
@@ -543,7 +535,7 @@ export declare function SubmenuPositioner(props: SubmenuPositionerProps): VNode<
 ### ContextMenu.SubmenuPositionerProps
 
 ```ts
-export type SubmenuPositionerProps = {
+export type SubmenuPositionerProps = PositioningProps & {
     render?: RenderProp<{
         side: Side;
         align: Align;
@@ -564,7 +556,7 @@ export declare function SubmenuRoot(props: SubmenuRootProps): VNode<import("prea
 ### ContextMenu.SubmenuRootProps
 
 ```ts
-export interface SubmenuRootProps extends PositioningProps {
+export interface SubmenuRootProps {
     open?: boolean;
     defaultOpen?: boolean;
     onOpenChange?: (open: boolean, details: OpenChangeDetails) => void;
@@ -986,7 +978,7 @@ export declare function MenuPositioner(props: MenuPositionerProps): VNode<import
 ### Menu.PositionerProps
 
 ```ts
-export type MenuPositionerProps = {
+export type MenuPositionerProps = PositioningProps & {
     render?: RenderProp<{
         side: Side;
         align: Align;
@@ -1050,7 +1042,7 @@ export declare function MenuRoot(props: MenuRootProps): VNode<import("preact").A
 ### Menu.RootProps
 
 ```ts
-export interface MenuRootProps extends PositioningProps {
+export interface MenuRootProps {
     open?: boolean;
     defaultOpen?: boolean;
     onOpenChange?: (open: boolean, details: OpenChangeDetails) => void;
@@ -1104,7 +1096,7 @@ export declare function SubmenuPositioner(props: SubmenuPositionerProps): VNode<
 ### Menu.SubmenuPositionerProps
 
 ```ts
-export type SubmenuPositionerProps = {
+export type SubmenuPositionerProps = PositioningProps & {
     render?: RenderProp<{
         side: Side;
         align: Align;
@@ -1125,7 +1117,7 @@ export declare function SubmenuRoot(props: SubmenuRootProps): VNode<import("prea
 ### Menu.SubmenuRootProps
 
 ```ts
-export interface SubmenuRootProps extends PositioningProps {
+export interface SubmenuRootProps {
     open?: boolean;
     defaultOpen?: boolean;
     onOpenChange?: (open: boolean, details: OpenChangeDetails) => void;
@@ -1323,7 +1315,7 @@ export declare function PopoverPositioner(props: PopoverPositionerProps): VNode<
 ### Popover.PositionerProps
 
 ```ts
-export type PopoverPositionerProps = {
+export type PopoverPositionerProps = PositioningProps & {
     render?: RenderProp<{
         side: Side;
         align: Align;
@@ -1344,7 +1336,7 @@ export declare function PopoverRoot(props: PopoverRootProps): VNode<import("prea
 ### Popover.RootProps
 
 ```ts
-export interface PopoverRootProps extends PositioningProps {
+export interface PopoverRootProps {
     open?: boolean;
     defaultOpen?: boolean;
     onOpenChange?: (open: boolean, details: OpenChangeDetails) => void;
@@ -1541,7 +1533,7 @@ export declare function SelectPositioner(props: SelectPositionerProps): VNode<im
 ### Select.PositionerProps
 
 ```ts
-export type SelectPositionerProps = {
+export type SelectPositionerProps = PositioningProps & {
     render?: RenderProp<{
         side: Side;
         align: Align;
@@ -1840,7 +1832,7 @@ export declare function TooltipPositioner(props: TooltipPositionerProps): VNode<
 ### Tooltip.PositionerProps
 
 ```ts
-export type TooltipPositionerProps = {
+export type TooltipPositionerProps = PositioningProps & {
     render?: RenderProp<{
         side: Side;
         align: Align;
@@ -1861,7 +1853,7 @@ export declare function TooltipRoot(props: TooltipRootProps): VNode<import("prea
 ### Tooltip.RootProps
 
 ```ts
-export interface TooltipRootProps extends PositioningProps {
+export interface TooltipRootProps {
     open?: boolean;
     defaultOpen?: boolean;
     onOpenChange?: (open: boolean, details: OpenChangeDetails) => void;
@@ -2309,16 +2301,13 @@ export interface ComboboxContextValue {
     required: boolean;
     loop: boolean;
     openOnFocus: boolean;
-    side: Side;
-    align: Align;
-    offset: number;
 }
 ```
 
 ### ComboboxRootOwnProps
 
 ```ts
-export interface ComboboxRootOwnProps extends PositioningProps {
+export interface ComboboxRootOwnProps {
     open?: boolean;
     defaultOpen?: boolean;
     onOpenChange?: (open: boolean, details: OpenChangeDetails) => void;
@@ -2393,9 +2382,6 @@ export interface MenuContextValue {
     activeId: string | null;
     setActiveId: (id: string | null) => void;
     pendingEdgeRef: RefObject<'first' | 'last'>;
-    side: Side;
-    align: Align;
-    offset: number;
     loop: boolean;
     typeahead: boolean;
     getAnchorRect?: ClientRectGetter;
@@ -2450,9 +2436,6 @@ export interface PopoverContextValue {
     descriptionId: string;
     hasDescription: boolean;
     registerDescription: () => () => void;
-    side: Side;
-    align: Align;
-    offset: number;
 }
 ```
 
@@ -2504,9 +2487,6 @@ export interface SelectContextValue {
     listboxId: string;
     disabled: boolean;
     required: boolean;
-    side: Side;
-    align: Align;
-    offset: number;
     loop: boolean;
     typeahead: boolean;
 }
@@ -2515,7 +2495,7 @@ export interface SelectContextValue {
 ### SelectRootOwnProps
 
 ```ts
-export interface SelectRootOwnProps extends PositioningProps {
+export interface SelectRootOwnProps {
     open?: boolean;
     defaultOpen?: boolean;
     onOpenChange?: (open: boolean, details: OpenChangeDetails) => void;
@@ -2571,9 +2551,6 @@ export interface TooltipContextValue {
     anchorRef: RefObject<HTMLElement | null>;
     floatingRef: RefObject<HTMLElement | null>;
     popupId: string;
-    side: Side;
-    align: Align;
-    offset: number;
     closeDelay: number;
 }
 ```

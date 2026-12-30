@@ -3,14 +3,14 @@ import { Popover } from 'hono-preact-ui';
 import type { FunctionComponent } from 'preact';
 
 export const BoardInfoPopover: FunctionComponent = () => (
-  <Popover.Root side="bottom" align="end">
+  <Popover.Root>
     <Popover.Trigger
       aria-label="About this board"
       class="grid h-7 w-7 place-items-center rounded-full border border-border text-xs font-bold text-muted hover:text-foreground"
     >
       ?
     </Popover.Trigger>
-    <Popover.Positioner class="z-50">
+    <Popover.Positioner side="bottom" align="end" class="z-50">
       <Popover.Popup class="demo-popup w-72 rounded-xl border border-border bg-background p-4 shadow-subtle">
         <Popover.Title class="text-sm font-semibold text-foreground">
           What this board exercises

@@ -31,7 +31,7 @@ import {
 import { useFormReset } from '../use-form-reset.js';
 import { SelectContext, useSelectContext } from './context.js';
 
-export interface SelectRootOwnProps extends PositioningProps {
+export interface SelectRootOwnProps {
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean, details: OpenChangeDetails) => void;
@@ -65,9 +65,6 @@ export function SelectRoot<Value extends {} = string>(
     required = false,
     isValueEqual,
     serializeValue,
-    side = 'bottom',
-    align = 'start',
-    offset = 8,
     loop = true,
     typeahead = true,
     children,
@@ -137,9 +134,6 @@ export function SelectRoot<Value extends {} = string>(
       listboxId,
       disabled,
       required,
-      side,
-      align,
-      offset,
       loop,
       typeahead,
     }),
@@ -155,9 +149,6 @@ export function SelectRoot<Value extends {} = string>(
       baseId,
       disabled,
       required,
-      side,
-      align,
-      offset,
       loop,
       typeahead,
     ]
@@ -278,13 +269,20 @@ export function SelectValue(props: SelectValueProps): VNode {
   });
 }
 
-export type SelectPositionerProps = {
+export type SelectPositionerProps = PositioningProps & {
   render?: RenderProp<{ side: Side; align: Align }>;
   children?: ComponentChildren;
 } & Omit<HTMLAttributes<HTMLDivElement>, 'children'>;
 
 export function SelectPositioner(props: SelectPositionerProps) {
-  const { render, children, ...rest } = props;
+  const {
+    side = 'bottom',
+    align = 'start',
+    offset = 8,
+    render,
+    children,
+    ...rest
+  } = props;
   const ctx = useSelectContext('Positioner');
   // Always rendered (mount: 'hidden') so options register their labels; the
   // hook drives `hidden` while not present, which composes with the top-layer
@@ -293,9 +291,9 @@ export function SelectPositioner(props: SelectPositionerProps) {
     open: ctx.open,
     anchorRef: ctx.anchorRef,
     floatingRef: ctx.floatingRef,
-    side: ctx.side,
-    align: ctx.align,
-    offset: ctx.offset,
+    side,
+    align,
+    offset,
     mount: 'hidden',
     render,
     children,

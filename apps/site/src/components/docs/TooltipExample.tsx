@@ -10,9 +10,13 @@ export function TooltipExample({
   align = 'center',
 }: TooltipExampleProps) {
   return (
-    <Tooltip.Root side={side} align={align}>
+    <Tooltip.Root>
       <Tooltip.Trigger class="docs-tooltip-trigger">Hover me</Tooltip.Trigger>
-      <Tooltip.Positioner class="docs-tooltip-positioner">
+      <Tooltip.Positioner
+        side={side}
+        align={align}
+        class="docs-tooltip-positioner"
+      >
         <Tooltip.Popup class="docs-tooltip">
           <Tooltip.Arrow class="docs-tooltip__arrow" />
           Saved to your library
