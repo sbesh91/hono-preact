@@ -306,7 +306,7 @@ The scope argument in the value-passing form (`'action'` in `defineServerMiddlew
 
 ## Timeouts
 
-`timeout(ms)` limits how long a loader or action may take to produce its result. It goes in any `use` array. There is no limit until you add one, and an upstream call that hangs can then hold its request open indefinitely, so most apps want an app-wide entry:
+`timeout(ms)` limits how long a loader or action may take to produce its result. It goes in any `use` array. There is no limit until you add one, and an upstream call that hangs can then hold its request open indefinitely, so most apps want an app-wide entry. A newly scaffolded app starts with this one:
 
 ```ts
 // src/app-config.ts

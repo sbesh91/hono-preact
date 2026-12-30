@@ -79,5 +79,7 @@ deadline also aborts the work it started.
 - The `data-loader-deny` marker carries `timeoutMs`, so hydration rebuilds the
   same `TimeoutError` the server rendered.
 - The guard-strip plugin replaces `timeout()` in the browser build.
+- The `create-hono-preact` template has a `src/app-config.ts` with
+  `timeout(30_000)`.
 - The mid-stream `event: timeout` frame and the handlers' `defaultTimeoutMs`
   are deleted.

@@ -223,6 +223,15 @@ describe('feature/ui home.tsx parity with base', () => {
   });
 });
 
+describe('base app-config.ts', () => {
+  it('starts the app with a time limit, since the framework has no default', () => {
+    const file = join(templatesRoot, 'base', 'src', 'app-config.ts');
+    expect(readFileSync(file, 'utf8')).toContain(
+      'export default defineApp({ use: [timeout(30_000)] })'
+    );
+  });
+});
+
 describe('base routes.ts idioms', () => {
   const routes = readFileSync(
     join(templatesRoot, 'base', 'src', 'routes.ts'),
