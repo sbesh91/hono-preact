@@ -3,6 +3,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, cleanup } from '@testing-library/preact';
 import { useRef } from 'preact/hooks';
 import { useDismiss } from '../use-dismiss.js';
+import type { OpenChangeDetails } from '../open-change.js';
 
 afterEach(cleanup);
 
@@ -11,7 +12,7 @@ function Harness({
   onDismiss,
 }: {
   open: boolean;
-  onDismiss: (r: 'escape' | 'outside-press') => void;
+  onDismiss: (details: OpenChangeDetails) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   useDismiss({ enabled: open, refs: [ref], onDismiss });
@@ -23,7 +24,9 @@ describe('useDismiss', () => {
     const onDismiss = vi.fn();
     render(<Harness open onDismiss={onDismiss} />);
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    expect(onDismiss).toHaveBeenCalledWith('escape');
+    expect(onDismiss).toHaveBeenCalledWith(
+      expect.objectContaining({ reason: 'escape' })
+    );
   });
 
   it('unregisters when it closes', () => {

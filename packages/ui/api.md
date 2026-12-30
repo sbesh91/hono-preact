@@ -487,12 +487,6 @@ export type DialogTriggerProps = {
 } & Omit<HTMLAttributes<HTMLButtonElement>, 'children'>;
 ```
 
-### DismissReason
-
-```ts
-export type DismissReason = 'escape' | 'outside-press';
-```
-
 ### ListNavigation
 
 ```ts
@@ -928,6 +922,21 @@ export interface NormalizedSelection<Value> {
     defaultValues: readonly Value[];
     onValuesChange: ((next: readonly Value[]) => void) | undefined;
 }
+```
+
+### OpenChangeDetails
+
+```ts
+export interface OpenChangeDetails {
+    reason: OpenChangeReason;
+    event: Event;
+}
+```
+
+### OpenChangeReason
+
+```ts
+export type OpenChangeReason = 'trigger' | 'hover' | 'focus' | 'input' | 'arrow-key' | 'item-select' | 'close-button' | 'outside-press' | 'escape' | 'native-close';
 ```
 
 ### OptionEntry
@@ -1756,7 +1765,7 @@ export interface UseDismissOptions {
     outsidePress?: boolean;
     id?: string;
     parentId?: string | null;
-    onDismiss: (reason: DismissReason) => void;
+    onDismiss: (details: OpenChangeDetails) => void;
 }
 ```
 
@@ -1874,7 +1883,7 @@ export interface UseSafeAreaOptions {
     enabled: boolean;
     anchorRef: RefObject<HTMLElement | null>;
     floatingRef: RefObject<HTMLElement | null>;
-    onClose: () => void;
+    onClose: (event: PointerEvent) => void;
     graceMs?: number;
 }
 ```
@@ -1944,9 +1953,10 @@ declare const toast: typeof toastFn & {
 ### useControllableState
 
 ```ts
-export declare function useControllableState<T>(opts: UseControllableStateOptions<T>): [
+export declare function useControllableState<T, Details extends unknown[] = [
+]>(opts: UseControllableStateOptions<T, Details>): [
     T,
-    (next: T) => void
+    (next: T, ...details: Details) => void
 ];
 ```
 
@@ -2460,10 +2470,10 @@ export interface TooltipContextValue {
 ### UseControllableStateOptions
 
 ```ts
-interface UseControllableStateOptions<T> {
+interface UseControllableStateOptions<T, Details extends unknown[]> {
     value?: T;
     defaultValue: T;
-    onChange?: (value: T) => void;
+    onChange?: (value: T, ...details: Details) => void;
 }
 ```
 

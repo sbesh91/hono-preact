@@ -35,7 +35,7 @@ function Harness({
   graceMs,
 }: {
   enabled: boolean;
-  onClose: () => void;
+  onClose: (event: PointerEvent) => void;
   graceMs?: number;
 }) {
   const anchorRef = useRef<HTMLDivElement>(null);
@@ -72,6 +72,23 @@ describe('useSafeArea', () => {
       vi.advanceTimersByTime(300);
     });
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('hands over the move that left the safe region, not a later one', () => {
+    const onClose = vi.fn<(event: PointerEvent) => void>();
+    const { getByText } = render(
+      <Harness enabled onClose={onClose} graceMs={300} />
+    );
+    stub(getByText);
+    move(50, 25); // engaged
+    move(150, 130); // leaves the region -> arms grace
+    move(151, 140); // still outside
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    const [event] = onClose.mock.calls[0];
+    expect([event.type, event.clientX]).toEqual(['pointermove', 150]);
   });
 
   it('stays open while the pointer dwells inside the corridor', () => {

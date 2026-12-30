@@ -34,7 +34,9 @@ describe('dismiss stack tree', () => {
     document.body.append(outside);
     outside.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
 
-    expect(root.onDismiss).toHaveBeenCalledWith('outside-press');
+    expect(root.onDismiss).toHaveBeenCalledWith(
+      expect.objectContaining({ reason: 'outside-press' })
+    );
     expect(sub.onDismiss).not.toHaveBeenCalled();
   });
 
@@ -57,7 +59,9 @@ describe('dismiss stack tree', () => {
     const sub = layer({ id: 'sub', parentId: 'root' });
     cleanups.push(registerDismissLayer(root), registerDismissLayer(sub));
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    expect(sub.onDismiss).toHaveBeenCalledWith('escape');
+    expect(sub.onDismiss).toHaveBeenCalledWith(
+      expect.objectContaining({ reason: 'escape' })
+    );
     expect(root.onDismiss).not.toHaveBeenCalled();
   });
 });

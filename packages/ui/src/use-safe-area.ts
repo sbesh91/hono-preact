@@ -12,7 +12,9 @@ export interface UseSafeAreaOptions {
   enabled: boolean; // typically the open state of a hover-driven element
   anchorRef: RefObject<HTMLElement | null>;
   floatingRef: RefObject<HTMLElement | null>;
-  onClose: () => void; // pointer left the safe region and the grace expired
+  // The pointer left the safe region and the grace expired. Receives the
+  // pointer event that left it.
+  onClose: (event: PointerEvent) => void;
   graceMs?: number; // close grace after leaving the safe region, default 300
 }
 
@@ -39,16 +41,18 @@ export function useSafeArea(opts: UseSafeAreaOptions): void {
       }
     };
 
-    const close = () => {
+    const close = (event: PointerEvent) => {
       clearGrace();
-      onCloseRef.current();
+      onCloseRef.current(event);
     };
 
     // Start the close countdown once the pointer has left the safe region. Arm
     // once: continued movement outside the region keeps the original deadline,
     // and re-entering (clearGrace) cancels it.
-    const armGrace = () => {
-      if (graceTimer == null) graceTimer = setTimeout(close, graceMs);
+    const armGrace = (event: PointerEvent) => {
+      if (graceTimer == null) {
+        graceTimer = setTimeout(() => close(event), graceMs);
+      }
     };
 
     const onPointerMove = (event: PointerEvent) => {
@@ -87,14 +91,14 @@ export function useSafeArea(opts: UseSafeAreaOptions): void {
 
       // 4. Left the safe region (reference + corridor): start the close grace.
       //    Moving back in before it elapses cancels the close.
-      armGrace();
+      armGrace(event);
     };
 
     // The pointer leaving the viewport ends the hover session: no further
     // pointermove will carry it back into the safe region, so a tooltip last
     // seen inside the corridor would otherwise hang open. Start the same grace.
-    const onDocumentLeave = () => {
-      if (engaged) armGrace();
+    const onDocumentLeave = (event: PointerEvent) => {
+      if (engaged) armGrace(event);
     };
 
     const root = document.documentElement;

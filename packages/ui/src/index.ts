@@ -21,7 +21,10 @@ export {
   type UsePositionerResult,
 } from './use-positioner.js';
 export { useDismiss, type UseDismissOptions } from './use-dismiss.js';
-export { type DismissReason } from './dismiss-stack.js';
+export {
+  type OpenChangeReason,
+  type OpenChangeDetails,
+} from './open-change.js';
 export {
   useFocusReturn,
   type UseFocusReturnOptions,
