@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { resolve, join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { scaffold } from '../lib/scaffold.mjs';
+import { listLayers } from '../lib/layers.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const templatesRoot = resolve(here, '..', 'templates');
@@ -38,10 +39,18 @@ function listAllFiles(dir: string, base = dir): string[] {
   return out;
 }
 
+const allFeatures = listLayers(join(templatesRoot, 'feature')).map(
+  (f) => f.name
+);
+
 describe('scaffold', () => {
   it('cloudflare: writes wrangler.jsonc and cloudflare devDeps, no node deps', async () => {
     const target = join(workDir, 'cf');
-    await scaffold(target, { adapter: 'cloudflare', ui: false }, templatesRoot);
+    await scaffold(
+      target,
+      { adapter: 'cloudflare', features: [] },
+      templatesRoot
+    );
     expect(existsSync(join(target, 'wrangler.jsonc'))).toBe(true);
     expect(existsSync(join(target, 'src', 'pages', 'home.tsx'))).toBe(true);
     const pkg = readPkg(target);
@@ -61,7 +70,7 @@ describe('scaffold', () => {
 
   it('node: writes node devDeps and start script, no wrangler.jsonc', async () => {
     const target = join(workDir, 'nd');
-    await scaffold(target, { adapter: 'node', ui: false }, templatesRoot);
+    await scaffold(target, { adapter: 'node', features: [] }, templatesRoot);
     expect(existsSync(join(target, 'wrangler.jsonc'))).toBe(false);
     const pkg = readPkg(target);
     expect(pkg.devDependencies).not.toHaveProperty('wrangler');
@@ -75,7 +84,7 @@ describe('scaffold', () => {
     ['cloudflare', ['@cloudflare/vite-plugin', 'wrangler']],
   ] as const)('%s: lists only what the app uses', async (adapter, extra) => {
     const target = join(workDir, `deps-${adapter}`);
-    await scaffold(target, { adapter, ui: false }, templatesRoot);
+    await scaffold(target, { adapter, features: [] }, templatesRoot);
     const pkg = readPkg(target);
     expect(
       Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).sort()
@@ -84,9 +93,13 @@ describe('scaffold', () => {
     );
   });
 
-  it('ui on: adds hono-preact-ui and a Dialog import in home.tsx', async () => {
+  it('with ui: adds hono-preact-ui and a Dialog import in home.tsx', async () => {
     const target = join(workDir, 'ui');
-    await scaffold(target, { adapter: 'node', ui: true }, templatesRoot);
+    await scaffold(
+      target,
+      { adapter: 'node', features: ['ui'] },
+      templatesRoot
+    );
     const pkg = readPkg(target);
     expect(pkg.dependencies).toHaveProperty('hono-preact-ui');
     const home = readFileSync(join(target, 'src', 'pages', 'home.tsx'), 'utf8');
@@ -94,16 +107,20 @@ describe('scaffold', () => {
     expect(home).toContain('DialogRoot');
   });
 
-  it('ui off: home.tsx has no hono-preact-ui import', async () => {
+  it('without ui: home.tsx has no hono-preact-ui import', async () => {
     const target = join(workDir, 'noui');
-    await scaffold(target, { adapter: 'node', ui: false }, templatesRoot);
+    await scaffold(target, { adapter: 'node', features: [] }, templatesRoot);
     const home = readFileSync(join(target, 'src', 'pages', 'home.tsx'), 'utf8');
     expect(home).not.toContain('hono-preact-ui');
   });
 
   it('substitutes the project name and copies agent guidance', async () => {
     const target = join(workDir, 'my-app');
-    await scaffold(target, { adapter: 'cloudflare', ui: false }, templatesRoot);
+    await scaffold(
+      target,
+      { adapter: 'cloudflare', features: [] },
+      templatesRoot
+    );
     expect(readPkg(target).name).toBe('my-app');
     const layout = readFileSync(join(target, 'src', 'Layout.tsx'), 'utf8');
     expect(layout).toContain('defaultTitle="my-app"');
@@ -119,10 +136,15 @@ describe('scaffold', () => {
     // SUBSTITUTABLE_EXTENSIONS in lib/template.mjs), so a template file added
     // in an unlisted extension would silently ship the placeholder. Walk
     // every file the scaffolder produces, not just the substitutable ones,
-    // to catch that. Use the ui overlay so the walk covers the largest file
-    // set (base + adapter + feature/ui).
+    // to catch that. Turn on every feature so the walk covers the largest
+    // file set.
     const target = join(workDir, 'placeholder-check');
-    await scaffold(target, { adapter: 'cloudflare', ui: true }, templatesRoot);
+    await scaffold(
+      target,
+      { adapter: 'cloudflare', features: allFeatures },
+      templatesRoot
+    );
+    expect(existsSync(join(target, 'template.json'))).toBe(false);
     const offenders = listAllFiles(target).filter((relPath) =>
       readFileSync(join(target, relPath), 'utf8').includes('{{name')
     );

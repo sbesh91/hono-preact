@@ -1,14 +1,16 @@
+import type { Layers } from './layers.mjs';
+
 export interface ParsedArgs {
   kind: 'help' | 'version' | 'error' | 'scaffold' | 'add-agents';
   targetDir?: string | undefined;
-  adapter?: 'cloudflare' | 'node' | undefined;
-  ui?: boolean | undefined;
+  adapter?: string | undefined;
+  features?: string[] | undefined;
   install?: boolean | undefined;
   git?: boolean | undefined;
   yes?: boolean;
-  skipHints?: boolean;
+  hints?: boolean;
   message?: string;
   force?: boolean;
 }
 
-export function parseArgs(argv: string[]): ParsedArgs;
+export function parseArgs(argv: string[], layers: Layers): ParsedArgs;

@@ -11,7 +11,8 @@ import {
 function stubPrompts(overrides = {}) {
   return {
     text: vi.fn(async () => 'prompted-dir'),
-    selectAdapter: vi.fn(async () => 'node' as const),
+    select: vi.fn(async () => 'node'),
+    multiselect: vi.fn(async () => ['ui']),
     confirm: vi.fn(async () => true),
     intro: vi.fn(),
     outro: vi.fn(),
@@ -22,26 +23,31 @@ function stubPrompts(overrides = {}) {
   };
 }
 
-const base = { yes: false, skipHints: false };
+const base = { hints: true };
 const cwd = tmpdir();
+const layers = {
+  adapters: [{ name: 'node', label: 'Node server' }],
+  features: [{ name: 'ui', label: 'UI components' }],
+};
 
 describe('resolveOptions: non-interactive', () => {
   it('applies defaults and never prompts', async () => {
     const prompts = stubPrompts();
     const opts = await resolveOptions(
       { ...base, targetDir: 'app' },
-      { interactive: false, prompts, cwd }
+      { interactive: false, prompts, cwd, layers }
     );
     expect(opts).toEqual({
       targetDir: 'app',
       adapter: 'cloudflare',
-      ui: false,
+      features: [],
       install: true,
       git: true,
-      skipHints: false,
+      hints: true,
     });
     expect(prompts.text).not.toHaveBeenCalled();
-    expect(prompts.selectAdapter).not.toHaveBeenCalled();
+    expect(prompts.select).not.toHaveBeenCalled();
+    expect(prompts.multiselect).not.toHaveBeenCalled();
     expect(prompts.confirm).not.toHaveBeenCalled();
   });
 
@@ -49,7 +55,7 @@ describe('resolveOptions: non-interactive', () => {
     await expect(
       resolveOptions(
         { ...base },
-        { interactive: false, prompts: stubPrompts(), cwd }
+        { interactive: false, prompts: stubPrompts(), cwd, layers }
       )
     ).rejects.toThrow(/project directory is required/i);
   });
@@ -60,15 +66,15 @@ describe('resolveOptions: non-interactive', () => {
         ...base,
         targetDir: 'app',
         adapter: 'node',
-        ui: true,
+        features: ['ui'],
         install: false,
         git: false,
       },
-      { interactive: false, prompts: stubPrompts(), cwd }
+      { interactive: false, prompts: stubPrompts(), cwd, layers }
     );
     expect(opts).toMatchObject({
       adapter: 'node',
-      ui: true,
+      features: ['ui'],
       install: false,
       git: false,
     });
@@ -79,19 +85,23 @@ describe('resolveOptions: interactive', () => {
   it('prompts only for fields not supplied by flags', async () => {
     const prompts = stubPrompts();
     const opts = await resolveOptions(
-      { ...base, adapter: 'cloudflare' }, // adapter supplied; dir/ui/install/git prompted
-      { interactive: true, prompts, cwd }
+      { ...base, adapter: 'cloudflare' }, // adapter supplied; dir/features/install/git prompted
+      { interactive: true, prompts, cwd, layers }
     );
     expect(prompts.text).toHaveBeenCalledTimes(1); // dir
-    expect(prompts.selectAdapter).not.toHaveBeenCalled(); // adapter came from flag
-    expect(prompts.confirm).toHaveBeenCalledTimes(3); // ui, install, git
+    expect(prompts.select).not.toHaveBeenCalled(); // adapter came from flag
+    expect(prompts.confirm).toHaveBeenCalledTimes(2); // install, git
+    expect(prompts.multiselect).toHaveBeenCalledWith({
+      message: expect.any(String),
+      options: [{ value: 'ui', label: 'UI components' }],
+    });
     expect(opts).toEqual({
       targetDir: 'prompted-dir',
       adapter: 'cloudflare',
-      ui: true,
+      features: ['ui'],
       install: true,
       git: true,
-      skipHints: false,
+      hints: true,
     });
   });
 });

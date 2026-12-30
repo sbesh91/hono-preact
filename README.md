@@ -23,9 +23,9 @@ npm create hono-preact
 ```
 
 The wizard picks the adapter (Cloudflare Workers or Node), optional
-`hono-preact-ui` components, and whether to install and init git. For scripting,
-every prompt has a flag (`--adapter`, `--ui`/`--no-ui`, `--no-install`,
-`--no-git`, `--yes`); with npm, pass tool flags after `--`
+features such as `hono-preact-ui` components, and whether to install and init
+git. For scripting, every prompt has a flag (`--adapter`, `--with ui`,
+`--no-install`, `--no-git`, `--yes`); with npm, pass tool flags after `--`
 (`npm create hono-preact my-app -- --adapter node`). pnpm, yarn, and bun forward
 them directly.
 

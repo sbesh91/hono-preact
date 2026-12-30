@@ -12,8 +12,8 @@ npm create hono-preact
 ```
 
 Run with no arguments and the wizard walks you through it: project directory,
-adapter (Cloudflare Workers or a Node server), whether to add `hono-preact-ui`
-components, and whether to install dependencies and initialize git. Because the
+adapter (Cloudflare Workers or a Node server), which features to add, and
+whether to install dependencies and initialize git. Because the
 common path takes no flags, there is nothing for npm to mis-parse.
 
 The CLI requires Node `^22.18.0 || >=24.11.0` (the range hono-preact itself
@@ -24,9 +24,9 @@ You can pass a directory and skip prompts with flags for scripting or CI:
 
 ```bash
 # pnpm/yarn/bun forward flags directly:
-pnpm create hono-preact my-app --adapter node --ui --yes
+pnpm create hono-preact my-app --adapter node --with ui --yes
 # npm needs a `--` separator before tool flags:
-npm create hono-preact my-app -- --adapter node --ui --yes
+npm create hono-preact my-app -- --adapter node --with ui --yes
 ```
 
 ### Options
@@ -34,16 +34,22 @@ npm create hono-preact my-app -- --adapter node --ui --yes
 | Flag                           | Description                                              |
 | ------------------------------ | -------------------------------------------------------- |
 | `--adapter <cloudflare\|node>` | Choose the deployment target (prompted otherwise).       |
-| `--ui`, `--no-ui`              | Include or exclude `hono-preact-ui` components.          |
+| `--with <feature>`             | Add a feature. Repeat the flag to add more than one.     |
 | `--no-install`                 | Skip the dependency install step.                        |
 | `--no-git`                     | Skip `git init`.                                         |
 | `-y`, `--yes`                  | Accept defaults for anything not specified (no prompts). |
-| `--skip-hints`                 | Suppress the "Next steps" note.                          |
+| `--no-hints`                   | Skip the "Next steps" note.                              |
 | `--version`, `-v`              | Print the CLI version.                                   |
 | `--help`, `-h`                 | Print usage.                                             |
 
+The features are:
+
+| Feature | Adds                                                         |
+| ------- | ------------------------------------------------------------ |
+| `ui`    | `hono-preact-ui` components, with a dialog on the home page. |
+
 > In a non-interactive shell (CI, piped input), the CLI never prompts: it uses
-> your flags plus defaults (adapter `cloudflare`, UI off, install on, git on),
+> your flags plus defaults (adapter `cloudflare`, no features, install on, git on),
 > and a missing directory is an error. With `npm`, put tool flags after `--`.
 
 ## Add agent guidance to an existing app

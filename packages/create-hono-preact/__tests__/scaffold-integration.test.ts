@@ -83,7 +83,7 @@ async function scaffold(
   ui = false
 ): Promise<string> {
   const argv = [name, `--adapter=${adapter}`, '--no-install', '--no-git'];
-  if (ui) argv.push('--ui');
+  if (ui) argv.push('--with=ui');
   // Pin a supported nodeVersion so the preflight cannot fail the scaffold on
   // hosts outside the engines range; preflight behavior is covered in cli.test.ts.
   const code = await run({
@@ -157,7 +157,7 @@ describe('scaffold + install + build — cloudflare adapter', () => {
       }
     );
 
-    // This variant scaffolds with --ui, so it also typechecks the ui
+    // This variant scaffolds with `--with ui`, so it also typechecks the ui
     // overlay page.
     execFileSync('pnpm', ['typecheck'], { cwd: target, stdio: 'inherit' });
 
