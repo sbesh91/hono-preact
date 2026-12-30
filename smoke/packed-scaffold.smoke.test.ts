@@ -81,17 +81,19 @@ async function expectBootGraphLoads(port: number, floor: number) {
 type Cell = {
   adapter: 'node' | 'cloudflare';
   pm: 'npm' | 'pnpm';
-  /** Replace the generated client entry with the documented custom one. */
-  customEntry?: boolean;
+  /** Write some app files in JavaScript. An `app-config.js` the framework did
+   * not look for would take the app's middleware with it, silently, and a
+   * `.jsx` page once broke the dep scan and with it the Cloudflare dev server. */
+  jsFiles?: boolean;
 };
 
 // Both package managers, because they resolve differently: pnpm hides a
 // dependency's dependencies from the app, and npm rejects a conflicting peer.
 const CELLS: Cell[] = [
   { adapter: 'node', pm: 'pnpm' },
-  { adapter: 'node', pm: 'npm', customEntry: true },
+  { adapter: 'node', pm: 'npm', jsFiles: true },
   { adapter: 'cloudflare', pm: 'pnpm' },
-  { adapter: 'cloudflare', pm: 'npm' },
+  { adapter: 'cloudflare', pm: 'npm', jsFiles: true },
 ];
 
 const INSTALL = {
@@ -99,31 +101,46 @@ const INSTALL = {
   pnpm: ['install', '--no-frozen-lockfile'],
 };
 
-const CUSTOM_ENTRY = `import { hydrate } from 'preact';
-import { Routes, bootClient, preloadRoutes } from 'hono-preact';
-import routes from './routes.js';
+const APP_CONFIG = `import { defineApp, defineServerMiddleware } from 'hono-preact';
 
-bootClient();
-
-preloadRoutes(routes).then(() =>
-  hydrate(<Routes routes={routes} />, document.getElementById('app')!)
-);
+export default defineApp({
+  use: [
+    defineServerMiddleware(async (ctx, next) => {
+      ctx.c.header('x-app-config', 'js');
+      await next();
+    }),
+  ],
+});
 `;
 
-function useCustomEntry(app: string): void {
-  writeFileSync(join(app, 'src/main.tsx'), CUSTOM_ENTRY);
-  const configPath = join(app, 'vite.config.ts');
-  const config = readFileSync(configPath, 'utf8');
-  const edited = config.replace(
-    'honoPreact({',
-    "honoPreact({ clientEntry: 'src/main.tsx',"
-  );
-  expect(edited).not.toBe(config);
-  writeFileSync(configPath, edited);
+const ROUTES_FILE = `import { defineRoutes } from 'hono-preact';
+
+export default defineRoutes([
+  { path: '/', view: () => import('./pages/home.js') },
+  { path: '/about', view: () => import('./pages/about.jsx') },
+]);
+`;
+
+const ABOUT_PAGE = `import { definePage } from 'hono-preact';
+
+export default definePage(() => <h1>About</h1>);
+`;
+
+function useJsFiles(app: string): void {
+  for (const file of ['app-config.ts', 'routes.ts', 'pages/about.tsx'])
+    rmSync(join(app, 'src', file));
+  writeFileSync(join(app, 'src/routes.js'), ROUTES_FILE);
+  writeFileSync(join(app, 'src/pages/about.jsx'), ABOUT_PAGE);
+  writeFileSync(join(app, 'src/app-config.js'), APP_CONFIG);
+}
+
+async function expectJsAppConfigRuns(port: number): Promise<void> {
+  const res = await fetch(`http://localhost:${port}/`);
+  expect(res.headers.get('x-app-config')).toBe('js');
 }
 
 describe.each(CELLS)('packed-package smoke: $adapter app, $pm', (cell) => {
-  const { adapter, pm, customEntry } = cell;
+  const { adapter, pm, jsFiles } = cell;
   let workDir: string;
   let app: string;
   let vite: string;
@@ -163,7 +180,7 @@ describe.each(CELLS)('packed-package smoke: $adapter app, $pm', (cell) => {
       env: userEnv({}),
     });
     vite = join(app, 'node_modules/.bin/vite');
-    if (customEntry) useCustomEntry(app);
+    if (jsFiles) useJsFiles(app);
   }, 600_000);
 
   afterAll(() => {
@@ -206,6 +223,10 @@ describe.each(CELLS)('packed-package smoke: $adapter app, $pm', (cell) => {
 
     it('renders every page', async () => {
       await expectRoutesRender(port);
+    });
+
+    it.runIf(jsFiles)('runs the middleware in app-config.js', async () => {
+      await expectJsAppConfigRuns(port);
     });
 
     it('boots a client module graph that loads', async () => {
@@ -259,6 +280,10 @@ describe.each(CELLS)('packed-package smoke: $adapter app, $pm', (cell) => {
 
     it('renders every page', async () => {
       await expectRoutesRender(port);
+    });
+
+    it.runIf(jsFiles)('runs the middleware in app-config.js', async () => {
+      await expectJsAppConfigRuns(port);
     });
 
     it('ships a client module graph that loads', async () => {

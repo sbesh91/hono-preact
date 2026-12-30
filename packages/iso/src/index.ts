@@ -8,7 +8,7 @@ export type { PageBindings } from './define-page.js';
 export { useLocation, useRoute } from './internal/router.js';
 
 // Declarative route tree.
-export { defineRoutes, preloadRoutes, Routes } from './define-routes.js';
+export { defineRoutes, Routes } from './define-routes.js';
 export type {
   RouteDef,
   RoutesManifest,
@@ -299,8 +299,3 @@ export {
   type ViewTransitionNameProps,
   type ViewTransitionGroupProps,
 } from './view-transition-name.js';
-
-// Client boot. Installs the runtime services the generated client entry
-// relies on (history shim, nav-transition scheduler, stream registry);
-// public so a custom `clientEntry` can make the same call.
-export { bootClient } from './boot-client.js';

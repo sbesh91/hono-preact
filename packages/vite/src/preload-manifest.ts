@@ -4,7 +4,6 @@
 // list flattens the first-load request waterfall (see issue #249). Pure over a
 // Rollup output bundle so it is unit-testable without a real build.
 
-import * as path from 'node:path';
 import * as fs from 'node:fs';
 import type { Plugin } from 'vite';
 import type { Targets } from 'lightningcss';
@@ -23,6 +22,7 @@ import {
   type RouteCssMap,
 } from './route-preload.js';
 import { applyCssAutoSplit } from './css-auto-split.js';
+import { findSourceFile } from './source-files.js';
 
 // The artifact shape itself is single-sourced in the iso contract module (#324);
 // re-exported so this plugin stays the obvious place to find it.
@@ -69,18 +69,6 @@ export function collectEntryPreloadModules(
 }
 
 export interface PreloadManifestPluginOptions {
-  /** Path to the app's `routes.ts` (project-relative or absolute). */
-  routes: string;
-  /**
-   * Path to the app's Layout source (project-relative or absolute). Read
-   * best-effort in `generateBundle` and fed to `applyCssAutoSplit` as
-   * non-scopable evidence, so the document shell's own classes can never be
-   * mis-scoped into a route's sheet by a coincidental substring match (see
-   * the JSDoc on the evidence push in `css-auto-split.ts`). Only used when
-   * `css` (below) is set; a missing/unreadable file degrades to the old
-   * behavior rather than failing the build.
-   */
-  layout?: string;
   /** Present when the app configured `css.global` (framework-owned global CSS). */
   css?: { autoSplit: boolean; minSize: number };
 }
@@ -107,14 +95,10 @@ export function preloadManifestPlugin(
   return {
     name: 'hono-preact:preload-manifest',
     configResolved(config) {
-      routesAbsPath = path.isAbsolute(opts.routes)
-        ? opts.routes
-        : path.resolve(config.root, opts.routes);
-      layoutAbsPath = opts.layout
-        ? path.isAbsolute(opts.layout)
-          ? opts.layout
-          : path.resolve(config.root, opts.layout)
-        : '';
+      routesAbsPath = findSourceFile(config.root, 'routes').resolved ?? '';
+      // The document shell's own classes must stay in the global sheet, so its
+      // source is fed to the splitter as evidence (see css-auto-split.ts).
+      layoutAbsPath = findSourceFile(config.root, 'layout').resolved ?? '';
       targets = config.css?.lightningcss?.targets;
     },
     async generateBundle(_options, bundle) {

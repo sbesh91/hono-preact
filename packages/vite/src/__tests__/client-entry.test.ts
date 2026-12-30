@@ -7,6 +7,7 @@ import {
   generateClientEntrySource,
   VIRTUAL_CLIENT_ENTRY_ID,
 } from '../client-entry.js';
+import { writeRequiredFiles } from './fixtures/source-files.js';
 
 type MinimalResolvedConfig = {
   root: string;
@@ -35,12 +36,10 @@ describe('generateClientEntrySource', () => {
     expect(src).toContain(`import { h, hydrate } from 'preact';`);
     expect(src).not.toContain('preact-iso');
     expect(src).toContain(
-      `import { Routes, bootClient, preloadRoutes } from 'hono-preact';`
+      `import { bootClient, preloadRoutes } from 'hono-preact/internal/runtime';`
     );
+    expect(src).toContain(`import { Routes } from 'hono-preact';`);
     expect(src).toContain(`import routes from '/proj/src/routes.ts';`);
-    // The boot contract is the public one a custom clientEntry follows too;
-    // the internal runtime door must not leak into the emitted entry.
-    expect(src).not.toContain('hono-preact/internal/runtime');
   });
 
   it('hydrates into #app', () => {
@@ -70,12 +69,19 @@ describe('generateClientEntrySource', () => {
 });
 
 describe('clientEntryPlugin', () => {
+  let root: string;
+  beforeEach(() => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'hono-preact-entry-'));
+    writeRequiredFiles(root);
+  });
+  afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+
   it('resolveId returns the resolved id only for the virtual id', () => {
-    const plugin = clientEntryPlugin({ routes: 'src/routes.ts' });
+    const plugin = clientEntryPlugin({});
     (
       plugin as { configResolved?: (c: { root: string }) => void }
     ).configResolved?.({
-      root: '/proj',
+      root,
     });
 
     const resolved = (
@@ -94,11 +100,11 @@ describe('clientEntryPlugin', () => {
   });
 
   it('load() returns the generated source for the resolved virtual id', () => {
-    const plugin = clientEntryPlugin({ routes: 'src/routes.ts' });
+    const plugin = clientEntryPlugin({});
     (
       plugin as { configResolved?: (c: { root: string }) => void }
     ).configResolved?.({
-      root: '/proj',
+      root,
     });
 
     const code = (
@@ -108,16 +114,16 @@ describe('clientEntryPlugin', () => {
     ).load?.('\0' + VIRTUAL_CLIENT_ENTRY_ID);
 
     expect(code).toContain(
-      `import routes from '${path.resolve('/proj', 'src/routes.ts')}';`
+      `import routes from '${path.join(root, 'src/routes.ts')}';`
     );
   });
 
   it('load() returns undefined for non-virtual ids', () => {
-    const plugin = clientEntryPlugin({ routes: 'src/routes.ts' });
+    const plugin = clientEntryPlugin({});
     (
       plugin as { configResolved?: (c: { root: string }) => void }
     ).configResolved?.({
-      root: '/proj',
+      root,
     });
     const code = (
       plugin as { load?: (id: string) => string | undefined }
@@ -135,6 +141,7 @@ describe('clientEntryPlugin css.global validation', () => {
 
   beforeEach(() => {
     tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'hono-preact-css-'));
+    writeRequiredFiles(tmpRoot);
   });
 
   afterEach(() => {
@@ -143,7 +150,6 @@ describe('clientEntryPlugin css.global validation', () => {
 
   it('throws when css.global points at a missing file', () => {
     const plugin = clientEntryPlugin({
-      routes: 'src/routes.ts',
       cssGlobal: 'does-not-exist.css',
     });
     expect(() => configResolvedOf(plugin)?.({ root: tmpRoot })).toThrow(
@@ -153,7 +159,6 @@ describe('clientEntryPlugin css.global validation', () => {
 
   it('throws when css.global is an empty string (resolves to the root dir, not a file)', () => {
     const plugin = clientEntryPlugin({
-      routes: 'src/routes.ts',
       cssGlobal: '',
     });
     expect(() => configResolvedOf(plugin)?.({ root: tmpRoot })).toThrow(
@@ -165,7 +170,6 @@ describe('clientEntryPlugin css.global validation', () => {
     const dir = path.join(tmpRoot, 'a-directory');
     fs.mkdirSync(dir);
     const plugin = clientEntryPlugin({
-      routes: 'src/routes.ts',
       cssGlobal: 'a-directory',
     });
     expect(() => configResolvedOf(plugin)?.({ root: tmpRoot })).toThrow(
@@ -176,7 +180,6 @@ describe('clientEntryPlugin css.global validation', () => {
   it('accepts css.global pointing at an existing file', () => {
     fs.writeFileSync(path.join(tmpRoot, 'root.css'), 'body{color:red}');
     const plugin = clientEntryPlugin({
-      routes: 'src/routes.ts',
       cssGlobal: 'root.css',
     });
     expect(() => configResolvedOf(plugin)?.({ root: tmpRoot })).not.toThrow();
@@ -190,7 +193,6 @@ describe('clientEntryPlugin css.global validation', () => {
     expect(tmpRoot.startsWith(process.cwd())).toBe(false);
     fs.writeFileSync(path.join(tmpRoot, 'root.css'), 'body{color:red}');
     const plugin = clientEntryPlugin({
-      routes: 'src/routes.ts',
       cssGlobal: 'root.css',
     });
     expect(() => configResolvedOf(plugin)?.({ root: tmpRoot })).not.toThrow();
@@ -198,13 +200,13 @@ describe('clientEntryPlugin css.global validation', () => {
 
   it('accepts css.global nested under a subdirectory of root, not just root itself', () => {
     const root = path.join(tmpRoot, 'project');
+    writeRequiredFiles(root);
     fs.mkdirSync(path.join(root, 'src', 'styles'), { recursive: true });
     fs.writeFileSync(
       path.join(root, 'src', 'styles', 'root.css'),
       'body{color:red}'
     );
     const plugin = clientEntryPlugin({
-      routes: 'src/routes.ts',
       cssGlobal: 'src/styles/root.css',
     });
     expect(() => configResolvedOf(plugin)?.({ root })).not.toThrow();
@@ -215,10 +217,9 @@ describe('clientEntryPlugin css.global validation', () => {
     // '../' path: the dev server resolves URLs against root, so this would
     // 404 in dev (e.g. /../shared.css) even though the file itself is fine.
     const root = path.join(tmpRoot, 'project');
-    fs.mkdirSync(root);
+    writeRequiredFiles(root);
     fs.writeFileSync(path.join(tmpRoot, 'shared.css'), 'body{color:red}');
     const plugin = clientEntryPlugin({
-      routes: 'src/routes.ts',
       cssGlobal: '../shared.css',
     });
     expect(() => configResolvedOf(plugin)?.({ root })).toThrow(
@@ -228,11 +229,10 @@ describe('clientEntryPlugin css.global validation', () => {
 
   it('throws when css.global is an absolute path outside config.root', () => {
     const root = path.join(tmpRoot, 'project');
-    fs.mkdirSync(root);
+    writeRequiredFiles(root);
     const outsideFile = path.join(tmpRoot, 'shared.css');
     fs.writeFileSync(outsideFile, 'body{color:red}');
     const plugin = clientEntryPlugin({
-      routes: 'src/routes.ts',
       cssGlobal: outsideFile,
     });
     expect(() => configResolvedOf(plugin)?.({ root })).toThrow(
@@ -243,7 +243,6 @@ describe('clientEntryPlugin css.global validation', () => {
   it('throws when css.global is set and build.cssCodeSplit is disabled', () => {
     fs.writeFileSync(path.join(tmpRoot, 'root.css'), 'body{color:red}');
     const plugin = clientEntryPlugin({
-      routes: 'src/routes.ts',
       cssGlobal: 'root.css',
     });
     expect(() =>
@@ -257,7 +256,6 @@ describe('clientEntryPlugin css.global validation', () => {
   it('accepts css.global when cssCodeSplit is left at its default (true)', () => {
     fs.writeFileSync(path.join(tmpRoot, 'root.css'), 'body{color:red}');
     const plugin = clientEntryPlugin({
-      routes: 'src/routes.ts',
       cssGlobal: 'root.css',
     });
     expect(() =>
@@ -272,9 +270,7 @@ describe('clientEntryPlugin css.global validation', () => {
   });
 
   it('throws at config time when base is set (route CSS would silently 404)', () => {
-    const plugin = clientEntryPlugin({
-      routes: 'src/routes.ts',
-    });
+    const plugin = clientEntryPlugin({});
     expect(() =>
       configResolvedOf(plugin)?.({
         root: tmpRoot,
@@ -290,9 +286,7 @@ describe('clientEntryPlugin css.global validation', () => {
   });
 
   it("accepts the default base ('/' and '')", () => {
-    const plugin = clientEntryPlugin({
-      routes: 'src/routes.ts',
-    });
+    const plugin = clientEntryPlugin({});
     expect(() =>
       configResolvedOf(plugin)?.({
         root: tmpRoot,

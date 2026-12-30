@@ -1,4 +1,3 @@
-import { resolve } from 'node:path';
 import preact from '@preact/preset-vite';
 import { version as viteVersion, type Plugin } from 'vite';
 import { CLIENT_ENTRY_FILE } from '@hono-preact/iso/internal/contract';
@@ -8,7 +7,6 @@ import {
   VIRTUAL_CLIENT_ENTRY_ID,
   writeClientScanEntry,
 } from './client-entry.js';
-import { clientEntryContractPlugin } from './client-entry-contract.js';
 import { preloadManifestPlugin } from './preload-manifest.js';
 import { serverLoaderValidationPlugin } from './server-loader-validation.js';
 import { moduleKeyPlugin } from './module-key-plugin.js';
@@ -21,6 +19,7 @@ import {
   serverEntryPlugin,
 } from './server-entry.js';
 import { createRootRef } from './root.js';
+import { requireSourceFile } from './source-files.js';
 import type { HonoPreactAdapter, HonoPreactAdapterContext } from './adapter.js';
 import { BASELINE_TARGETS } from './css-targets.js';
 import { emitClientAsset, type ClientAssets } from './client-assets.js';
@@ -40,59 +39,13 @@ export interface HonoPreactCssOptions {
    * @default true
    */
   autoSplit?: boolean;
-
-  /**
-   * Minimum per-chunk scoped sheet size in bytes; anything smaller stays in
-   * the global sheet.
-   * @default 1024
-   */
-  minSize?: number;
 }
 
 export interface HonoPreactOptions {
   /** Deployment target. Required. See hono-preact/adapter-cloudflare. */
   adapter: HonoPreactAdapter;
 
-  // Source paths (for the generated core app module). All optional.
-
-  /**
-   * Root layout component path.
-   * @default 'src/Layout.tsx'
-   */
-  layout?: string;
-
-  /**
-   * Route table path.
-   * @default 'src/routes.ts'
-   */
-  routes?: string;
-
-  /**
-   * Optional custom Hono routes; only loaded if the file exists.
-   * @default 'src/api.ts'
-   */
-  api?: string;
-
-  /**
-   * Optional app config; only loaded if the file exists.
-   * @default 'src/app-config.ts'
-   */
-  appConfig?: string;
-
-  /**
-   * Registry folder for route-less server modules; globbed only if the
-   * directory exists.
-   * @default 'src/server'
-   */
-  serverDir?: string;
-
-  /**
-   * Client entry module id.
-   * @default 'virtual:hono-preact/client'
-   */
-  clientEntry?: string;
-
-  /** Framework-owned global stylesheet delivery and auto-split tuning. */
+  /** Framework-owned global stylesheet delivery. */
   css?: HonoPreactCssOptions;
 
   /**
@@ -106,22 +59,57 @@ export interface HonoPreactOptions {
   assets?: ClientAssets;
 }
 
+// A route sheet smaller than this stays in the global sheet: it would not earn
+// its own request.
+const MIN_ROUTE_SHEET_BYTES = 1024;
+
+// Exhaustive by type, so a new option cannot be added without listing it here.
+const OPTIONS: Record<keyof HonoPreactOptions, true> = {
+  adapter: true,
+  css: true,
+  assets: true,
+};
+const CSS_OPTIONS: Record<keyof HonoPreactCssOptions, true> = {
+  global: true,
+  autoSplit: true,
+};
+
+/**
+ * Vite configs are not typechecked when they run, so an option the plugin does
+ * not have would otherwise do nothing without a word.
+ */
+function rejectUnknownOptions(
+  given: object,
+  known: Record<string, true>,
+  prefix: string,
+  hint: string
+): void {
+  const unknown = Object.keys(given).filter(
+    (key) => !Object.hasOwn(known, key)
+  );
+  if (unknown.length === 0) return;
+  throw new Error(
+    `[hono-preact] honoPreact() has no ${unknown.map((key) => `\`${prefix}${key}\``).join(', ')} option. ` +
+      `It accepts ${Object.keys(known)
+        .map((key) => `\`${prefix}${key}\``)
+        .join(', ')}.${hint}`
+  );
+}
+
 export function honoPreact(options: HonoPreactOptions): Plugin[] {
   // `?? {}` is deliberate: TypeScript types `options` as required, but a
   // zero-arg `honoPreact()` call still reaches here at runtime. Without the
   // fallback, destructuring `undefined` throws a cryptic TypeError; with it,
   // the friendly `adapter`-required guard below fires instead.
-  const {
-    adapter,
-    layout = 'src/Layout.tsx',
-    routes = 'src/routes.ts',
-    api = 'src/api.ts',
-    appConfig = 'src/app-config.ts',
-    serverDir = 'src/server',
-    clientEntry = VIRTUAL_CLIENT_ENTRY_ID,
-    css,
-    assets,
-  } = options ?? {};
+  const { adapter, css, assets } = options ?? {};
+
+  rejectUnknownOptions(
+    options ?? {},
+    OPTIONS,
+    '',
+    ' App files are found by name in `src/`, under the Vite `root`.'
+  );
+  rejectUnknownOptions(css ?? {}, CSS_OPTIONS, 'css.', '');
 
   if (!adapter) {
     throw new Error(
@@ -198,7 +186,7 @@ export function honoPreact(options: HonoPreactOptions): Plugin[] {
           client: {
             build: {
               rollupOptions: {
-                input: [clientEntry],
+                input: [VIRTUAL_CLIENT_ENTRY_ID],
                 output: {
                   entryFileNames: CLIENT_ENTRY_FILE,
                   chunkFileNames: 'static/[name]-[hash].js',
@@ -233,24 +221,32 @@ export function honoPreact(options: HonoPreactOptions): Plugin[] {
     // `.S()` on the single per-component effect stored at `__$u`: the second
     // sees it already RUNNING and throws `Cycle detected` on EVERY route.
     configEnvironment(name: string) {
+      const root = rootRef.get();
+      const routes = requireSourceFile(root, 'routes');
+      // `tsconfig.json` names Preact for `.tsx` only. Without this the scan
+      // compiles a `.jsx` page for React, fails to resolve it, and pre-bundles
+      // nothing, which brings back the mid-request re-optimize above.
+      const rolldownOptions = {
+        transform: {
+          jsx: { runtime: 'automatic' as const, importSource: 'preact' },
+        },
+      };
       // The client gets the same routes seed plus a scan-only module for the
       // imports that live in virtual modules and transforms; see
       // `writeClientScanEntry`. Forward slashes: optimizeDeps.entries are globs.
       if (name === 'client') {
-        const root = rootRef.get();
         return {
           optimizeDeps: {
-            entries: [
-              resolve(root, routes),
-              writeClientScanEntry(root).split('\\').join('/'),
-            ],
+            entries: [routes, writeClientScanEntry(root).split('\\').join('/')],
+            rolldownOptions,
           },
         };
       }
       return {
         optimizeDeps: {
-          entries: [resolve(rootRef.get(), routes)],
+          entries: [routes],
           include: ['preact/devtools'],
+          rolldownOptions,
         },
       };
     },
@@ -258,22 +254,14 @@ export function honoPreact(options: HonoPreactOptions): Plugin[] {
 
   return [
     configPlugin,
-    clientShimPlugin(clientEntry),
-    clientEntryPlugin({ routes, cssGlobal }),
-    clientEntryContractPlugin(clientEntry),
+    clientShimPlugin(),
+    clientEntryPlugin({ cssGlobal }),
     preloadManifestPlugin({
-      routes,
-      layout,
       css: cssGlobal
-        ? { autoSplit: css?.autoSplit ?? true, minSize: css?.minSize ?? 1024 }
+        ? { autoSplit: css?.autoSplit ?? true, minSize: MIN_ROUTE_SHEET_BYTES }
         : undefined,
     }),
     serverEntryPlugin({
-      layout,
-      routes,
-      api,
-      appConfig,
-      serverDir,
       adapter,
       rootRef,
       cssGlobal,

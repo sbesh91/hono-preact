@@ -43,6 +43,29 @@ export default defineRoutes([
 
 The framework owns both entries as virtual modules. The browser entry (`virtual:hono-preact/client`) hydrates the app and the server entry (`virtual:hono-preact/server`) wires the Hono app from your `routes.ts` and `Layout.tsx`, including the loader RPC handler, the page action handler, the WebSocket upgrade endpoint, and the catch-all SSR handler. `<Routes>` and `onRouteChange` are wrapped inside the generated entries; no `iso.tsx` or `client.tsx` lives in user code. To add custom REST routes, author an optional `src/api.ts` that exports a Hono app (or a function returning one); the generated entry mounts it before the SSR catch-all. Creating or deleting `src/api.ts` while the dev server is running restarts it automatically, so the change takes effect without a manual restart.
 
+### Run code before the page starts
+
+Error reporting and polyfills need to run before the app hydrates. Put that code in its own module and import it first in `src/routes.ts`:
+
+```ts
+// src/browser.ts
+if (!import.meta.env.SSR) {
+  addEventListener('error', (event) => {
+    navigator.sendBeacon('/errors', event.message);
+  });
+}
+```
+
+```ts
+// src/routes.ts
+import './browser.js';
+import { defineRoutes } from 'hono-preact';
+```
+
+The server loads `routes.ts` too, so keep browser code inside the `import.meta.env.SSR` check. The build removes it from the server bundle. TypeScript knows `import.meta.env` when `tsconfig.json` lists `"vite/client"` under `types`. A library that reads `window` as soon as it is imported fails on the server; load it with `import()` inside the check, without `await`. It then loads alongside the app and may start after hydration.
+
+To hold hydration until something is ready, `await` it at the top level of the module, inside the check. Never `await` an `import()` there: in a built app the imported file can depend on the script that is waiting for it, and the page never hydrates.
+
 ### `apps/site/src/Layout.tsx`
 
 Renders the HTML shell. Uses `<Head>` and `<ClientScript />` from `hono-preact` to declare the document title/meta and inject the client bundle script tag. Default-exports a component the framework's generated server entry renders for the catch-all route; the framework emits the `<!doctype html>` prefix and writes the tags collected from the head hooks into the user's `</head>`. View Transitions fire automatically on every client-side route change in browsers that support `document.startViewTransition`; style them via `::view-transition-old(root)` / `::view-transition-new(root)` CSS.

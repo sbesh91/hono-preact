@@ -43,12 +43,6 @@ describe('hono-preact root export (iso runtime)', () => {
     expect(typeof m.isRender).toBe('function');
   });
 
-  it('surfaces bootClient for custom client entries', async () => {
-    const m = await import('hono-preact');
-    expect(typeof m.bootClient).toBe('function');
-    expect(typeof m.preloadRoutes).toBe('function');
-  });
-
   it('does NOT surface server-only symbols at the root', async () => {
     const m = await import('hono-preact');
     expect((m as Record<string, unknown>).renderPage).toBeUndefined();
@@ -142,8 +136,8 @@ describe('hono-preact/internal export', () => {
 describe('hono-preact/internal/runtime export', () => {
   it('surfaces the framework-emitted installers + loader stub', async () => {
     const m = await import('hono-preact/internal/runtime');
-    expect(typeof m.installHistoryShim).toBe('function');
-    expect(typeof m.installNavTransitionScheduler).toBe('function');
+    expect(typeof m.bootClient).toBe('function');
+    expect(typeof m.preloadRoutes).toBe('function');
     expect(typeof m.installStreamRegistry).toBe('function');
     expect(typeof m.__$createLoaderStub_hpiso).toBe('function');
     expect(typeof m.LOADERS_RPC_PATH).toBe('string');

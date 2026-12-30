@@ -110,13 +110,13 @@ export const serverLoaders = {
 };
 ```
 
-The bound pattern must be a real route in your table; a `serverRoute('/typo')` that matches no route fails loudly at startup rather than running under no gates. Any node with child routes (a layout, or a grouping node that declares only `use` and `children`) is bindable as a subtree: `serverRoute('/demo/projects/*')` resolves the chain every descendant inherits. Under a tree-form registration (`tree: typeof routeTree`, see [Typed route params](/docs/layouts#typed-route-params)) the subtree spelling is typed for every children-bearing node, grouping nodes included; a paths-only registration types subtree patterns heuristically from the path union, requiring a registered strict descendant. A layout's exact path is also bindable when the layout has an index child or a server module of its own; that spelling is the page scope, the pattern's deepest composed chain. A subtree pattern on a childless route fails loudly at startup. The folder is configurable via the Vite plugin's `serverDir` option (default `src/server`).
+The bound pattern must be a real route in your table; a `serverRoute('/typo')` that matches no route fails loudly at startup rather than running under no gates. Any node with child routes (a layout, or a grouping node that declares only `use` and `children`) is bindable as a subtree: `serverRoute('/demo/projects/*')` resolves the chain every descendant inherits. Under a tree-form registration (`tree: typeof routeTree`, see [Typed route params](/docs/layouts#typed-route-params)) the subtree spelling is typed for every children-bearing node, grouping nodes included; a paths-only registration types subtree patterns heuristically from the path union, requiring a registered strict descendant. A layout's exact path is also bindable when the layout has an index child or a server module of its own; that spelling is the page scope, the pattern's deepest composed chain. A subtree pattern on a childless route fails loudly at startup.
 
 ## Mounting
 
 You do not write `iso.tsx` or `server.tsx`. The framework generates both as virtual modules from your `routes.ts` and `Layout.tsx`. The client entry hydrates `<Routes>`, which also provides the location that `useLocation()` and links use; the server entry calls `createServerEntry`, which builds the loaders RPC, the page-action POST handler, the realtime socket upgrade, your optional `api.ts`, and the SSR catch-all on one Hono app and exports it as the worker's default. See [Project Structure](/docs/structure) for the file layout the plugin assumes.
 
-If you need to customize the client or server entry (rare), pass a path override via the Vite plugin's `clientEntry` / `entry` options and follow the patterns in the generated virtual modules. A custom client entry must call `bootClient()`, then hydrate once `preloadRoutes(routes)` resolves; see [Custom client entry path](/docs/vite-config#custom-client-entry-path).
+To run code in the browser before the app hydrates, see [Run code before the page starts](/docs/structure#run-code-before-the-page-starts).
 
 ## Inline imports stay inline
 

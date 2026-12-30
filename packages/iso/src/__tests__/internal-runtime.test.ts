@@ -3,8 +3,8 @@ import * as runtime from '../internal-runtime.js';
 import * as contract from '../internal/contract.js';
 
 const PLUMBING = [
-  'installHistoryShim',
-  'installNavTransitionScheduler',
+  'bootClient',
+  'preloadRoutes',
   'installPubSubBackend',
   'getPubSubBackend',
   '__resetPubSubForTesting',

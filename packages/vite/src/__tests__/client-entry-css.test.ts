@@ -7,6 +7,7 @@ import {
   generateClientEntrySource,
   VIRTUAL_CLIENT_ENTRY_ID,
 } from '../client-entry.js';
+import { writeRequiredFiles } from './fixtures/source-files.js';
 
 describe('client entry global CSS import', () => {
   it('imports the global stylesheet first when configured', () => {
@@ -46,7 +47,6 @@ function loadEntrySource(
   root: string
 ): string | undefined {
   const plugin = clientEntryPlugin({
-    routes: 'src/routes.ts',
     cssGlobal: 'src/styles/root.css',
   });
   (
@@ -64,6 +64,7 @@ describe('clientEntryPlugin build-only CSS import gate', () => {
 
   beforeEach(() => {
     tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'hono-preact-css-gate-'));
+    writeRequiredFiles(tmpRoot);
     fs.mkdirSync(path.join(tmpRoot, 'src', 'styles'), { recursive: true });
     fs.writeFileSync(
       path.join(tmpRoot, 'src', 'styles', 'root.css'),
