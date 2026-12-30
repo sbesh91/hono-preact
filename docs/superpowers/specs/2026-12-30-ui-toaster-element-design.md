@@ -16,7 +16,12 @@ decision that adds a document listener to every app that shows a toast.
 ```tsx
 const region = useRef<HTMLElement>(null);
 
-<Toaster ref={region} position="bottom-right" aria-label="Alerts" class="toaster">
+<Toaster
+  position="bottom-right"
+  aria-label="Alerts"
+  class="toaster"
+  render={<section ref={region} />}
+>
   {renderToast}
 </Toaster>;
 ```
@@ -27,7 +32,10 @@ of the region element.
 - `position` stays a prop because it sets the swipe direction. It is also the
   `data-position` attribute and the `render` state, `{ position }`.
 - `aria-label` defaults to `Notifications`.
-- An app's `ref` and event handlers run together with the component's own.
+- An app's event handlers run together with the component's own.
+- To get the region element, put a `ref` on the `render` element, as with the
+  other parts. Preact 10 does not pass `ref` to a component, so `ToasterProps`
+  leaves it out and TypeScript reports `<Toaster ref>`.
 - The component always sets `popover="manual"`, `role="region"`,
   `tabIndex={-1}` and `data-position`.
 - `gap`, `visibleToasts`, `expand`, `hotkey` and `label` are gone.
@@ -62,6 +70,9 @@ stylesheet in the docs computes `--toast-offset` itself:
 An app that wants the stack always open uses the second formula in both states.
 
 ### Focusing the region
+
+`renderElement` merges the `ref` on a `render` element with the part's own, for
+every part. Preact 10 keeps that `ref` on the VNode, so it is read from there.
 
 The docs show a shortcut as app code. Both site toasters use it, so Alt+T keeps
 working there.
@@ -101,7 +112,8 @@ becomes an attribute on the region and has no effect.
 
 ## Testing
 
-- `render`, native attributes, `ref` and handlers reach the region (behavior),
+- `render` with its `ref`, native attributes and handlers reach the region
+  (behavior),
   and the removed props are type errors (types).
 - An app's handlers do not stop hover and focus from expanding the stack.
 - `--toasts-height-before` is the sum of the heights in front, collapsed and

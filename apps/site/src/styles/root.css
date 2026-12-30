@@ -4983,8 +4983,8 @@ html:active-view-transition-type(docs-within)::view-transition-new(
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
   touch-action: pan-y;
   transform-origin: bottom center;
-  /* One transform composes the swipe (X), the stacking offset (up by the
-     library's --toast-offset), and a depth scale-down for the collapsed pile. */
+  /* One transform composes the swipe (X), the stacking offset (up by
+     --toast-offset, set per state below), and a depth scale-down for the collapsed pile. */
   transform: translateX(var(--toast-swipe-amount, 0px))
     translateY(calc(-1 * var(--toast-offset, 0px))) scale(var(--toast-scale, 1));
 }
@@ -5001,16 +5001,21 @@ html:active-view-transition-type(docs-within)::view-transition-new(
   bottom: 100%;
   height: 16px;
 }
-/* Collapsed pile (Sonner-style): the front three are opaque and peek up by the
-   library's --toast-offset, each a touch smaller by depth; the fourth and
+/* Collapsed pile (Sonner-style): the front three are opaque and peek up by
+   16px each, a touch smaller by depth; the fourth and
    beyond hide cleanly beneath the pile rather than fanning out as faint
    outlines. */
 .docs-toast:not([data-expanded]) {
+  --toast-offset: calc(var(--toasts-before) * 16px);
   --toast-scale: calc(1 - 0.05 * min(var(--toasts-before, 0), 2));
   opacity: calc(1 - max(0, var(--toasts-before, 0) - 2));
 }
-/* Expanded on hover/focus: every toast at full size and opacity, real heights. */
+/* Expanded on hover/focus: every toast at full size and opacity, clear of the
+   real heights in front of it plus a 14px gap each. */
 .docs-toast[data-expanded] {
+  --toast-offset: calc(
+    var(--toasts-height-before) + var(--toasts-before) * 14px
+  );
   --toast-scale: 1;
   opacity: 1;
 }

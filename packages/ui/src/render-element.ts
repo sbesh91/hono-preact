@@ -178,7 +178,8 @@ export function renderElement<State = Record<never, never>>(
     return render(mergeProps({}, props), state as State);
   }
   if (render && typeof render === 'object' && 'type' in render) {
-    const merged = mergeProps((render.props ?? {}) as Props, props);
+    // Preact 10 keeps an element's `ref` on the VNode, not in its props.
+    const merged = mergeProps({ ...render.props, ref: render.ref }, props);
     merged.ref = withTriggerWarn(merged.ref as AnyRef<HTMLElement>, props);
     const mergedChildren: ComponentChildren =
       children !== undefined

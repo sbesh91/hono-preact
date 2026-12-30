@@ -19,9 +19,6 @@ import {
 import { useToastTimer } from './use-toast-timer.js';
 import { useToastSwipe } from './use-toast-swipe.js';
 
-// Pixels each back-stack toast peeks above the one in front when collapsed.
-const COLLAPSED_PEEK = 16;
-
 export type ToastRootProps = {
   toast: ToastRecord;
   render?: RenderProp<{ type: string; open: boolean }>;
@@ -83,13 +80,9 @@ export function ToastRoot(props: ToastRootProps) {
   // of toasts in front of this one (i.e., lower index = closer to the front).
   const index = toaster.orderedIds.indexOf(record.id);
   const before = index; // newest-first ordering: index 0 is the front toast
-  let offset = 0;
-  if (toaster.expanded) {
-    for (let i = 0; i < before; i += 1) {
-      offset += (toaster.heights.get(toaster.orderedIds[i]) ?? 0) + toaster.gap;
-    }
-  } else {
-    offset = before * COLLAPSED_PEEK;
+  let heightBefore = 0;
+  for (let i = 0; i < before; i += 1) {
+    heightBefore += toaster.heights.get(toaster.orderedIds[i]) ?? 0;
   }
   const ownHeight = toaster.heights.get(record.id) ?? 0;
 
@@ -137,9 +130,8 @@ export function ToastRoot(props: ToastRootProps) {
           ...userStyle,
           '--toast-index': String(index),
           '--toasts-before': String(before),
-          '--toast-offset': `${offset}px`,
+          '--toasts-height-before': `${heightBefore}px`,
           '--toast-height': `${ownHeight}px`,
-          '--toasts-visible': String(toaster.visibleToasts),
           '--toast-swipe-amount': `${swipe.amount}px`,
         },
       },

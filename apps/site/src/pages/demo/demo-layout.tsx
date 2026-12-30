@@ -1,4 +1,5 @@
 import type { LayoutProps } from 'hono-preact';
+import { useEffect, useRef } from 'preact/hooks';
 import {
   useLink,
   useLocation,
@@ -70,13 +71,27 @@ export default function DemoLayout({ children }: LayoutProps) {
   });
   const { path } = useLocation();
   useLink({ rel: 'canonical', href: `https://framework.sbesh.com${path}` });
+  // Alt+T moves focus to the toasts.
+  const region = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      // `code`, because Alt+T types a symbol on macOS.
+      if (event.altKey && event.code === 'KeyT') {
+        event.preventDefault();
+        region.current?.focus();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, []);
   return (
     <>
       {children}
       <Toaster
         class="demo-toaster"
         position="bottom-right"
-        label="Demo notifications"
+        aria-label="Demo notifications"
+        render={<section ref={region} />}
       >
         {renderDemoToast}
       </Toaster>

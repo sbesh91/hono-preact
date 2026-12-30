@@ -4,8 +4,6 @@ import type { ToastPosition, ToastRecord } from './toast-store.js';
 
 export interface ToasterContextValue {
   position: ToastPosition;
-  gap: number;
-  visibleToasts: number;
   expanded: boolean;
   paused: boolean;
   // Ordered ids of currently-rendered toasts (newest first). Used by an item to
