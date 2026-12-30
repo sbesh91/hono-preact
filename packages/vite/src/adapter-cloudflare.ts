@@ -128,8 +128,9 @@ export function cloudflareAdapter(
         `// The modulepreload artifact (entry closure + per-route chunk map) is\n` +
         `// read at runtime via the ASSETS binding (the worker builds before the\n` +
         `// client, so it can't be baked in). resolvePreloadManifest memoizes, so\n` +
-        `// this runs once per isolate.\n` +
-        `installPreloadModules(makeAssetsPreloadReader());\n` +
+        `// this runs once per isolate. Not in dev: the file only exists after a\n` +
+        `// build, and Vite answers the binding's request with a 403.\n` +
+        `if (import.meta.env.PROD) installPreloadModules(makeAssetsPreloadReader());\n` +
         `\n` +
         `installRoomRegistry(() => buildRoomRegistry(__hpServerImports));\n` +
         `installSocketRegistry(() => buildSocketRegistry(__hpServerImports));\n` +
