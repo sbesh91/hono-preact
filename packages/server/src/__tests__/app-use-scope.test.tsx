@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
-import type { RouteHook } from '@hono-preact/iso/internal/router';
+import type { RouteLocation } from '@hono-preact/iso/internal/router';
 import { defineApp, defineServerMiddleware } from '@hono-preact/iso';
 import { _defineRouteLoader } from '@hono-preact/iso/internal';
 import { renderPage } from '../render.js';
@@ -37,12 +37,12 @@ type Seen = { scope: string; hasLocation: boolean };
 // `ctx.location` is present on page and loader ctx and OPTIONAL on action ctx
 // (a bare `defineAction` is route-independent, so there is no
 // route-authoritative URL to hand a guard). Off the all-scope ctx it therefore
-// reads as `RouteHook | undefined`, which is the check an app-tier guard has to
+// reads as `RouteLocation | undefined`, which is the check an app-tier guard has to
 // make -- and exactly what the old `ServerMiddleware<'page'>` typing, promising
 // a `location` that is always present, let an author skip.
 function recorder(seen: Seen[]) {
   return defineServerMiddleware(async (ctx, next) => {
-    const location: RouteHook | undefined = ctx.location;
+    const location: RouteLocation | undefined = ctx.location;
     seen.push({ scope: ctx.scope, hasLocation: location !== undefined });
     await next();
   });

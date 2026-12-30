@@ -14,7 +14,7 @@ import {
   useLocation,
 } from './internal/router.js';
 import { joinRoutePath } from './internal/contract.js';
-import type { RouteHook, RouterProps, ViewProps } from './internal/router.js';
+import type { RouteLocation, RouterProps } from './internal/router.js';
 import { lazyRouteModule } from './internal/lazy-route.js';
 import { RouteLocationsProvider } from './internal/route-locations.js';
 import { RouteManifestContext } from './internal/route-manifest.js';
@@ -41,7 +41,7 @@ const warnedBareViews = new WeakSet<object>();
 // ancestor boundary instead. Dev-only; called from the resolved-component
 // site (view() is a lazy import thunk, so the actual component is only known
 // once its module has loaded).
-function warnBareLeafView(view: ComponentType<ViewProps>): void {
+function warnBareLeafView(view: ComponentType<RouteLocation>): void {
   if (typeof view !== 'function') {
     console.warn(
       'hono-preact: a leaf view module resolved without a default export ' +
@@ -63,7 +63,7 @@ function warnBareLeafView(view: ComponentType<ViewProps>): void {
 
 function wrapWithRouteLocations(
   serverMod: unknown,
-  location: RouteHook,
+  location: RouteLocation,
   node: VNode<any>
 ): VNode<any> {
   const moduleKey = (serverMod as { __moduleKey?: string } | undefined)
@@ -75,14 +75,14 @@ function wrapWithRouteLocations(
 
 export type LayoutProps = { children: ComponentChildren };
 
-export type { ViewProps } from './internal/router.js';
+export type { RouteLocation } from './internal/router.js';
 
 type LazyImport<T> = () => Promise<{ default: T }>;
 export type LazyServerImport = () => Promise<unknown>;
 
 export type RouteDef = {
   path: string;
-  view?: LazyImport<ComponentType<ViewProps>>;
+  view?: LazyImport<ComponentType<RouteLocation>>;
   layout?: LazyImport<ComponentType<LayoutProps>>;
   /**
    * Advanced. Lazy `.server.*` module loader for this route. Usually omitted:
@@ -105,7 +105,7 @@ export type RouteDef = {
 
 export type FlatRoute = {
   path: string;
-  component: ComponentType<ViewProps>;
+  component: ComponentType<RouteLocation>;
   // Stable per-component key. Two FlatRoute entries that share the same
   // `component` (e.g. a layout group registered at both `/movies` and
   // `/movies/*`) share this key, so preact's diff of preact-iso's matched
@@ -172,7 +172,7 @@ export type RoutesManifest<
 };
 
 // preact-iso's `Route<P>` and `Router` carry strict generics that reject our
-// heterogeneous route components (leaves take `ViewProps`, layout-group
+// heterogeneous route components (leaves take `RouteLocation`, layout-group
 // wrappers take `()`). We erase the generic at every `h(Route, ...)` /
 // `h(Router, ...)` call site through this single helper so the rationale lives
 // in one place.
@@ -180,10 +180,10 @@ const asRouteComponent = (c: ComponentType<any>): AnyComponent<any> =>
   c as AnyComponent<any>;
 
 // A user module's default export is a component of any props. A route's view
-// receives `ViewProps`; assert that here so `FlatRoute.component` stays
+// receives `RouteLocation`; assert that here so `FlatRoute.component` stays
 // strongly typed.
-const asViewComponent = (c: ComponentType<any>): ComponentType<ViewProps> =>
-  c as ComponentType<ViewProps>;
+const asViewComponent = (c: ComponentType<any>): ComponentType<RouteLocation> =>
+  c as ComponentType<RouteLocation>;
 
 // How to load a built route component's modules ahead of its render, given
 // the part of the URL its Router matches against. A layout group loads its
@@ -220,7 +220,7 @@ function preloadLevel(
 function lazyRoute(
   load: () => Promise<{ default: ComponentType<any> }>,
   inside?: (rest: string) => Promise<unknown> | undefined
-): ComponentType<ViewProps> {
+): ComponentType<RouteLocation> {
   const { component, preload } = lazyRouteModule(load);
   // Once loaded there is nothing to wait for, so a warm route preloads
   // synchronously (a server settles every request through here).
@@ -238,9 +238,9 @@ function lazyRoute(
 
 // A wrapper around a route component loads what the component loads.
 function wrapping(
-  wrapper: ComponentType<ViewProps>,
-  component: ComponentType<ViewProps>
-): ComponentType<ViewProps> {
+  wrapper: ComponentType<RouteLocation>,
+  component: ComponentType<RouteLocation>
+): ComponentType<RouteLocation> {
   const preload = preloaders.get(component);
   if (preload) preloaders.set(wrapper, preload);
   return wrapper;
@@ -480,11 +480,11 @@ function collectRouteUse(
 // registered once each, so the shared-component memo (getOrCreateLazyView)
 // is unaffected. No-op when there is nothing to run.
 function withLeafGuard(
-  component: ComponentType<ViewProps>,
+  component: ComponentType<RouteLocation>,
   use: PageUse
-): ComponentType<ViewProps> {
+): ComponentType<RouteLocation> {
   if (use.length === 0) return component;
-  const Guarded: ComponentType<ViewProps> = (location) =>
+  const Guarded: ComponentType<RouteLocation> = (location) =>
     h(PageMiddlewareHost, {
       use,
       location,
@@ -507,9 +507,9 @@ export function isCatchAllPath(path: string): boolean {
 // consumer (plain Node), and a production client build folds the call and the
 // registry import away.
 function withNotFoundStatus(
-  component: ComponentType<ViewProps>
-): ComponentType<ViewProps> {
-  const NotFound: ComponentType<ViewProps> = (location) => {
+  component: ComponentType<RouteLocation>
+): ComponentType<RouteLocation> {
+  const NotFound: ComponentType<RouteLocation> = (location) => {
     if (typeof import.meta.env === 'undefined' || import.meta.env.SSR) {
       recordServerDeny({ status: 404, headers: undefined });
     }
@@ -532,8 +532,8 @@ function withNotFoundStatus(
 function getOrCreateLazyView(
   view: NonNullable<RouteDef['view']>,
   server: RouteDef['server'] | undefined,
-  cache: Map<unknown, ComponentType<ViewProps>>
-): ComponentType<ViewProps> {
+  cache: Map<unknown, ComponentType<RouteLocation>>
+): ComponentType<RouteLocation> {
   let component = cache.get(view);
   if (!component) {
     if (!server) {
@@ -565,7 +565,7 @@ function getOrCreateLazyView(
         // when the route is nested inside a layout at `/movies/*`). Use
         // `useLocation()` to get the full window path and searchParams so the
         // stored location reflects the actual URL the loader runs against.
-        const Wrapped: ComponentType<ViewProps> = (location) => {
+        const Wrapped: ComponentType<RouteLocation> = (location) => {
           const { path, searchParams } = useLocation();
           // Keyed on the route's own props, not on the window URL. While
           // the next route loads, the Router keeps this one mounted with
@@ -607,9 +607,9 @@ function makeLayoutGroupComponent(
   server: RouteDef['server'] | undefined,
   layoutAbsolutePattern: string,
   children: ReadonlyArray<RouteDef>,
-  viewCache: Map<unknown, ComponentType<ViewProps>>,
+  viewCache: Map<unknown, ComponentType<RouteLocation>>,
   guardUse: PageUse
-): ComponentType<ViewProps> {
+): ComponentType<RouteLocation> {
   // The inner Router's routes, known once the layout module has loaded.
   let innerRoutes: ReadonlyArray<VNode<RouterEntry>> = [];
   return lazyRoute(
@@ -628,7 +628,7 @@ function makeLayoutGroupComponent(
         layoutAbsolutePattern
       );
       innerRoutes = inner;
-      const Wrapper: ComponentType<ViewProps> = (location) => {
+      const Wrapper: ComponentType<RouteLocation> = (location) => {
         // One load tracker per mounted inner Router instance (stable across
         // renders) so the cold-flush coordinator can tell this layout's leaf
         // Router apart from the outer Routes Router even though they share a url.
@@ -678,7 +678,7 @@ function makeLayoutGroupComponent(
 }
 
 /**
- * Derive the layout's own matched location from the active (inner) RouteHook.
+ * Derive the layout's own matched location from the active (inner) RouteLocation.
  *
  * When a layout matches `/movies/*`, the wildcard portion is the child segment.
  * The layout's location is the path up to and including the layout's own
@@ -686,9 +686,9 @@ function makeLayoutGroupComponent(
  * the layout's own pattern declares.
  */
 export function deriveLayoutLocation(
-  active: ViewProps,
+  active: RouteLocation,
   layoutAbsolutePattern: string
-): ViewProps {
+): RouteLocation {
   const params = active.pathParams ?? {};
   const path = layoutAbsolutePattern
     .split('/')
@@ -745,7 +745,10 @@ export function deriveLayoutLocation(
 // How a walker records one registration. A component that answers two paths is
 // emitted at both by the one reference, so a navigation crossing between them is
 // a single matched child, not a remount.
-type EmitRoute = (component: ComponentType<ViewProps>, path: string) => void;
+type EmitRoute = (
+  component: ComponentType<RouteLocation>,
+  path: string
+) => void;
 
 /**
  * The single tree-walk shared by `flattenTree` (absolute paths for the
@@ -766,7 +769,7 @@ type EmitRoute = (component: ComponentType<ViewProps>, path: string) => void;
  */
 function walkRouteTree(
   routes: ReadonlyArray<RouteDef>,
-  viewCache: Map<unknown, ComponentType<ViewProps>>,
+  viewCache: Map<unknown, ComponentType<RouteLocation>>,
   emit: EmitRoute,
   parentPath = '',
   inheritedUse: PageUse = [],
@@ -828,7 +831,7 @@ function walkRouteTree(
  */
 export function buildInnerRoutes(
   children: ReadonlyArray<RouteDef>,
-  viewCache: Map<unknown, ComponentType<ViewProps>>,
+  viewCache: Map<unknown, ComponentType<RouteLocation>>,
   pendingUse: PageUse = [],
   absoluteParentPath = ''
 ): VNode<any>[] {
@@ -847,10 +850,10 @@ export function buildInnerRoutes(
 
 function flattenTree(
   routes: ReadonlyArray<RouteDef>,
-  viewCache: Map<unknown, ComponentType<ViewProps>>,
-  keyCache: Map<ComponentType<ViewProps>, string>
+  viewCache: Map<unknown, ComponentType<RouteLocation>>,
+  keyCache: Map<ComponentType<RouteLocation>, string>
 ): FlatRoute[] {
-  const keyFor = (c: ComponentType<ViewProps>): string => {
+  const keyFor = (c: ComponentType<RouteLocation>): string => {
     let k = keyCache.get(c);
     if (!k) {
       k = `r${keyCache.size}`;
@@ -878,8 +881,8 @@ export function defineRoutes<const T extends readonly RouteDef[]>(
   ) {
     validate(tree);
   }
-  const viewCache = new Map<unknown, ComponentType<ViewProps>>();
-  const keyCache = new Map<ComponentType<ViewProps>, string>();
+  const viewCache = new Map<unknown, ComponentType<RouteLocation>>();
+  const keyCache = new Map<ComponentType<RouteLocation>, string>();
   return {
     tree,
     flat: flattenTree(tree, viewCache, keyCache),

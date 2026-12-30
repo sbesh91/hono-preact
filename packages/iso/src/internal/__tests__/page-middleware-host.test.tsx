@@ -11,7 +11,7 @@ import {
   LocationProvider,
   Router,
   Route,
-  type RouteHook,
+  type RouteLocation,
 } from '@hono-preact/iso/internal/router';
 import { defineClientMiddleware } from '../../define-middleware.js';
 import { PageMiddlewareHost } from '../page-middleware-host.js';
@@ -30,7 +30,7 @@ afterEach(() => {
   resetHistoryShimForTesting();
 });
 
-const loc: RouteHook = {
+const loc: RouteLocation = {
   path: '/x',
   searchParams: {},
   pathParams: {},
@@ -205,14 +205,14 @@ describe('PageMiddlewareHost', () => {
       searchParams: {},
       pathParams: {},
       route: () => {},
-    } as unknown as RouteHook;
+    } as unknown as RouteLocation;
     const locB = {
       path: '/b',
       url: 'http://localhost/b',
       searchParams: {},
       pathParams: {},
       route: () => {},
-    } as unknown as RouteHook;
+    } as unknown as RouteLocation;
 
     const { rerender } = rtlRender(
       <LocationProvider>

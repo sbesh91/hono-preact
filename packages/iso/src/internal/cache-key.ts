@@ -1,7 +1,7 @@
-import type { RouteHook } from './router.js';
+import type { RouteLocation } from './router.js';
 
 export function serializeLocationForCache(
-  loc: RouteHook,
+  loc: RouteLocation,
   cacheKeyParams: string[] | '*'
 ): string {
   const sp = (loc.searchParams ?? {}) as Record<string, string>;

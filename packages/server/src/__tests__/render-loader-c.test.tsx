@@ -1,6 +1,6 @@
 import { it, expect } from 'vitest';
 import { Hono } from 'hono';
-import type { RouteHook } from '@hono-preact/iso/internal/router';
+import type { RouteLocation } from '@hono-preact/iso/internal/router';
 import { defineLoader } from '@hono-preact/iso';
 import { Loader } from '@hono-preact/iso/internal';
 import { renderPage } from '../render.js';
@@ -14,12 +14,12 @@ it('a loader invoked during SSR receives the request c', async () => {
     return { ok: true };
   });
 
-  const loc: RouteHook = {
+  const loc: RouteLocation = {
     path: '/x',
     url: 'http://localhost/x',
     searchParams: {},
     pathParams: {},
-  } as unknown as RouteHook;
+  } as unknown as RouteLocation;
 
   // Pass location directly to Loader (LoaderHost) so it doesn't need
   // RouteLocationsContext. The loader fn reads c from the ALS scope seeded

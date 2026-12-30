@@ -10,14 +10,14 @@ import {
 } from '../define-loader.js';
 import { serverRoute } from '../server-route.js';
 import { isOutcome } from '../outcomes.js';
-import type { RouteHook } from '@hono-preact/iso/internal/router';
+import type { RouteLocation } from '@hono-preact/iso/internal/router';
 
 const loc = {
   path: '/x',
   url: 'http://localhost/x',
   searchParams: {},
   pathParams: {},
-} as unknown as RouteHook;
+} as unknown as RouteLocation;
 
 describe('runLoader direct-fn path receives Hono Context via runRequestScope', () => {
   it('passes seeded c into LoaderCtx during SSR-style invocation', async () => {
@@ -117,7 +117,7 @@ const rejectSchema: StandardSchemaV1<unknown, never> = {
 
 function runDirect<T>(
   ref: LoaderRef<T, boolean>,
-  location: RouteHook
+  location: RouteLocation
 ): Promise<T> {
   return runLoader<T>(
     toInternalLoaderRef(ref),
@@ -144,7 +144,7 @@ describe('runLoader SSR path: no-schema loaders (unified coercion path)', () => 
       url: 'http://localhost/items?q=test',
       searchParams: { q: 'test' },
       pathParams: { id: '5' },
-    } as unknown as RouteHook;
+    } as unknown as RouteLocation;
     await runDirect(ref, locWithData);
     expect(receivedLocation).toMatchObject({
       searchParams: { q: 'test' },
@@ -159,7 +159,7 @@ describe('runLoader SSR path: searchSchema coercion', () => {
     url: 'http://localhost/x?page=42',
     searchParams: { page: '42' },
     pathParams: {},
-  } as unknown as RouteHook;
+  } as unknown as RouteLocation;
 
   it('passes coerced searchParams to the loader fn', async () => {
     let receivedSearch: unknown;
@@ -178,7 +178,7 @@ describe('runLoader SSR path: searchSchema coercion', () => {
       url: 'http://localhost/x?n=7',
       searchParams: '7',
       pathParams: {},
-    } as unknown as RouteHook;
+    } as unknown as RouteLocation;
     await runDirect(ref, scalarLoc);
     expect(receivedSearch).toBe(7);
   });
@@ -224,7 +224,7 @@ describe('runLoader SSR path: paramsSchema coercion', () => {
     url: 'http://localhost/x/99',
     searchParams: {},
     pathParams: { id: '99' },
-  } as unknown as RouteHook;
+  } as unknown as RouteLocation;
 
   it('passes coerced pathParams to the loader fn', async () => {
     let receivedParams: unknown;

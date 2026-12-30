@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import type { JSX } from 'preact';
 import { defineApp, defineLoader } from '@hono-preact/iso';
 import { Loader } from '@hono-preact/iso/internal';
-import type { RouteHook } from '@hono-preact/iso/internal/router';
+import type { RouteLocation } from '@hono-preact/iso/internal/router';
 import { renderPage } from '../render.js';
 import { SPECULATION_RULES_TAG } from '../speculation-rules.js';
 
@@ -25,7 +25,7 @@ const loc = {
   path: '/',
   pathParams: {},
   searchParams: {},
-} as unknown as RouteHook;
+} as unknown as RouteLocation;
 
 function LinkyPage(): JSX.Element {
   return (

@@ -17,23 +17,22 @@ export { ErrorBoundary, lazy, LocationProvider };
 
 type Params = Record<string, string>;
 
+/** The browser's current URL. */
 export interface LocationHook {
   url: string;
   path: string;
   searchParams: Params;
-  route: (url: string, replace?: boolean) => void;
 }
 
-export interface ViewProps {
+/** A URL as one route matched it: what a view, loader and guard receive. */
+export interface RouteLocation {
   path: string;
   searchParams: Params;
   pathParams: Params;
 }
 
-export type RouteHook = ViewProps;
-
 /** The props a Router builds for a candidate route. */
-export type RouterProps = ViewProps & { rest: string };
+export type RouterProps = RouteLocation & { rest: string };
 
 // The router memoizes its context values, and callers compare ours by identity.
 function memo<A extends object, B>(convert: (value: A) => B): (value: A) => B {
@@ -46,8 +45,9 @@ function memo<A extends object, B>(convert: (value: A) => B): (value: A) => B {
 }
 
 const toLocation = memo(
-  ({ query, ...rest }: ReturnType<typeof useIsoLocation>) => ({
-    ...rest,
+  ({ url, path, query }: ReturnType<typeof useIsoLocation>) => ({
+    url,
+    path,
     searchParams: query,
   })
 );
@@ -60,7 +60,9 @@ const toRoute = memo(
 );
 
 export const useLocation = (): LocationHook => toLocation(useIsoLocation());
-export const useRoute = (): RouteHook => toRoute(useIsoRoute());
+/** The router's own navigate function. Apps navigate with `useNavigate`. */
+export const useRouterNavigate = () => useIsoLocation().route;
+export const useRoute = (): RouteLocation => toRoute(useIsoRoute());
 
 type IsoRouteProps = {
   component: AnyComponent<any>;

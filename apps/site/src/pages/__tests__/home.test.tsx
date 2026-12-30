@@ -1,14 +1,18 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/preact';
-import type { ViewProps as RouteHook } from 'hono-preact';
+import type { RouteLocation } from 'hono-preact';
 import Home from '../home.js';
 
 afterEach(() => cleanup());
 
-// Home is wrapped in definePage, so it takes RouteHook props (unused by the
+// Home is wrapped in definePage, so it takes RouteLocation props (unused by the
 // page body itself, but required by the wrapped component's type).
-const fakeLocation: RouteHook = { path: '/', pathParams: {}, searchParams: {} };
+const fakeLocation: RouteLocation = {
+  path: '/',
+  pathParams: {},
+  searchParams: {},
+};
 
 describe('home (scroll experience)', () => {
   it('links to /docs/quick-start as the primary CTA', () => {

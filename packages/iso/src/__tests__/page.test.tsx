@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/preact';
 import {
   LocationProvider,
-  type RouteHook,
+  type RouteLocation,
 } from '@hono-preact/iso/internal/router';
 import { Page } from '../page.js';
 import { makeLoaderRef, toInternalLoaderRef } from '../define-loader.js';
@@ -32,13 +32,13 @@ vi.mock('../preload.js', () => ({
 vi.mock('../internal/loader-runner.js', () => ({
   runLoader: <T,>(
     loaderRef: LoaderRef<T, boolean>,
-    location: RouteHook,
+    location: RouteLocation,
     _id: string,
     signal: AbortSignal
   ): Promise<T> => {
     const invoke = toInternalLoaderRef(loaderRef).fn as unknown as (arg: {
       signal: AbortSignal;
-      location: RouteHook;
+      location: RouteLocation;
     }) => Promise<T>;
     return Promise.resolve(invoke({ signal, location }));
   },
@@ -55,7 +55,7 @@ const loc = {
   url: 'http://localhost/test',
   searchParams: {},
   pathParams: {},
-} as unknown as RouteHook;
+} as unknown as RouteLocation;
 
 const fakeC = {} as Context;
 

@@ -5,7 +5,7 @@ import { Route } from '@hono-preact/iso/internal/router';
 import {
   buildInnerRoutes,
   type RouteDef,
-  type ViewProps,
+  type RouteLocation,
 } from '../define-routes.js';
 import { defineServerMiddleware } from '../define-middleware.js';
 
@@ -18,7 +18,7 @@ const mw = defineServerMiddleware(async (_ctx, next) => {
   await next();
 });
 
-const freshCache = () => new Map<unknown, ComponentType<ViewProps>>();
+const freshCache = () => new Map<unknown, ComponentType<RouteLocation>>();
 const paths = (nodes: VNode<any>[]) => nodes.map((n) => n.props.path);
 const components = (nodes: VNode<any>[]) =>
   nodes.map((n) => n.props.component as ComponentType);

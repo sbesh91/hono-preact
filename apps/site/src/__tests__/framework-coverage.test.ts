@@ -35,10 +35,7 @@ const ALLOWLIST: Record<string, string> = {
     'custom client entries only; the demo uses the generated entry',
   ClientScript: 'document plumbing emitted by the framework layout',
   Head: 'document plumbing used by the site root Layout.tsx, not demo code',
-  Router: 'low-level preact-iso re-export; demo uses the route tree',
-  Route: 'low-level preact-iso re-export',
   Routes: 'consumed by the generated entries, not app code',
-  lazy: 'low-level preact-iso re-export',
   defineSocket:
     'route-independent socket variant; the demo covers serverRoute(r).socket',
   useSocket:

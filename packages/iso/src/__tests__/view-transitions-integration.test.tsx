@@ -4,7 +4,7 @@ import { h } from 'preact';
 import { render, fireEvent, cleanup, waitFor } from '@testing-library/preact';
 import {
   LocationProvider,
-  useLocation,
+  useRouterNavigate,
 } from '@hono-preact/iso/internal/router';
 import { defineRoutes, Routes } from '../define-routes.js';
 import {
@@ -47,15 +47,14 @@ afterEach(() => {
 // transition must start before the route re-renders so the browser can capture
 // the outgoing route as the old snapshot.
 describe('view transitions: end-to-end wiring', () => {
-  // A view component that uses useLocation so we can trigger a programmatic
-  // navigation from inside the rendered tree (mirrors how real apps call
-  // `useLocation().route(...)` from event handlers).
+  // A view component that uses the router so we can trigger a programmatic
+  // navigation from inside the rendered tree, as `useNavigate` does.
   const Home = () => {
-    const { route } = useLocation();
+    const route = useRouterNavigate();
     return h('button', { onClick: () => route('/about') }, 'go to about');
   };
   const About = () => {
-    const { route } = useLocation();
+    const route = useRouterNavigate();
     return h('button', { onClick: () => route('/') }, 'back to home');
   };
 

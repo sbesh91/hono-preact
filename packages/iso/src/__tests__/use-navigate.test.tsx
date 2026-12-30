@@ -7,7 +7,7 @@ import * as routeChange from '../internal/route-change.js';
 const mockRoute = vi.fn();
 vi.mock('@hono-preact/iso/internal/router', async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
-  return { ...actual, useLocation: () => ({ route: mockRoute }) };
+  return { ...actual, useRouterNavigate: () => mockRoute };
 });
 
 beforeEach(() => mockRoute.mockClear());

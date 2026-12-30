@@ -1,6 +1,6 @@
 import { type ComponentChildren, type FunctionComponent } from 'preact';
 import type { Context } from 'hono';
-import { type RouteHook, useLocation } from './router.js';
+import { type RouteLocation, useRouterNavigate } from './router.js';
 import {
   useContext,
   useEffect,
@@ -38,7 +38,7 @@ function currentPathname(): string {
 
 export function startChain(
   use: ReadonlyArray<UseEntry>,
-  location: RouteHook,
+  location: RouteLocation,
   honoCtx: Context | undefined
 ): Promise<HostResult> {
   // Label the layer the way composeServerChain labels the same tier, so a
@@ -193,7 +193,7 @@ function HostConsumer({
     }
   }
   const { outcome } = wrapped ? wrapped.read() : { outcome: undefined };
-  const { route } = useLocation();
+  const route = useRouterNavigate();
 
   // Client-side redirect: navigate in an effect rather than during render
   // (render-time side effects are forbidden by Suspense semantics, and route()
@@ -211,9 +211,8 @@ function HostConsumer({
     // orphan-on-hydration-mismatch is expected Preact behavior, see
     // preactjs/preact#4442.)
     route(redirectTo);
-    // `route` is intentionally omitted from deps: it comes from useLocation()
-    // which is stable per LocationProvider mount, and referencing it here would
-    // re-fire the effect on every render the provider produces.
+    // `route` is intentionally omitted from deps: the router makes a new one
+    // for each URL, so listing it would redirect again after every navigation.
   }, [redirectTo]);
 
   return renderOutcome(outcome, children);
@@ -249,11 +248,11 @@ function DeferredHost({
   children,
 }: {
   use: ReadonlyArray<UseEntry>;
-  location: RouteHook;
+  location: RouteLocation;
   honoCtx: Context | undefined;
   children: ComponentChildren;
 }) {
-  const { route } = useLocation();
+  const route = useRouterNavigate();
   // null = chain not yet settled, or settled to a redirect/pass: keep rendering
   // the server children. A settled render()/deny outcome is stored so it can be
   // swapped in via a normal post-hydration update.
@@ -319,7 +318,7 @@ function SuspenseHost({
   children,
 }: {
   use: ReadonlyArray<UseEntry>;
-  location: RouteHook;
+  location: RouteLocation;
   honoCtx: Context | undefined;
   children: ComponentChildren;
 }) {
@@ -353,7 +352,7 @@ function SuspenseHost({
 
 export const PageMiddlewareHost: FunctionComponent<{
   use?: ReadonlyArray<UseEntry>;
-  location: RouteHook;
+  location: RouteLocation;
   children: ComponentChildren;
 }> = ({ use = [], location, children }) => {
   const honoCtx = useContext(HonoRequestContext).context;

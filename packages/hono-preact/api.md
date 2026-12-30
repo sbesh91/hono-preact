@@ -155,7 +155,7 @@ export type ClientMiddleware = {
 ```ts
 export type ClientPageCtx = {
     scope: 'page';
-    location: RouteHook;
+    location: RouteLocation;
 };
 ```
 
@@ -184,10 +184,6 @@ export interface ContentWrapperProps {
     exports: Record<string, unknown>;
 }
 ```
-
-### ContentfulStatusCode
-
-ContentfulStatusCode (re-export from 'hono/utils/http-status')
 
 ### DENY_CODE_STATUS
 
@@ -249,7 +245,7 @@ export type FieldErrorsMap = Record<string, readonly string[]>;
 ```ts
 export type FlatRoute = {
     path: string;
-    component: ComponentType<ViewProps>;
+    component: ComponentType<RouteLocation>;
     key: string;
 };
 ```
@@ -662,12 +658,6 @@ export interface RoomRef<Incoming, Outgoing, State, Params> {
 }
 ```
 
-### Route
-
-```ts
-export declare function Route<P>(props: RouteProps<P> & Partial<P>): VNode;
-```
-
 ### RouteBinder
 
 ```ts
@@ -688,12 +678,22 @@ export interface RouteBinder<RouteId extends string> {
 ```ts
 export type RouteDef = {
     path: string;
-    view?: LazyImport<ComponentType<ViewProps>>;
+    view?: LazyImport<ComponentType<RouteLocation>>;
     layout?: LazyImport<ComponentType<LayoutProps>>;
     server?: LazyServerImport | false;
     children?: readonly RouteDef[];
     use?: PageUse;
 };
+```
+
+### RouteLocation
+
+```ts
+export interface RouteLocation {
+    path: string;
+    searchParams: Params;
+    pathParams: Params;
+}
 ```
 
 ### RouteMatchOptions
@@ -730,17 +730,6 @@ export type RouteSubtrees<M> = M extends readonly unknown[] ? TreeSubtrees<M> : 
 
 ```ts
 export type RouteUseElement = ServerMiddleware<Scope> | ClientMiddleware | StreamObserver<unknown, never>;
-```
-
-### Router
-
-```ts
-export declare function Router({ children, ...props }: {
-    onRouteChange?: (url: string) => void;
-    onLoadEnd?: (url: string) => void;
-    onLoadStart?: (url: string) => void;
-    children?: ComponentChildren;
-}): VNode;
 ```
 
 ### Routes
@@ -803,7 +792,7 @@ export type ServerActionCtx = ServerBaseCtx & {
     module: string;
     action: string;
     payload: unknown;
-    location?: RouteHook;
+    location?: RouteLocation;
 };
 ```
 
@@ -842,7 +831,7 @@ export type ServerCtx<S extends Scope = Scope> = {
 ```ts
 export type ServerLoaderCtx = ServerBaseCtx & {
     scope: 'loader';
-    location: RouteHook;
+    location: RouteLocation;
     module: string;
     loader: string;
 };
@@ -863,7 +852,7 @@ export type ServerMiddleware<S extends Scope = Scope, TDeny = unknown> = {
 ```ts
 export type ServerPageCtx = ServerBaseCtx & {
     scope: 'page';
-    location: RouteHook;
+    location: RouteLocation;
 };
 ```
 
@@ -1169,16 +1158,6 @@ export type ValidationIssue = {
 };
 ```
 
-### ViewProps
-
-```ts
-export interface ViewProps {
-    path: string;
-    searchParams: Params;
-    pathParams: Params;
-}
-```
-
 ### ViewTransitionEvent (type only)
 
 ```ts
@@ -1349,7 +1328,7 @@ export declare function defineLoader<T>(fn: (ctx: LoaderCtx) => Promise<T>, opts
 ### definePage
 
 ```ts
-export declare function definePage(Component: ComponentType, bindings?: PageBindings): FunctionComponent<RouteHook>;
+export declare function definePage(Component: ComponentType, bindings?: PageBindings): FunctionComponent<RouteLocation>;
 ```
 
 ### defineRoom
@@ -1448,10 +1427,6 @@ export declare function isRender(value: unknown): value is RenderOutcome;
 ```ts
 export declare function isTimeout(value: unknown): value is TimeoutOutcome;
 ```
-
-### lazy
-
-lazy (re-export from 'preact-iso/lazy')
 
 ### liveStream
 
@@ -1637,7 +1612,7 @@ export declare function useRoom<R extends AnyRoomRefShape>(ref: R, ...args: UseR
 ### useRoute
 
 ```ts
-export declare const useRoute: () => RouteHook;
+export declare const useRoute: () => RouteLocation;
 ```
 
 ### useRouteActive
@@ -2334,7 +2309,7 @@ type LoaderCtxBase = {
 
 ```ts
 type LoaderCtxLocation<TParams, TSearch> = {
-    location: Omit<RouteHook, 'pathParams' | 'searchParams'> & {
+    location: Omit<RouteLocation, 'pathParams' | 'searchParams'> & {
         pathParams: TParams;
         searchParams: TSearch;
     };
@@ -2363,7 +2338,6 @@ export interface LocationHook {
     url: string;
     path: string;
     searchParams: Params;
-    route: (url: string, replace?: boolean) => void;
 }
 ```
 
@@ -2484,7 +2458,7 @@ type ParamsOption<P> = keyof P extends never ? {
 export interface PrefetchOptions<T> {
     url?: string;
     route?: string;
-    location?: RouteHook;
+    location?: RouteLocation;
     data?: Serialize<T>;
 }
 ```
@@ -2562,12 +2536,6 @@ type RoomRefShape<Incoming, Outgoing, State, Params> = {
     readonly __state?: State;
     readonly __params?: Params;
 };
-```
-
-### RouteHook
-
-```ts
-export type RouteHook = ViewProps;
 ```
 
 ### RoutePattern

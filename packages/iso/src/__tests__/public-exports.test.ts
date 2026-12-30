@@ -92,3 +92,15 @@ describe('head management exports', () => {
     expect(typeof iso.useScript).toBe('function');
   });
 });
+
+describe('routing exports', () => {
+  it('exports the route tree and the location hooks, not the router itself', () => {
+    expect(typeof iso.defineRoutes).toBe('function');
+    expect(typeof iso.Routes).toBe('function');
+    expect(typeof iso.useLocation).toBe('function');
+    expect(typeof iso.useRoute).toBe('function');
+    for (const name of ['Route', 'Router', 'lazy']) {
+      expect(iso).not.toHaveProperty(name);
+    }
+  });
+});

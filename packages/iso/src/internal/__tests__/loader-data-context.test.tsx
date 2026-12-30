@@ -7,13 +7,13 @@ import type { ReadonlySignal } from '@preact/signals';
 import { defineLoader } from '../../define-loader.js';
 import { Loader } from '../loader.js';
 import { LoaderDataContext, type LoaderData } from '../contexts.js';
-import type { RouteHook } from '@hono-preact/iso/internal/router';
+import type { RouteLocation } from '@hono-preact/iso/internal/router';
 
 const loc = {
   path: '/',
   pathParams: {},
   searchParams: {},
-} as unknown as RouteHook;
+} as unknown as RouteLocation;
 
 afterEach(() => {
   cleanup();

@@ -4,7 +4,7 @@ import { render, screen, act, cleanup, waitFor } from '@testing-library/preact';
 import { useState } from 'preact/hooks';
 import {
   LocationProvider,
-  type RouteHook,
+  type RouteLocation,
 } from '@hono-preact/iso/internal/router';
 import {
   defineLoader,
@@ -34,7 +34,7 @@ const loc = {
   url: 'http://localhost/test',
   searchParams: {},
   pathParams: {},
-} as unknown as RouteHook;
+} as unknown as RouteLocation;
 
 const originalEnv = env.current;
 beforeEach(() => {
@@ -396,7 +396,7 @@ describe('v3 <Loader> stability', () => {
         url: `http://localhost/search?q=${q}`,
         searchParams: { q },
         pathParams: {},
-      }) as unknown as RouteHook;
+      }) as unknown as RouteLocation;
 
     const { rerender } = render(
       <LocationProvider>
@@ -446,7 +446,7 @@ describe('Loader: parametric loader cache should key on location', () => {
         url: `http://localhost/movies/${id}`,
         searchParams: {},
         pathParams: { id },
-      }) as unknown as RouteHook;
+      }) as unknown as RouteLocation;
 
     // First mount with id=1
     const first = render(

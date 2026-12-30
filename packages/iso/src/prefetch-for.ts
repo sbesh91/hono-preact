@@ -1,4 +1,4 @@
-import type { RouteHook } from './internal/router.js';
+import type { RouteLocation } from './internal/router.js';
 import type { AnyLoaderRef } from './define-loader.js';
 import type { ServerRoute } from './define-routes.js';
 import { matchPath } from './route-active.js';
@@ -67,7 +67,11 @@ export function prefetchFor(
     }
   }
   if (!bestParams) return; // off-manifest or outside Routes: best-effort no-op
-  const location: RouteHook = { path, pathParams: bestParams, searchParams };
+  const location: RouteLocation = {
+    path,
+    pathParams: bestParams,
+    searchParams,
+  };
   const list = Array.isArray(refs) ? refs : [refs];
   for (const ref of list) void prefetch(ref, { location });
 }

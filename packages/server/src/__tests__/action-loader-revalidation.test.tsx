@@ -10,7 +10,7 @@ import {
 } from '@testing-library/preact';
 import {
   LocationProvider,
-  type RouteHook,
+  type RouteLocation,
 } from '@hono-preact/iso/internal/router';
 import { defineAction, useAction, type ActionRef } from '@hono-preact/iso';
 import { env } from '@hono-preact/iso/internal/runtime';
@@ -24,7 +24,7 @@ const loc = {
   url: 'http://localhost/items',
   searchParams: {},
   pathParams: {},
-} as unknown as RouteHook;
+} as unknown as RouteLocation;
 
 const originalEnv = env.current;
 beforeEach(() => {

@@ -1,5 +1,4 @@
-import { Route, useLocation } from 'hono-preact';
-import { definePage, useTitle } from 'hono-preact';
+import { definePage, useLocation, useTitle } from 'hono-preact';
 
 export function PageNotFound() {
   const location = useLocation();
@@ -41,9 +40,6 @@ export function PageNotFound() {
   );
 }
 
-function NotFound() {
-  return <Route default component={PageNotFound} />;
-}
-NotFound.displayName = 'NotFound';
+PageNotFound.displayName = 'PageNotFound';
 
-export default definePage(NotFound);
+export default definePage(PageNotFound);

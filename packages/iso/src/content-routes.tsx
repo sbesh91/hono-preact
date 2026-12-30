@@ -1,6 +1,6 @@
 import { h } from 'preact';
 import type { ComponentChildren, ComponentType } from 'preact';
-import type { RouteDef, ViewProps } from './define-routes.js';
+import type { RouteDef, RouteLocation } from './define-routes.js';
 import { DEFINE_PAGE_MARKER } from './define-page.js';
 import { commonDirPrefix, defaultSlug } from './internal/contract.js';
 
@@ -78,7 +78,7 @@ export function contentRoutes(
         // boundary): the glob value's `default` is the page component, and
         // the rest of the namespace is whatever the file chose to export.
         const exports = mod as Record<string, unknown> & {
-          default: ComponentType<ViewProps>;
+          default: ComponentType<RouteLocation>;
         };
         const Content = exports.default;
         // Stamped with DEFINE_PAGE_MARKER, matching definePage: this wrapper
@@ -86,7 +86,7 @@ export function contentRoutes(
         // documented on `wrapper` above), so the same route error boundary
         // definePage provides applies here without a separate opt-in.
         const WrappedView = Object.assign(
-          (props: ViewProps) =>
+          (props: RouteLocation) =>
             h(Wrapper, { slug, exports, children: h(Content, props) }),
           { [DEFINE_PAGE_MARKER]: true as const }
         );

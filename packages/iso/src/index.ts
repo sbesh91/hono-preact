@@ -4,15 +4,8 @@ export type { PageProps, WrapperProps } from './page.js';
 export { definePage } from './define-page.js';
 export type { PageBindings } from './define-page.js';
 
-// Routing primitives — trivial re-exports of preact-iso. Listed here so
-// consumers have a single import surface for everything they need.
-export {
-  Route,
-  Router,
-  lazy,
-  useLocation,
-  useRoute,
-} from './internal/router.js';
+// The current location.
+export { useLocation, useRoute } from './internal/router.js';
 
 // Declarative route tree.
 export { defineRoutes, preloadRoutes, Routes } from './define-routes.js';
@@ -22,7 +15,7 @@ export type {
   FlatRoute,
   ServerRoute,
   LayoutProps,
-  ViewProps,
+  RouteLocation,
 } from './define-routes.js';
 
 // Content-glob route helper.
@@ -85,7 +78,6 @@ export type {
   MutateResult,
 } from './action.js';
 export type { StandardSchemaV1 } from '@standard-schema/spec';
-export type { ContentfulStatusCode } from 'hono/utils/http-status';
 
 // Hooks.
 export { useReload } from './reload-context.js';

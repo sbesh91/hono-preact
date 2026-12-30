@@ -4,7 +4,7 @@
 // none of this was reachable except by mounting a <Loader> and inferring the
 // mode from what rendered.
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import type { RouteHook } from '@hono-preact/iso/internal/router';
+import type { RouteLocation } from '@hono-preact/iso/internal/router';
 import { makeLoaderRef } from '../../define-loader.js';
 import { createLoaderSession } from '../loader-session.js';
 import {
@@ -17,7 +17,7 @@ const LOC = {
   path: '/',
   pathParams: {},
   searchParams: {},
-} as unknown as RouteHook;
+} as unknown as RouteLocation;
 
 /** A recording stand-in for the loader's write surface. */
 function spyOps<T>(): LoaderPhaseOps<T> & { readonly log: string[] } {

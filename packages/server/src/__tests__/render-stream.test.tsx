@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import { renderPage } from '../render.js';
 import { defineLoader } from '@hono-preact/iso';
 import { Loader, getRequestStore } from '@hono-preact/iso/internal';
-import type { RouteHook } from '@hono-preact/iso/internal/router';
+import type { RouteLocation } from '@hono-preact/iso/internal/router';
 
 // Helper: read a streaming response body fully to a string.
 async function readBody(res: Response): Promise<string> {
@@ -24,7 +24,7 @@ const loc = {
   path: '/',
   pathParams: {},
   searchParams: {},
-} as unknown as RouteHook;
+} as unknown as RouteLocation;
 
 describe('renderPage: streaming SSR', () => {
   it('preserves single-shot behavior when no streaming loaders are present', async () => {

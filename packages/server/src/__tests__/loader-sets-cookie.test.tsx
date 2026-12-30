@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
 import { setCookie } from 'hono/cookie';
 import type { Context } from 'hono';
-import type { RouteHook } from '@hono-preact/iso/internal/router';
+import type { RouteLocation } from '@hono-preact/iso/internal/router';
 import { defineLoader } from '@hono-preact/iso';
 import { Loader } from '@hono-preact/iso/internal';
 import { loadersHandler } from '../loaders-handler.js';
@@ -52,12 +52,12 @@ describe('V3 - loader can set a response cookie', () => {
       return { ok: true };
     });
 
-    const loc: RouteHook = {
+    const loc: RouteLocation = {
       path: '/x',
       url: 'http://localhost/x',
       searchParams: {},
       pathParams: {},
-    } as unknown as RouteHook;
+    } as unknown as RouteLocation;
 
     // Pass location directly to Loader so it doesn't need RouteLocationsContext.
     // The loader fn reads c from the ALS scope seeded by renderPage.
@@ -104,12 +104,12 @@ describe('V3 - loader can set a response cookie', () => {
       yield { progress: 100 };
     });
 
-    const loc: RouteHook = {
+    const loc: RouteLocation = {
       path: '/x',
       url: 'http://localhost/x',
       searchParams: {},
       pathParams: {},
-    } as unknown as RouteHook;
+    } as unknown as RouteLocation;
 
     function Page() {
       return (
@@ -151,12 +151,12 @@ describe('V3 - loader can set a response cookie', () => {
       yield { progress: 100 };
     });
 
-    const loc: RouteHook = {
+    const loc: RouteLocation = {
       path: '/x',
       url: 'http://localhost/x',
       searchParams: {},
       pathParams: {},
-    } as unknown as RouteHook;
+    } as unknown as RouteLocation;
 
     function Page() {
       return (

@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import type { JSX } from 'preact';
 import { defineLoader } from '@hono-preact/iso';
 import { Loader } from '@hono-preact/iso/internal';
-import type { RouteHook } from '@hono-preact/iso/internal/router';
+import type { RouteLocation } from '@hono-preact/iso/internal/router';
 import { renderPage } from '../render.js';
 import {
   installPreloadModules,
@@ -18,7 +18,7 @@ const loc = {
   path: '/',
   pathParams: {},
   searchParams: {},
-} as unknown as RouteHook;
+} as unknown as RouteLocation;
 
 function Page(): JSX.Element {
   return (

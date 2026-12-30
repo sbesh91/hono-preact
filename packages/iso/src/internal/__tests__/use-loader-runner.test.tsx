@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, act, cleanup, waitFor } from '@testing-library/preact';
-import type { RouteHook } from '@hono-preact/iso/internal/router';
+import type { RouteLocation } from '@hono-preact/iso/internal/router';
 import {
   defineLoader,
   type LoaderRef,
@@ -47,7 +47,7 @@ describe('useLoaderRunner exposes data/loading state without throwing', () => {
     url: 'http://localhost/state',
     searchParams: {},
     pathParams: {},
-  } as unknown as RouteHook;
+  } as unknown as RouteLocation;
 
   type Data = { msg: string };
   // Widest value type: `LoaderRunnerState<T>` is covariant in `T`, so one probe
@@ -87,7 +87,7 @@ describe('useLoaderRunner exposes data/loading state without throwing', () => {
     location = stateLoc,
   }: {
     loaderRef: LoaderRef<T, boolean>;
-    location?: RouteHook;
+    location?: RouteLocation;
   }) {
     captured = useLoaderRunner<T>(
       toInternalLoaderRef(loaderRef),
@@ -228,7 +228,7 @@ describe('useLoaderRunner exposes data/loading state without throwing', () => {
         url: `http://localhost/movies/${id}`,
         searchParams: {},
         pathParams: { id },
-      }) as unknown as RouteHook;
+      }) as unknown as RouteLocation;
     const fn = vi
       .fn<() => Promise<Data>>()
       .mockResolvedValueOnce({ msg: 'one' })
@@ -260,7 +260,7 @@ describe('useLoaderRunner exposes data/loading state without throwing', () => {
         url: `http://localhost/movies/${id}`,
         searchParams: {},
         pathParams: { id },
-      }) as unknown as RouteHook;
+      }) as unknown as RouteLocation;
     const resolvers: Array<(v: Data) => void> = [];
     const fn = vi.fn(
       () =>
@@ -301,7 +301,7 @@ describe('useLoaderRunner exposes data/loading state without throwing', () => {
         url: `http://localhost/movies/${id}`,
         searchParams: {},
         pathParams: { id },
-      }) as unknown as RouteHook;
+      }) as unknown as RouteLocation;
 
     /** A loader whose every call stays pending until its resolver is called. */
     function deferredLoader() {
@@ -467,12 +467,12 @@ describe('useLoaderRunner exposes data/loading state without throwing', () => {
       ...stateLoc,
       path: '/a',
       url: 'http://localhost/a',
-    } as unknown as RouteHook;
+    } as unknown as RouteLocation;
     const locB = {
       ...stateLoc,
       path: '/b',
       url: 'http://localhost/b',
-    } as unknown as RouteHook;
+    } as unknown as RouteLocation;
 
     // First mount: preload absent (default mock) -> cold fetch A.
     const { rerender } = render(<Probe loaderRef={ref} location={locA} />);

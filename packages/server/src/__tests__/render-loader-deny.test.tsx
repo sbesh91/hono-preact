@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
 import { defineLoader, deny, redirect, Page } from '@hono-preact/iso';
 import { Loader } from '@hono-preact/iso/internal';
-import type { RouteHook } from '@hono-preact/iso/internal/router';
+import type { RouteLocation } from '@hono-preact/iso/internal/router';
 import { renderPage } from '../render.js';
 
 const board = defineLoader(async () => {
@@ -137,7 +137,11 @@ describe('SSR loader deny boundary matrix', () => {
     // win over a deny's 'no-store' even though `applyOutcomeHeaders` had
     // already written it onto `c`. A page with a sibling streaming loader
     // forces `renderPage` down the `streamDocumentResponse` branch.
-    const loc = { path: '/x', pathParams: {}, searchParams: {} } as RouteHook;
+    const loc = {
+      path: '/x',
+      pathParams: {},
+      searchParams: {},
+    } as RouteLocation;
     const denying = defineLoader(async () => {
       throw deny(403, 'no', { headers: { 'Cache-Control': 'no-store' } });
     });

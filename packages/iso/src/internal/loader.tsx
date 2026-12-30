@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import type { RouteHook } from './router.js';
+import type { RouteLocation } from './router.js';
 import { useContext, useId, useMemo } from 'preact/hooks';
 import { isBrowser } from '../is-browser.js';
 import { toStreamState } from '../loader-state.js';
@@ -37,11 +37,11 @@ const SSR_STREAM_VALUE: LoaderStreamValue = createCollectSignals();
 // A route-independent loader runs with no location. Its zero-value location is
 // invariant, so a single frozen module-level instance serves every render and
 // avoids the per-render object allocation a fresh literal would incur.
-const EMPTY_LOCATION: RouteHook = Object.freeze({
+const EMPTY_LOCATION: RouteLocation = Object.freeze({
   path: '',
   pathParams: {},
   searchParams: {},
-}) as RouteHook;
+}) as RouteLocation;
 
 /**
  * SERVER-ONLY suspension carrier (Mechanism B, spike-verified in
@@ -176,7 +176,7 @@ const NOOP_RESET = () => {};
 
 type LoaderHostProps<T> = {
   loader: LoaderRef<T, boolean>;
-  location?: RouteHook;
+  location?: RouteLocation;
   errorFallback?:
     | ComponentChildren
     | ((err: Error, reset: () => void) => ComponentChildren);
@@ -208,7 +208,7 @@ export function LoaderHost<T>({
   const ctxLocation = loaderRef.__moduleKey
     ? locMap?.get(loaderRef.__moduleKey)
     : undefined;
-  const resolved = (locationProp ?? ctxLocation) as RouteHook | undefined;
+  const resolved = (locationProp ?? ctxLocation) as RouteLocation | undefined;
   if (!resolved && loaderRef.__routeBound) {
     // Route-bound loader with no resolvable location: its page-tier guards and
     // its `location.pathParams` depend on the route, so refuse rather than run
@@ -225,7 +225,7 @@ export function LoaderHost<T>({
   // Route-independent loader: run with the shared empty location (the runner
   // tolerates empty pathParams/searchParams; the cache key becomes module::name
   // only).
-  const location: RouteHook = resolved ?? EMPTY_LOCATION;
+  const location: RouteLocation = resolved ?? EMPTY_LOCATION;
 
   // CLIENT: state-based rendering. The runner exposes `data`/`loading` directly,
   // so we render the `.View` render fn (the children) immediately rather than

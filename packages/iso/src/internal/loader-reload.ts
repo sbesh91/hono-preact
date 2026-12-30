@@ -1,4 +1,4 @@
-import type { RouteHook } from './router.js';
+import type { RouteLocation } from './router.js';
 import type { InternalLoaderRef } from '../define-loader.js';
 import { isBrowser } from '../is-browser.js';
 import { runLoader } from './loader-runner.js';
@@ -27,7 +27,7 @@ export type ReloadDeps<T> = {
   session: LoaderSession<T>;
   ops: LoaderPhaseOps<T>;
   loaderRef: InternalLoaderRef<T, boolean>;
-  currentLocation: () => RouteHook;
+  currentLocation: () => RouteLocation;
   id: string;
   /**
    * How the host consumes this loader. Both streaming modes (`fold` and

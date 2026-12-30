@@ -1,4 +1,4 @@
-import type { RouteHook } from './internal/router.js';
+import type { RouteLocation } from './internal/router.js';
 import { exec } from './internal/router.js';
 import type { LoaderRef } from './define-loader.js';
 import { toInternalLoaderRef } from './internal/loader-ref.js';
@@ -10,7 +10,7 @@ import type { Serialize } from './internal/serialize.js';
 export interface PrefetchOptions<T> {
   url?: string;
   route?: string;
-  location?: RouteHook;
+  location?: RouteLocation;
   /**
    * A value you already have for this location, in the shape `useData()` reads.
    * Stored in place of a request, replacing any cached value; the page renders
@@ -20,7 +20,7 @@ export interface PrefetchOptions<T> {
   data?: Serialize<T>;
 }
 
-function buildLocation(opts: { url?: string; route?: string }): RouteHook {
+function buildLocation(opts: { url?: string; route?: string }): RouteLocation {
   if (!opts.url) {
     return { path: '', searchParams: {}, pathParams: {} };
   }

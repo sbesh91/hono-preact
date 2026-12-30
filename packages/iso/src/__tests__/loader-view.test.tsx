@@ -11,7 +11,7 @@ import {
 import { RouteLocationsContext } from '../internal/route-locations.js';
 import { RouteLocationsProvider } from '../internal/route-locations.js';
 import type { LoaderRef } from '../define-loader.js';
-import type { RouteHook } from '@hono-preact/iso/internal/router';
+import type { RouteLocation } from '@hono-preact/iso/internal/router';
 
 // These exercise the CLIENT render contract of `LoaderRef.View` / `.Boundary`:
 // the children mount eagerly during the pending window (no Suspense fallback),
@@ -25,13 +25,13 @@ import type { RouteHook } from '@hono-preact/iso/internal/router';
 vi.mock('../internal/loader-runner.js', () => ({
   runLoader: <T,>(
     loaderRef: LoaderRef<T, boolean>,
-    location: RouteHook,
+    location: RouteLocation,
     _id: string,
     signal: AbortSignal
   ): Promise<T> => {
     const invoke = toInternalLoaderRef(loaderRef).fn as unknown as (arg: {
       signal: AbortSignal;
-      location: RouteHook;
+      location: RouteLocation;
     }) => Promise<T>;
     return Promise.resolve(invoke({ signal, location }));
   },
