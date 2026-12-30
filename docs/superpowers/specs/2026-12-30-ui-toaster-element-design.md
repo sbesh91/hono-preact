@@ -67,12 +67,15 @@ stylesheet in the docs computes `--toast-offset` itself:
 }
 ```
 
-An app that wants the stack always open uses the second formula in both states.
+An app that wants the stack always open applies its whole `[data-expanded]` rule
+in both states.
 
 ### Focusing the region
 
 `renderElement` merges the `ref` on a `render` element with the part's own, for
 every part. Preact 10 keeps that `ref` on the VNode, so it is read from there.
+`mergeRefs` returns the same callback for the same refs, so a stable function
+`ref` attaches once, and it runs a cleanup function that a `ref` returns.
 
 The docs show a shortcut as app code. Both site toasters use it, so Alt+T keeps
 working there.

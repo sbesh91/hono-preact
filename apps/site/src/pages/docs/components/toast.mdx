@@ -245,12 +245,12 @@ moves through the toasts' buttons. The demo above uses this shortcut.
 
 ### `Toaster`
 
-| Prop         | Type                                      | Default           | Description                                                                  |
-| ------------ | ----------------------------------------- | ----------------- | ---------------------------------------------------------------------------- |
-| `position`   | `ToastPosition`                           | `'bottom-right'`  | Sets `data-position` and the swipe direction. Your CSS places the region.    |
-| `aria-label` | `string`                                  | `'Notifications'` | Accessible name of the region.                                               |
-| `render`     | `RenderProp<{ position: ToastPosition }>` | `<section>`       | Replace the rendered element. Put a `ref` on this element to get the region. |
-| `children`   | `(t: ToastRecord) => VNode`               | required          | Render prop for each toast.                                                  |
+| Prop         | Type                                      | Default           | Description                                                                                                           |
+| ------------ | ----------------------------------------- | ----------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `position`   | `ToastPosition`                           | `'bottom-right'`  | Sets `data-position` and the swipe direction. Your CSS places the region.                                             |
+| `aria-label` | `string`                                  | `'Notifications'` | Accessible name of the region.                                                                                        |
+| `render`     | `RenderProp<{ position: ToastPosition }>` | `<section>`       | Replace the rendered element. Put a `ref` on this element to get the region. A function must render `props.children`. |
+| `children`   | `(t: ToastRecord) => VNode`               | required          | Render prop for each toast.                                                                                           |
 
 Every other `HTMLAttributes` prop (`class`, `style`, `id`, event handlers) goes
 to the region. `Toaster` always sets `popover`, `role`, and `tabIndex` itself.

@@ -136,11 +136,20 @@ export function Toaster(props: ToasterProps): VNode {
     [position, hovered, focused, paused, orderedIds, heights, registerHeight]
   );
 
+  const content = (
+    <>
+      <ToastAnnouncer politeRef={politeRef} assertiveRef={assertiveRef} />
+      <ol>{toasts.map((t) => cloneElement(children(t), { key: t.id }))}</ol>
+    </>
+  );
+
   const region = renderElement<{ position: ToastPosition }>({
     render,
     defaultTag: 'section',
     props: {
       ...rest,
+      // Also in the props, because a `render` function receives only those.
+      children: content,
       ref: regionRef,
       popover: 'manual',
       role: 'region',
@@ -165,12 +174,7 @@ export function Toaster(props: ToasterProps): VNode {
       },
     },
     state: { position },
-    children: (
-      <>
-        <ToastAnnouncer politeRef={politeRef} assertiveRef={assertiveRef} />
-        <ol>{toasts.map((t) => cloneElement(children(t), { key: t.id }))}</ol>
-      </>
-    ),
+    children: content,
   });
 
   return (

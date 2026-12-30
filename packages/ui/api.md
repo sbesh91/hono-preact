@@ -2026,7 +2026,7 @@ export declare function matchSubstring(label: string, query: string): boolean;
 ### mergeRefs
 
 ```ts
-export declare function mergeRefs<T>(...refs: AnyRef<T>[]): (node: T | null) => void;
+export declare function mergeRefs<T>(...refs: AnyRef<T>[]): RefCallback<T | null>;
 ```
 
 ### normalizeSelectionProps

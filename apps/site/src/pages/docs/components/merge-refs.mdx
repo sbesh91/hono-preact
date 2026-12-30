@@ -10,6 +10,10 @@ that node to a ref the caller passed in. Function refs are invoked with the
 node, object refs have their `.current` assigned, and `null`/`undefined` are
 skipped.
 
+Merging the same refs returns the same callback, so you can call `mergeRefs`
+while rendering: a stable function ref runs once, not on every render. If a
+function ref returns a cleanup function, it runs on detach.
+
 ## Demo
 
 <Example code={mergeRefsCode}>
@@ -54,7 +58,7 @@ import { mergeRefs } from 'hono-preact-ui';
 
 function mergeRefs<T>(
   ...refs: (Ref<T> | null | undefined)[]
-): (node: T | null) => void;
+): (node: T | null) => void | (() => void);
 ```
 
 It returns a single callback ref. Pass that to an element's `ref`, and every ref
@@ -66,5 +70,5 @@ you merged receives the node.
 | --------- | --------------------------------- | -------------------------------------------------------------------------------------------------- |
 | `...refs` | `(Ref<T> \| null \| undefined)[]` | The refs to combine. Function refs are called, object refs are assigned, nullish refs are skipped. |
 
-Returns a callback ref, `(node: T \| null) => void`, that forwards the node to
+Returns a callback ref, `(node: T \| null) => void \| (() => void)`, that forwards the node to
 every ref passed in.

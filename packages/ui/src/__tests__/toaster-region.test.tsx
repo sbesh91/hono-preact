@@ -128,7 +128,29 @@ describe('<Toaster> as an element', () => {
     expect(renderRegion).toHaveBeenLastCalledWith(expect.anything(), {
       position: 'top-center',
     });
-    expect(getByRole('region').tagName).toBe('DIV');
+    const region = getByRole('region');
+    expect(region.tagName).toBe('DIV');
+    act(() => {
+      toast('Hi');
+    });
+    expect(region.querySelectorAll('ol [data-testid="toast"]')).toHaveLength(1);
+    expect(region.querySelector('[role="status"]')).not.toBeNull();
+  });
+
+  it('attaches a stable function ref once and cleans it up on unmount', () => {
+    const cleanup = vi.fn();
+    const ref = vi.fn(() => cleanup);
+    const { getByRole, unmount } = render(
+      <Host render={<section ref={ref} />} />
+    );
+    act(() => {
+      toast('Hi');
+    });
+    act(() => getByRole('region').focus());
+    expect(ref).toHaveBeenCalledOnce();
+    expect(cleanup).not.toHaveBeenCalled();
+    unmount();
+    expect(cleanup).toHaveBeenCalledOnce();
   });
 
   it('runs the app handlers and still expands on hover and focus', () => {
