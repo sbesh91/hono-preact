@@ -304,6 +304,65 @@ This inference only ever looks at the guards listed in the action's own `use` ar
 
 The scope argument in the value-passing form (`'action'` in `defineServerMiddleware('action', fn)`) is type-level only at runtime: the dispatcher already knows the scope and supplies the narrowed `ctx`, so the string exists purely to give TypeScript something to infer against, not to make a runtime decision.
 
+## Timeouts
+
+`timeout(ms)` limits how long a loader or action may take to produce its result. It goes in any `use` array. There is no limit until you add one, and an upstream call that hangs can then hold its request open indefinitely, so most apps want an app-wide entry:
+
+```ts
+// src/app-config.ts
+import { defineApp, timeout } from 'hono-preact';
+
+export default defineApp({ use: [timeout(30_000)] });
+```
+
+The entry closest to the loader or action wins, whether it is longer or shorter, and `timeout(false)` removes the limit:
+
+```ts
+// src/routes.ts: this route's bound loaders and actions
+{ path: '/reports', use: [timeout(60_000)], view: () => import('./pages/reports.js') }
+
+// a .server.ts file: one loader, one action
+export const serverLoaders = {
+  summary: route.loader(loadSummary, { use: [timeout(120_000)] }),
+};
+export const serverActions = {
+  rebuild: route.action(rebuildIndex, { use: [timeout(false)] }),
+};
+```
+
+`ms` is a number of milliseconds from 1 to 2147483647.
+
+### What a timeout does
+
+At the deadline the caller gets a timeout, and `ctx.signal` aborts:
+
+| Where it ran              | What the caller gets                                                                                        |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Loader, client navigation | A `TimeoutError` in the loader's `errorFallback`.                                                           |
+| Loader, first page load   | The same `errorFallback` in the server's HTML, at status 504. Without an `errorFallback`, a plain-text 504. |
+| Action                    | A `TimeoutError` as the action's `error`. A form posted without JavaScript gets a plain-text 504.           |
+| `call()` on the server    | `{ ok: false, outcome }`. See [In-Process Calls](/docs/server-caller#how-it-works).                         |
+| Socket or room guards     | The connection is denied.                                                                                   |
+
+**The work itself stops only if it listens.** Pass `ctx.signal` to `fetch` and to any client that accepts one. A handler that ignores it keeps running after the caller has its answer, so an action that timed out may still save. Make an action that can be retried safe to run twice.
+
+### What the limit covers
+
+The clock starts at the first `timeout()` in the chain. Middleware listed after it counts toward the limit; middleware listed before it does not, and sees the timeout thrown from `next()`.
+
+During the first page load each loader has its own limit. Page guards and the render have none.
+
+The limit covers the wait for a result, not the life of a stream. Once a streaming loader or action returns its generator or `ReadableStream`, the limit no longer applies. During the first page load the document waits for a streaming loader's first value, so there the limit covers that value. To cap a whole stream, pass the work inside it a signal of its own:
+
+```ts
+export const serverLoaders = {
+  prices: route.loader(async function* ({ signal }) {
+    const capped = AbortSignal.any([signal, AbortSignal.timeout(300_000)]);
+    for await (const price of priceFeed(capped)) yield price;
+  }),
+};
+```
+
 ## Stream observers
 
 Streaming loaders and actions accept `defineStreamObserver` entries in the same `use` array. Observers are passive: they see lifecycle events but never short-circuit. The dispatcher fires `onStart` before the first chunk, `onChunk` for each chunk in order, `onEnd` once the stream completes, `onError` if it throws, and `onAbort` if the request signal aborts.

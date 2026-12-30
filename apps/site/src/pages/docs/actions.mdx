@@ -63,16 +63,15 @@ Only the schema form validates at runtime. The two type-only forms (explicit gen
 
 Pass a second argument to `defineAction(fn, opts)` to configure per-action behavior:
 
-| Option      | Type              | Default | Description                                 |
-| ----------- | ----------------- | ------- | ------------------------------------------- |
-| `use`       | `ActionUse`       | none    | Per-action middleware and stream observers. |
-| `timeoutMs` | `number \| false` | `30000` | Per-action deadline; `false` disables it.   |
+| Option | Type        | Default | Description                                             |
+| ------ | ----------- | ------- | ------------------------------------------------------- |
+| `use`  | `ActionUse` | none    | Per-action middleware, `timeout`, and stream observers. |
 
 The first argument is `ctx: ActionCtx`, which has two fields: `signal` (an `AbortSignal` tied to the HTTP request) and `c` (the request's Hono `Context`). Use `ctx.c` to read cookies (`getCookie`), set response headers, or reach Hono `Bindings` via `ctx.c.env`.
 
 ### Route-bound actions
 
-Like loaders, an action can be bound to its route with `serverRoute(r)`. Calling `.action(fn)` is otherwise identical to `defineAction`: the action body's `ctx` still carries no typed `location` and reads its data from the payload, while the route's guard chain gates the request with a route-authoritative `location` matched against this route's pattern (see [Middleware](/docs/middleware)). It accepts the same options (`use`, `timeoutMs`, `input`) and types the payload the same three ways too (see [Typing the payload](#typing-the-payload)); the example below infers it from an `input` schema, so no `<Payload, Result>` generics are needed:
+Like loaders, an action can be bound to its route with `serverRoute(r)`. Calling `.action(fn)` is otherwise identical to `defineAction`: the action body's `ctx` still carries no typed `location` and reads its data from the payload, while the route's guard chain gates the request with a route-authoritative `location` matched against this route's pattern (see [Middleware](/docs/middleware)). It accepts the same options (`use`, `input`) and types the payload the same three ways too (see [Typing the payload](#typing-the-payload)); the example below infers it from an `input` schema, so no `<Payload, Result>` generics are needed:
 
 ```ts
 import { serverRoute } from 'hono-preact';
@@ -807,35 +806,21 @@ Actions are invoked via POST to the owning page's URL. On the client, the Vite p
 
 ## Timeouts
 
-Actions get a deadline. By default every call has 30 seconds to finish; the
-deadline starts when the handler receives the request. Pass `timeoutMs` on
-`defineAction` to override:
+Add `timeout(ms)` to an action's `use` to limit how long a call may take:
 
 ```ts
+import { defineAction, timeout } from 'hono-preact';
+
 export const slowExport = defineAction<{ id: string }, { ok: boolean }>(
-  async (_ctx, { id }) => {
-    /* ... */
+  async ({ signal }, { id }) => {
+    await exportProject(id, { signal });
+    return { ok: true };
   },
-  { timeoutMs: 60_000 }
+  { use: [timeout(60_000)] }
 );
 ```
 
-Pass `timeoutMs: false` to opt out entirely (useful for streaming actions):
-
-```ts
-export const longRunningStream = defineAction(
-  async function* (_ctx, payload: { url: string }) {
-    /* returns a stream that may run for minutes */
-  },
-  { timeoutMs: false }
-);
-```
-
-When a deadline fires, the action's `ctx.signal` aborts with reason
-`DOMException('TimeoutError')`. The server responds with status 504 and a
-`{ __outcome: 'timeout', timeoutMs }` envelope. On the client, the failure
-surfaces as a `TimeoutError` instance (with `kind: 'timeout'` and the original
-`timeoutMs` as class properties).
+A call that runs out of time fails with a `TimeoutError`, and its `ctx.signal` aborts. An action that ignores `signal` keeps running and may still save, so pass it on or make the action safe to run twice. The same entry works for a route or the whole app, and there is no limit until you set one: see [Timeouts](/docs/middleware#timeouts).
 
 ## The server/client boundary
 

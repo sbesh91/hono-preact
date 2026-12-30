@@ -1,4 +1,4 @@
-import { defineApp, defineServerMiddleware } from 'hono-preact';
+import { defineApp, defineServerMiddleware, timeout } from 'hono-preact';
 import { setLink } from 'hono-preact/server';
 import light from '@/styles/fonts/selawik-light.woff2?url';
 import semibold from '@/styles/fonts/selawik-semibold.woff2?url';
@@ -28,4 +28,4 @@ const preloadFonts = defineServerMiddleware(async (ctx, next) => {
   await next();
 });
 
-export default defineApp({ use: [streamAudit, preloadFonts] });
+export default defineApp({ use: [timeout(30_000), streamAudit, preloadFonts] });

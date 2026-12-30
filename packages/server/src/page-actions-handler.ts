@@ -1,12 +1,11 @@
 import type { Context, MiddlewareHandler } from 'hono';
 import {
   isOutcome,
-  timeoutOutcome,
-  createCaller,
   type AppConfig,
   type ServerActionCtx,
 } from '@hono-preact/iso';
 import {
+  callerFor,
   runRequestScope,
   setActionResultSlot,
   dispatchServer,
@@ -94,11 +93,6 @@ export interface PageActionsHandlerOptions {
   resolvePageNode: (path: string) => VNode | null;
   /** App-level middleware/observer array from defineApp({ use }). */
   appConfig?: AppConfig;
-  /**
-   * Default timeout in milliseconds for actions that don't declare their
-   * own timeoutMs. Defaults to 30000. Pass false to disable the default.
-   */
-  defaultTimeoutMs?: number | false;
   /**
    * When true, error responses pass the thrown error's message through to
    * the client and the handler emits console diagnostics (e.g. the deny()
@@ -239,7 +233,6 @@ export function pageActionsHandler(
     renderPage,
     resolvePageNode,
     appConfig,
-    defaultTimeoutMs = 30_000,
     dev = false,
     onError,
   } = opts;
@@ -285,10 +278,10 @@ export function pageActionsHandler(
     if (dev && entry.input === undefined) {
       warnMissingInputSchema(warnedMissingSchema, module, action, payload);
     }
-    const { fn, use: actionUse, timeoutMs, routeId } = entry;
+    const { fn, use: actionUse, routeId } = entry;
     // Chain order is app (outermost) -> page (route-node `use`) -> action
-    // (defineAction's `use`); composeServerChain owns the ordering, timeout
-    // derivation, partitioning, and the structural-read cast (shared with the
+    // (defineAction's `use`); composeServerChain owns the ordering, the
+    // deadline, partitioning, and the structural-read cast (shared with the
     // loader handler).
     //
     // Route-bound actions (serverRoute(r).action, `routeId` set) resolve their
@@ -315,8 +308,6 @@ export function pageActionsHandler(
         : { resolve: EMPTY_PAGE_USE, key: '', routeBound: false };
     const composed = await composeServerChainOrFailClosed<'action'>({
       requestSignal: c.req.raw.signal,
-      unitTimeoutMs: timeoutMs,
-      defaultTimeoutMs,
       appConfig,
       resolvePageUse: pageTier.resolve,
       path: pageTier.key,
@@ -341,9 +332,8 @@ export function pageActionsHandler(
         ? c.json({ __outcome: 'error', message }, 500)
         : c.text(message, 500);
     }
-    const { serverMw, observers, resolvedTimeoutMs, timeoutSignal, signal } =
-      composed.chain;
-    const actionCtx = { c, signal, call: createCaller(c).call };
+    const { serverMw, observers, signal } = composed.chain;
+    const actionCtx = { c, signal, call: callerFor(c, signal).call };
     // Route-authoritative location for route-bound actions (#288): match the
     // invoking page URL against the action's own declared pattern to recover
     // pathParams, so a route-node guard can gate action scope by
@@ -443,16 +433,6 @@ export function pageActionsHandler(
     } catch (err) {
       if (isOutcome(err)) {
         resolution = { kind: 'outcome', outcome: err };
-      } else if (
-        timeoutSignal?.aborted &&
-        timeoutSignal.reason instanceof DOMException &&
-        timeoutSignal.reason.name === 'TimeoutError' &&
-        typeof resolvedTimeoutMs === 'number'
-      ) {
-        resolution = {
-          kind: 'outcome',
-          outcome: timeoutOutcome(resolvedTimeoutMs),
-        };
       } else {
         onError?.(err, { module, action, routeId });
         // In production the client never sees the raw error text (it may
@@ -472,9 +452,6 @@ export function pageActionsHandler(
         dev,
         observers,
         observerCtx: ctx,
-        signal: timeoutSignal,
-        timeoutMs:
-          typeof resolvedTimeoutMs === 'number' ? resolvedTimeoutMs : undefined,
         // Must ride the SSE Response's init: it cannot be added after the
         // stream starts flushing chunks.
         channelHeader: channels ? encodeSnapshot(channels) : undefined,

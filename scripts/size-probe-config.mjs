@@ -117,6 +117,7 @@ export const EXCLUDED_MODULES = [
   // Server-only.
   'server-route.js', // server RPC route surface
   'upgrade-websocket.js', // server-side WebSocket upgrade helper
+  'timeout.js', // guard-strip replaces `timeout()` in the client bundle
   // Called only from inside a streaming loader's server-side generator body
   // (never referenced by the client bootstrap, which only holds the loader
   // stub); rides internal/pubsub's server-side backend, the same one

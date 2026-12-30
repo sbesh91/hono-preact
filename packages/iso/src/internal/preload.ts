@@ -67,13 +67,14 @@ export function deletePreloadedData(id: string) {
 /** Present/absent carrier for the SSR-baked loader deny marker. */
 export type PreloadedDeny =
   | { present: false }
-  | { present: true; message: string };
+  | { present: true; message: string; timeoutMs?: number };
 
 /**
  * Pure read of the SSR'd `data-loader-deny` marker for a loader. Browser-only
  * (absent on the server). A present marker means the loader denied during SSR
  * and its `errorFallback` is already in the server DOM; the client seeds a
- * coldError from `message` and skips the fetch. The caller schedules
+ * coldError from `message` and skips the fetch. `timeoutMs` is set when the
+ * loader timed out rather than denied. The caller schedules
  * `deletePreloadedDeny` in an effect after consuming it.
  */
 export function getPreloadedDeny(id: string): PreloadedDeny {
@@ -90,9 +91,12 @@ export function getPreloadedDeny(id: string): PreloadedDeny {
     // Untrusted SSR payload: parsing JSON is the sanctioned cast boundary.
     const parsed = JSON.parse(el.dataset.loaderDeny ?? 'null') as {
       message?: unknown;
+      timeoutMs?: unknown;
     } | null;
     const message = typeof parsed?.message === 'string' ? parsed.message : '';
-    return { present: true, message };
+    return typeof parsed?.timeoutMs === 'number'
+      ? { present: true, message, timeoutMs: parsed.timeoutMs }
+      : { present: true, message };
   } catch {
     return { present: false };
   }

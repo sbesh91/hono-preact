@@ -61,6 +61,17 @@ describe('guardStripPlugin: middleware/observer rewrites', () => {
     expect(result?.code).not.toContain('callServerOnlyLogger');
   });
 
+  it('rewrites timeout in the client bundle to a no-op brand object', () => {
+    const code = `
+      import { timeout } from 'hono-preact';
+      export const use = [timeout(30_000)];
+    `;
+    const result = transform(code, '/src/routes.ts');
+    expect(result?.code).toMatch(/runs:\s*['"]server['"]/);
+    expect(result?.code).not.toMatch(/timeout\s*\(/);
+    expect(transform(code, '/src/routes.ts', { ssr: true })).toBeUndefined();
+  });
+
   it('leaves defineServerMiddleware untouched in the server bundle', () => {
     const code = `
       import { defineServerMiddleware } from '@hono-preact/iso';

@@ -23,7 +23,7 @@ import {
 } from './internal/action-envelope.js';
 import type { DenyRecord } from './internal/deny-record.js';
 import { applyDecodedOutcome } from './internal/decoded-outcome.js';
-import { validateTimeoutMs, timeoutMessage } from './internal/timeout.js';
+import { timeoutMessage } from './internal/timeout.js';
 import type { Serialize } from './internal/serialize.js';
 import type { ServerCaller } from './server-caller.js';
 import { FORM_MODULE_FIELD, FORM_ACTION_FIELD } from './internal/contract.js';
@@ -78,12 +78,6 @@ export type DefineActionOptions<
    * module-load time (`packages/server/src/page-actions-handler.ts`).
    */
   use?: U & ActionUse<TChunk, TResult, boolean>;
-  /**
-   * Per-action timeout in milliseconds. When omitted, the handler applies
-   * its configured default (30s). Pass `false` to disable the timeout for
-   * this action.
-   */
-  timeoutMs?: number | false;
   /**
    * Standard Schema validating the action payload. When provided, the handler
    * receives the schema's validated output (`InferOutput`) and the client-facing
@@ -187,7 +181,6 @@ export function makeActionRef(
   fn: ActionFn<unknown, unknown, unknown>,
   opts?: InternalActionOptions<unknown, unknown>
 ): ActionRef<unknown, unknown, unknown> {
-  validateTimeoutMs(opts?.timeoutMs, 'defineAction');
   // SHAPE NOTE: `InternalActionRef` describes the CLIENT-side shape produced by the
   // Vite plugin (`packages/vite/src/server-only.ts`) — an object with
   // `__module`, `__action`, and a `useAction` method. `defineAction` runs on
@@ -205,7 +198,7 @@ export function makeActionRef(
   // The key union pins the form-field constants to InternalActionRef's
   // property names at compile time; a divergence fails here, not at runtime.
   const attach = (
-    key: 'use' | 'timeoutMs' | '__module' | '__action' | 'input' | '__routeId',
+    key: 'use' | '__module' | '__action' | 'input' | '__routeId',
     value: unknown
   ) => {
     Object.defineProperty(fn, key, {
@@ -216,7 +209,6 @@ export function makeActionRef(
     });
   };
   if (opts?.use) attach('use', opts.use);
-  if (opts?.timeoutMs !== undefined) attach('timeoutMs', opts.timeoutMs);
   if (opts?.input) attach('input', opts.input);
   if (opts?.__module !== undefined) attach(FORM_MODULE_FIELD, opts.__module);
   if (opts?.__action !== undefined) attach(FORM_ACTION_FIELD, opts.__action);
@@ -371,7 +363,7 @@ function toFormData(payload: unknown): FormData {
 /**
  * The terminal outcome of consuming a streaming action response: at most one
  * `result` value and at most one `error`. The caller checks `error` first (a
- * terminal `error` / `timeout` event, or a malformed `result`, supersedes any
+ * terminal `error` event, or a malformed `result`, supersedes any
  * value), then surfaces `result` when present, then falls back to
  * `data: undefined` for a stream that closed without a `result` event.
  */
@@ -382,7 +374,7 @@ type DecodedActionStream<TResult> = {
 
 /**
  * Drain the SSE body of a streaming action to its terminal outcome. `message`
- * events are forwarded to `onChunk` as they arrive; `result` / `timeout` /
+ * events are forwarded to `onChunk` as they arrive; `result` and
  * `error` events resolve into the returned `{ result, error }`. Keeping this off
  * `useAction`'s mutate callback lets that callback read as request-build →
  * dispatch → record without the event-decode loop inlined. The `sse-decoder`
@@ -409,15 +401,6 @@ async function decodeActionStream<TResult, TChunk>(
       } catch (e) {
         error = new Error(
           `Malformed result event in stream: ${e instanceof Error ? e.message : String(e)}`
-        );
-      }
-    } else if (ev.event === 'timeout') {
-      try {
-        const parsed = JSON.parse(ev.data) as { timeoutMs?: number };
-        error = new TimeoutError(parsed.timeoutMs ?? 0);
-      } catch (e) {
-        error = new Error(
-          `Malformed timeout event in stream: ${e instanceof Error ? e.message : String(e)}`
         );
       }
     } else if (ev.event === 'error') {

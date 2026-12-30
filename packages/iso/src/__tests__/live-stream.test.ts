@@ -129,15 +129,4 @@ describe('liveStream', () => {
     });
     expect(toInternalLoaderRef(ref).live).toBe(false);
   });
-
-  it('timeoutMs defaults to false for a liveStream ref (no explicit flag)', () => {
-    const ref = defineLoader(
-      liveStream({
-        topic: () => pingChannel.key(),
-        load: async () => 42,
-      })
-    );
-    // live: true loaders default timeoutMs to false (no 30s cap).
-    expect(toInternalLoaderRef(ref).timeoutMs).toBe(false);
-  });
 });

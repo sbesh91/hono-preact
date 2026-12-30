@@ -1,163 +1,170 @@
 import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
+import {
+  defineServerMiddleware,
+  defineStreamObserver,
+  isTimeout,
+  timeout,
+  type AppConfig,
+} from '@hono-preact/iso';
+import { makeLoaderRef, readSSE } from '@hono-preact/iso/internal';
 import { loadersHandler } from '../loaders-handler.js';
-import { isTimeout } from '@hono-preact/iso';
-import { makeLoaderRef } from '@hono-preact/iso/internal';
 
-function makeApp(glob: Parameters<typeof loadersHandler>[0]) {
-  const app = new Hono();
-  app.post(
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+type Loader = Parameters<typeof makeLoaderRef>[0];
+type Opts = {
+  app?: AppConfig['use'];
+  route?: ReadonlyArray<unknown>;
+  unit?: ReadonlyArray<ReturnType<typeof timeout>>;
+  routeId?: string;
+};
+
+/** POST the loader RPC for one loader, with `use` entries at each tier. */
+function callLoader(fn: Loader, opts: Opts = {}) {
+  const ref = makeLoaderRef(fn, {
+    __moduleKey: 'm',
+    __loaderName: 'l',
+    __routeId: opts.routeId,
+    use: opts.unit,
+  });
+  const app = new Hono().post(
     '/__loaders',
-    loadersHandler(glob, { resolvePageUse: async () => [] })
+    loadersHandler(
+      [async () => ({ __moduleKey: 'm', serverLoaders: { l: ref } })],
+      {
+        appConfig: { use: opts.app },
+        resolvePageUse: async () => opts.route ?? [],
+      }
+    )
   );
-  return app;
-}
-
-function post(app: Hono, body: unknown) {
   return app.request('http://localhost/__loaders', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+    body: JSON.stringify({
+      module: 'm',
+      loader: 'l',
+      location: { path: '/', pathParams: {}, searchParams: {} },
+    }),
   });
 }
 
-const location = { path: '/', pathParams: {}, searchParams: {} };
+async function events(res: Response) {
+  const out: { event: string; data: string }[] = [];
+  if (res.body) for await (const ev of readSSE(res.body)) out.push(ev);
+  return out;
+}
 
-describe('loadersHandler timeouts', () => {
-  it('returns a timeout outcome when the loader exceeds its timeoutMs', async () => {
-    const ref = makeLoaderRef(
-      async ({ signal }) => {
-        await new Promise((_resolve, reject) => {
-          signal.addEventListener('abort', () => reject(signal.reason), {
-            once: true,
-          });
-        });
-        return 'never';
-      },
-      { __moduleKey: 'slow', __loaderName: 'list', timeoutMs: 50 }
-    );
-
-    const app = makeApp({
-      './pages/slow.server.ts': {
-        __moduleKey: 'slow',
-        serverLoaders: { list: ref },
-      },
-    });
-
-    const res = await post(app, { module: 'slow', loader: 'list', location });
+describe('loadersHandler with timeout()', () => {
+  it('answers 504 on time when the loader ignores its signal', async () => {
+    const started = performance.now();
+    const res = await callLoader(() => sleep(600), { unit: [timeout(40)] });
+    expect(performance.now() - started).toBeLessThan(500);
     expect(res.status).toBe(504);
-    const body = (await res.json()) as unknown;
+    const body: unknown = await res.json();
     expect(isTimeout(body)).toBe(true);
-    expect((body as { timeoutMs: number }).timeoutMs).toBe(50);
+    expect(body).toMatchObject({ timeoutMs: 40 });
   });
 
-  it('uses the handler default when timeoutMs is undefined on the loader', async () => {
-    const ref = makeLoaderRef(
-      async ({ signal }) => {
-        await new Promise((_resolve, reject) => {
-          signal.addEventListener('abort', () => reject(signal.reason), {
-            once: true,
-          });
-        });
-        return 'never';
-      },
-      { __moduleKey: 'fast', __loaderName: 'list' }
+  it('answers 504 when the loader rejects with the abort reason', async () => {
+    const res = await callLoader(
+      ({ signal }) =>
+        new Promise((_resolve, reject) => {
+          signal.addEventListener('abort', () => reject(signal.reason));
+        }),
+      { unit: [timeout(30)] }
     );
-
-    const app = new Hono();
-    app.post(
-      '/__loaders',
-      loadersHandler(
-        {
-          './pages/fast.server.ts': {
-            __moduleKey: 'fast',
-            serverLoaders: { list: ref },
-          },
-        },
-        { defaultTimeoutMs: 50, resolvePageUse: async () => [] }
-      )
-    );
-
-    const res = await app.request('http://localhost/__loaders', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ module: 'fast', loader: 'list', location }),
-    });
-
     expect(res.status).toBe(504);
-    const body = (await res.json()) as { timeoutMs: number };
-    expect(isTimeout(body)).toBe(true);
-    // The reported timeoutMs MUST be the handler default, proving the
-    // resolution path fell back from `entry.timeoutMs` (undefined) to
-    // `defaultTimeoutMs` rather than skipping composition entirely.
-    expect(body.timeoutMs).toBe(50);
   });
 
-  it('disables the timeout when timeoutMs is false (even when defaultTimeoutMs is small)', async () => {
-    let aborted = false;
-    const ref = makeLoaderRef(
-      async ({ signal }) => {
-        await new Promise((resolve) => setTimeout(resolve, 75));
-        aborted = signal.aborted;
-        return 'ok';
-      },
-      { __moduleKey: 'untimed', __loaderName: 'list', timeoutMs: false }
-    );
-
-    const app = new Hono();
-    // Use a small default that would absolutely fire within the 75ms sleep
-    // if `false` were not honored. This makes the test discriminating against
-    // a broken implementation that ignores the `false` opt-out.
-    app.post(
-      '/__loaders',
-      loadersHandler(
-        {
-          './pages/untimed.server.ts': {
-            __moduleKey: 'untimed',
-            serverLoaders: { list: ref },
-          },
-        },
-        { defaultTimeoutMs: 25, resolvePageUse: async () => [] }
-      )
-    );
-
-    const res = await app.request('http://localhost/__loaders', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ module: 'untimed', loader: 'list', location }),
+  it('applies no limit unless the app sets one', async () => {
+    let signal: AbortSignal | undefined;
+    const res = await callLoader(async (ctx) => {
+      signal = ctx.signal;
+      return 'ok';
     });
     expect(res.status).toBe(200);
-    expect(aborted).toBe(false);
+    expect(signal?.aborted).toBe(false);
   });
 
-  it('signal.reason inside the loader is a TimeoutError DOMException', async () => {
-    let observedReason: unknown;
-    const ref = makeLoaderRef(
-      async ({ signal }) => {
-        await new Promise<void>((resolve) => {
-          signal.addEventListener(
-            'abort',
-            () => {
-              observedReason = signal.reason;
-              resolve();
-            },
-            { once: true }
-          );
-        });
-        return 'never';
-      },
-      { __moduleKey: 'slow2', __loaderName: 'list', timeoutMs: 50 }
-    );
+  it('applies the app limit, and the closest entry replaces it', async () => {
+    const slow = () => sleep(80).then(() => 'ok');
+    const app = [timeout(25)];
+    expect((await callLoader(slow, { app })).status).toBe(504);
+    expect(
+      (await callLoader(slow, { app, unit: [timeout(1_000)] })).status
+    ).toBe(200);
+    expect(
+      (await callLoader(slow, { app, unit: [timeout(false)] })).status
+    ).toBe(200);
+    expect(
+      (
+        await callLoader(slow, {
+          app: [timeout(1_000)],
+          route: [timeout(25)],
+          routeId: '/r',
+        })
+      ).status
+    ).toBe(504);
+  });
 
-    const app = makeApp({
-      './pages/slow2.server.ts': {
-        __moduleKey: 'slow2',
-        serverLoaders: { list: ref },
-      },
+  it('does not apply a route limit to a bare loader', async () => {
+    const res = await callLoader(() => sleep(60).then(() => 'ok'), {
+      route: [timeout(20)],
     });
+    expect(res.status).toBe(200);
+  });
 
-    await post(app, { module: 'slow2', loader: 'list', location });
-    expect(observedReason).toBeInstanceOf(DOMException);
-    expect((observedReason as DOMException).name).toBe('TimeoutError');
+  it('shows the timeout to app middleware listed before it', async () => {
+    let seen: unknown;
+    const outer = defineServerMiddleware(async (_ctx, next) => {
+      try {
+        await next();
+      } catch (e) {
+        seen = e;
+        throw e;
+      }
+    });
+    await callLoader(() => sleep(100), { app: [outer, timeout(20)] });
+    expect(isTimeout(seen)).toBe(true);
+  });
+
+  it('does not cut off a stream that outlives the limit', async () => {
+    let signal: AbortSignal | undefined;
+    const ended: unknown[] = [];
+    const res = await callLoader(
+      async function* (ctx) {
+        signal = ctx.signal;
+        yield 'first';
+        await sleep(80);
+        yield 'second';
+      },
+      {
+        app: [
+          timeout(25),
+          defineStreamObserver({ onEnd: (_ctx, info) => ended.push(info) }),
+        ],
+      }
+    );
+    expect((await events(res)).map((e) => e.data)).toEqual([
+      '"first"',
+      '"second"',
+    ]);
+    expect(signal?.aborted).toBe(false);
+    expect(ended).toHaveLength(1);
+  });
+
+  it('applies the calling loader deadline to work it started with ctx.call', async () => {
+    let innerReason: unknown;
+    const inner = makeLoaderRef(async ({ signal }) => {
+      signal.addEventListener('abort', () => (innerReason = signal.reason));
+      await sleep(100);
+      return 'inner';
+    });
+    const res = await callLoader(({ call }) => call(inner), {
+      unit: [timeout(25)],
+    });
+    expect(res.status).toBe(504);
+    expect(innerReason).toMatchObject({ name: 'TimeoutError' });
   });
 });

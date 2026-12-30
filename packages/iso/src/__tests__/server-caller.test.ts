@@ -10,6 +10,7 @@ import {
 } from '../define-middleware.js';
 import { serverRoute } from '../server-route.js';
 import { deny } from '../outcomes.js';
+import { timeout } from '../timeout.js';
 
 async function ctx() {
   const app = new Hono();
@@ -24,6 +25,40 @@ async function ctx() {
 }
 
 describe('createCaller', () => {
+  it("applies the called unit's own timeout()", async () => {
+    const c = await ctx();
+    const slow = async () => {
+      await new Promise((r) => setTimeout(r, 80));
+      return 1;
+    };
+    const timedOut = {
+      ok: false,
+      outcome: { __outcome: 'timeout', timeoutMs: 20 },
+    };
+    const { call } = createCaller(c);
+    expect(await call(defineLoader(slow, { use: [timeout(20)] }))).toEqual(
+      timedOut
+    );
+    expect(
+      await call(defineAction(slow, { use: [timeout(20)] }), undefined)
+    ).toEqual(timedOut);
+  });
+
+  it('passes a deadline down through nested calls', async () => {
+    const c = await ctx();
+    let reason: unknown;
+    const inner = defineLoader(async ({ signal }) => {
+      signal.addEventListener('abort', () => (reason = signal.reason));
+      await new Promise((r) => setTimeout(r, 80));
+      return 1;
+    });
+    const outer = defineAction(async ({ call }) => call(inner), {
+      use: [timeout(20)],
+    });
+    await createCaller(c).call(outer, undefined);
+    expect(reason).toMatchObject({ name: 'TimeoutError' });
+  });
+
   it('calls a loader and returns the authored T (no Serialize)', async () => {
     const c = await ctx();
     const movie = defineLoader(async () => ({

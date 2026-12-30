@@ -278,7 +278,7 @@ export const InsightsPanel: FunctionComponent<{
       errorFallback={(err, reset) => (
         <p class="text-xs text-muted">
           {err instanceof TimeoutError
-            ? 'Deep analysis exceeded the loader’s 1s timeoutMs (that is the demo). '
+            ? 'Deep analysis exceeded the loader’s 1s timeout (that is the demo). '
             : `Insights failed: ${err.message} `}
           <button class="font-medium underline" onClick={reset}>
             Try again

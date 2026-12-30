@@ -1,13 +1,12 @@
 import type { MiddlewareHandler } from 'hono';
 import {
   isOutcome,
-  timeoutOutcome,
-  createCaller,
   type AppConfig,
   type ServerLoaderCtx,
   type StandardSchemaV1,
 } from '@hono-preact/iso';
 import {
+  callerFor,
   runRequestScope,
   dispatchServer,
   takeChannelSnapshot,
@@ -49,7 +48,6 @@ type SerializedLocation = {
 type LoaderEntry = {
   fn: LooseLoaderFn;
   use: ReadonlyArray<unknown>;
-  timeoutMs?: number | false;
   searchSchema?: StandardSchemaV1;
   paramsSchema?: StandardSchemaV1;
   /** Route pattern this loader is bound to (from `ref.__routeId`). `undefined`
@@ -86,7 +84,6 @@ async function buildLoadersMap(
           const ref = val as {
             fn: LooseLoaderFn;
             use?: ReadonlyArray<unknown>;
-            timeoutMs?: number | false;
             searchSchema?: StandardSchemaV1;
             paramsSchema?: StandardSchemaV1;
             __routeId?: string;
@@ -94,7 +91,6 @@ async function buildLoadersMap(
           result[`${moduleKey}::${name}`] = {
             fn: ref.fn,
             use: ref.use ?? [],
-            timeoutMs: ref.timeoutMs,
             searchSchema: ref.searchSchema,
             paramsSchema: ref.paramsSchema,
             routeId: ref.__routeId,
@@ -206,13 +202,6 @@ export interface LoadersHandlerOptions {
     path: string
   ) => ReadonlyArray<unknown> | Promise<ReadonlyArray<unknown>>;
   /**
-   * Default loader timeout in milliseconds applied when a loader does not
-   * declare its own `timeoutMs`. Defaults to 30000 (30 seconds). Pass
-   * `false` to disable the default (only loader-level `timeoutMs` enforces
-   * a deadline).
-   */
-  defaultTimeoutMs?: number | false;
-  /**
    * Dev-only diagnostic matcher: given a concrete request URL path, return
    * the best-matching route pattern when that route carries page-level
    * `use`, else null. Used to warn when a bare (route-independent) loader
@@ -268,7 +257,6 @@ export function loadersHandler(
     onError,
     appConfig,
     resolvePageUse,
-    defaultTimeoutMs = 30_000,
     findGuardedRoute,
   } = opts;
   let cachedMapPromise: Promise<Record<string, LoaderEntry>> | null = null;
@@ -358,8 +346,6 @@ export function loadersHandler(
     }
     const composed = await composeServerChainOrFailClosed<'loader'>({
       requestSignal: c.req.raw.signal,
-      unitTimeoutMs: entry.timeoutMs,
-      defaultTimeoutMs,
       appConfig,
       resolvePageUse: pageTier.resolve,
       path: pageTier.key,
@@ -387,8 +373,7 @@ export function loadersHandler(
         500
       );
     }
-    const { serverMw, observers, resolvedTimeoutMs, timeoutSignal, signal } =
-      composed.chain;
+    const { serverMw, observers, signal } = composed.chain;
     const ctx: ServerLoaderCtx = {
       scope: 'loader',
       c,
@@ -446,7 +431,7 @@ export function loadersHandler(
                     searchParams,
                   },
                   signal,
-                  call: createCaller(c).call,
+                  call: callerFor(c, signal).call,
                 });
                 // A loader that does `return redirect('/login')` instead of
                 // `throw redirect('/login')` would otherwise ship the outcome
@@ -476,23 +461,6 @@ export function loadersHandler(
       if (isOutcome(err)) {
         return withChannelHeader(translateOutcomeForLoader(c, err), channels);
       }
-      // Distinguish a deadline-driven abort from any other thrown error.
-      // AbortSignal.timeout sets signal.reason to a DOMException named
-      // 'TimeoutError'; AbortSignal.any propagates that reason. Re-check the
-      // composed signal because the loader's own throw may be the
-      // *consequence* of the signal aborting (e.g. fetch rejecting with the
-      // abort reason).
-      if (
-        timeoutSignal?.aborted &&
-        timeoutSignal.reason instanceof DOMException &&
-        timeoutSignal.reason.name === 'TimeoutError' &&
-        typeof resolvedTimeoutMs === 'number'
-      ) {
-        return withChannelHeader(
-          translateOutcomeForLoader(c, timeoutOutcome(resolvedTimeoutMs)),
-          channels
-        );
-      }
       return withChannelHeader(loaderFailure(err), channels);
     }
 
@@ -504,9 +472,6 @@ export function loadersHandler(
         dev,
         observers,
         observerCtx: ctx,
-        signal: timeoutSignal,
-        timeoutMs:
-          typeof resolvedTimeoutMs === 'number' ? resolvedTimeoutMs : undefined,
         channelHeader: channelHeaderValue(channels),
       });
     }
@@ -515,10 +480,7 @@ export function loadersHandler(
         dev,
         observers,
         observerCtx: ctx,
-        signal: timeoutSignal,
         channelHeader: channelHeaderValue(channels),
-        timeoutMs:
-          typeof resolvedTimeoutMs === 'number' ? resolvedTimeoutMs : undefined,
       });
     }
     // Serializing the finite value can throw (e.g. a BigInt or circular ref in

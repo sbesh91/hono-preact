@@ -651,28 +651,20 @@ The loader-cache registry is keyed off `Symbol.for('@hono-preact/iso/loaderCache
 
 ## Timeouts
 
-`timeoutMs` sets a per-loader deadline on the loader RPC path, the request the client issues when it navigates. It defaults to 30 seconds. Override it per loader:
+Add `timeout(ms)` to a loader's `use` to limit how long it may take:
 
 ```ts
+import { defineLoader, timeout } from 'hono-preact';
+
 export const serverLoaders = {
   slowReport: defineLoader(
-    async () => {
-      /* ... */
-    },
-    { timeoutMs: 60_000 }
-  ),
-  liveStream: defineLoader(
-    async function* () {
-      /* yields indefinitely */
-    },
-    { timeoutMs: false }
+    async ({ signal }) => (await fetch(REPORT_URL, { signal })).json(),
+    { use: [timeout(60_000)] }
   ),
 };
 ```
 
-Pass `timeoutMs: false` to opt out entirely. When the deadline fires, the loader's `ctx.signal` aborts, the server responds with 504, and the client receives a `TimeoutError`.
-
-`timeoutMs` governs the loader RPC path (client navigation) only. It is not enforced during the initial SSR render: there the loader runs inline as the page prerenders, with no `timeoutMs` deadline applied.
+A loader that runs out of time shows its `errorFallback` with a `TimeoutError`, on the first page load and on navigation, and its `ctx.signal` aborts. The same entry works for a route or the whole app, and there is no limit until you set one: see [Timeouts](/docs/middleware#timeouts).
 
 ## Page bindings with `definePage`
 
@@ -711,9 +703,8 @@ Pass a second argument to `defineLoader` or `route.loader` to configure a loader
 | Option           | Type               | Default | Description                                                                 |
 | ---------------- | ------------------ | ------- | --------------------------------------------------------------------------- |
 | `cacheKeyParams` | `string[] \| '*'`  | `[]`    | Search params that change the cache key; `'*'` means any. Route-bound only. |
-| `timeoutMs`      | `number \| false`  | `30000` | Per-loader deadline in milliseconds; `false` disables it.                   |
 | `live`           | `boolean`          | `false` | Skip SSR; start as a client-only subscription (streaming loaders only).     |
-| `use`            | `LoaderUse`        | none    | Per-loader middleware and stream observers.                                 |
+| `use`            | `LoaderUse`        | none    | Per-loader middleware, `timeout`, and stream observers.                     |
 | `paramsSchema`   | `StandardSchemaV1` | none    | Route-bound only: validates and coerces `pathParams`. Fails with 404.       |
 | `searchSchema`   | `StandardSchemaV1` | none    | Route-bound only: validates and coerces `searchParams`. Fails with 400.     |
 

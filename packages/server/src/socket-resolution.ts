@@ -183,8 +183,6 @@ export async function resolveGuardDenied(opts: {
   // Hono Context; the scope tag is unused by the middleware engine itself.
   const { serverMw, signal } = await composeServerChain<'loader'>({
     requestSignal: ctx.req.raw.signal,
-    unitTimeoutMs: undefined,
-    defaultTimeoutMs: false,
     appConfig,
     resolvePageUse,
     path: routePath,

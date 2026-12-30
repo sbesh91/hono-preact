@@ -37,12 +37,6 @@ function _chainShapeProbe() {
   expectTypeOf<LoaderChain['serverMw']>().toEqualTypeOf<
     ReadonlyArray<ServerMiddleware<'loader'>>
   >();
-  expectTypeOf<LoaderChain['resolvedTimeoutMs']>().toEqualTypeOf<
-    number | false
-  >();
-  expectTypeOf<LoaderChain['timeoutSignal']>().toEqualTypeOf<
-    AbortSignal | undefined
-  >();
   expectTypeOf<LoaderChain['signal']>().toEqualTypeOf<AbortSignal>();
   expectTypeOf<LoaderChain['observers']>().toEqualTypeOf<
     ReadonlyArray<StreamObserver<unknown, never>>

@@ -9,7 +9,6 @@ import {
 import { timeLoader, type ProjectInsights } from '../board-insights.js';
 import { resetDemoData, deleteTask, getTask } from '../../../demo/data.js';
 import { signIn } from '../../../demo/session.js';
-import { toInternalLoaderRef } from 'hono-preact/internal';
 
 // A cookie set on the response is not readable on the same request, so the
 // session cookie is minted in a first round-trip and replayed as a request
@@ -171,10 +170,13 @@ describe('project insights loader', () => {
     }
   });
 
-  it('caps the loader at a deliberate 1s timeout', () => {
-    // The ref keeps the authored timeoutMs; the deep-mode sleep (5s) is
-    // designed to exceed it so the live demo surfaces a TimeoutError.
-    expect(toInternalLoaderRef(serverLoaders.insights).timeoutMs).toBe(1000);
+  it('times deep insights out after 1s', async () => {
+    // The deep-mode sleep is designed to exceed the limit, so the live demo
+    // surfaces a TimeoutError.
+    expect(await callInsights({ insights: 'deep' })).toEqual({
+      ok: false,
+      outcome: { __outcome: 'timeout', timeoutMs: 1_000 },
+    });
   });
 
   it('emits a Server-Timing header from the per-loader middleware', async () => {
