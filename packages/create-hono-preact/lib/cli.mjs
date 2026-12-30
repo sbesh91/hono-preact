@@ -4,7 +4,7 @@ import { resolve, join, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pc from 'picocolors';
 import { parseArgs } from './args.mjs';
-import { detectPackageManager } from './detect-pm.mjs';
+import { detectPackageManager, runPrefix } from './detect-pm.mjs';
 import { copyAgentGuidance } from './template.mjs';
 import { scaffold } from './scaffold.mjs';
 import { listLayers } from './layers.mjs';
@@ -141,13 +141,12 @@ export async function run({
   const { targetDir, adapter, features, install, git, hints } = options;
 
   const targetPath = resolve(cwd, targetDir);
+  const pm = detectPackageManager(env);
 
   const spin = interactive ? prompts.spinner() : null;
   spin?.start('Scaffolding project...');
-  await scaffold(targetPath, { adapter, features, version }, templatesRoot);
+  await scaffold(targetPath, { adapter, features, pm, version }, templatesRoot);
   spin?.stop('Project scaffolded');
-
-  const pm = detectPackageManager(env);
 
   if (install) {
     spin?.start('Installing dependencies...');
@@ -310,22 +309,22 @@ function readFirstLine(stream) {
  * already installed), start dev.
  *
  * @param {string} targetDir
- * @param {string} pm
+ * @param {import('./detect-pm.mjs').PackageManager} pm
  * @param {boolean} installed
  * @returns {string[]}
  */
 function setupCommands(targetDir, pm, installed) {
   const lines = [`cd ${targetDir}`];
   if (!installed) {
-    lines.push(pm === 'npm' ? 'npm install' : `${pm} install`);
+    lines.push(`${pm} install`);
   }
-  lines.push(pm === 'npm' ? 'npm run dev' : `${pm} dev`);
+  lines.push(`${runPrefix(pm)} dev`);
   return lines;
 }
 
 /**
  * @param {string} targetDir
- * @param {string} pm
+ * @param {import('./detect-pm.mjs').PackageManager} pm
  * @param {boolean} installed
  */
 function printNextSteps(targetDir, pm, installed) {

@@ -49,7 +49,7 @@ describe('scaffold', () => {
     const target = join(workDir, 'cf');
     await scaffold(
       target,
-      { adapter: 'cloudflare', features: [], version },
+      { adapter: 'cloudflare', features: [], pm: 'pnpm', version },
       templatesRoot
     );
     expect(existsSync(join(target, 'wrangler.jsonc'))).toBe(true);
@@ -73,7 +73,7 @@ describe('scaffold', () => {
     const target = join(workDir, 'nd');
     await scaffold(
       target,
-      { adapter: 'node', features: [], version },
+      { adapter: 'node', features: [], pm: 'pnpm', version },
       templatesRoot
     );
     expect(existsSync(join(target, 'wrangler.jsonc'))).toBe(false);
@@ -82,11 +82,34 @@ describe('scaffold', () => {
     expect(pkg.scripts).toHaveProperty('start');
   });
 
+  it.each([
+    ['pnpm', 'pnpm build', true],
+    ['npm', 'npm run build', false],
+    ['bun', 'bun run build', false],
+    ['yarn', 'yarn build', false],
+  ] as const)(
+    '%s: the README runs scripts with it, and only pnpm gets its config',
+    async (pm, build, hasConfig) => {
+      for (const adapter of ['node', 'cloudflare']) {
+        const target = join(workDir, `${pm}-${adapter}`);
+        await scaffold(
+          target,
+          { adapter, features: [], pm, version },
+          templatesRoot
+        );
+        const readme = readFileSync(join(target, 'README.md'), 'utf8');
+        expect(readme).toContain(`\n${build}\n`);
+        expect(readme).not.toContain('{{');
+        expect(existsSync(join(target, 'pnpm-workspace.yaml'))).toBe(hasConfig);
+      }
+    }
+  );
+
   it("pins hono-preact to the CLI version's minor", async () => {
     const target = join(workDir, 'pin');
     await scaffold(
       target,
-      { adapter: 'node', features: [], version },
+      { adapter: 'node', features: [], pm: 'pnpm', version },
       templatesRoot
     );
     expect(readPkg(target).dependencies['hono-preact']).toBe('^1.2.0');
@@ -99,7 +122,11 @@ describe('scaffold', () => {
     ['cloudflare', ['@cloudflare/vite-plugin', 'wrangler']],
   ] as const)('%s: lists only what the app uses', async (adapter, extra) => {
     const target = join(workDir, `deps-${adapter}`);
-    await scaffold(target, { adapter, features: [], version }, templatesRoot);
+    await scaffold(
+      target,
+      { adapter, features: [], pm: 'pnpm', version },
+      templatesRoot
+    );
     const pkg = readPkg(target);
     expect(
       Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).sort()
@@ -112,7 +139,7 @@ describe('scaffold', () => {
     const target = join(workDir, 'ui');
     await scaffold(
       target,
-      { adapter: 'node', features: ['ui'], version },
+      { adapter: 'node', features: ['ui'], pm: 'pnpm', version },
       templatesRoot
     );
     const pkg = readPkg(target);
@@ -126,7 +153,7 @@ describe('scaffold', () => {
     const target = join(workDir, 'noui');
     await scaffold(
       target,
-      { adapter: 'node', features: [], version },
+      { adapter: 'node', features: [], pm: 'pnpm', version },
       templatesRoot
     );
     const home = readFileSync(join(target, 'src', 'pages', 'home.tsx'), 'utf8');
@@ -137,7 +164,7 @@ describe('scaffold', () => {
     const target = join(workDir, 'my-app');
     await scaffold(
       target,
-      { adapter: 'cloudflare', features: [], version },
+      { adapter: 'cloudflare', features: [], pm: 'pnpm', version },
       templatesRoot
     );
     expect(readPkg(target).name).toBe('my-app');
@@ -160,7 +187,7 @@ describe('scaffold', () => {
     const target = join(workDir, 'placeholder-check');
     await scaffold(
       target,
-      { adapter: 'cloudflare', features: allFeatures, version },
+      { adapter: 'cloudflare', features: allFeatures, pm: 'pnpm', version },
       templatesRoot
     );
     expect(existsSync(join(target, 'template.json'))).toBe(false);

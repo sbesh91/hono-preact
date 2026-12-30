@@ -5,19 +5,19 @@ A [hono-preact](https://framework.sbesh.com) app, scaffolded for the Node.js ada
 ## Develop
 
 ```bash
-pnpm dev
+{{run}} dev
 ```
 
 ## Build
 
 ```bash
-pnpm build
+{{run}} build
 ```
 
 ## Start production server
 
 ```bash
-pnpm start
+{{run}} start
 ```
 
 The server listens on `PORT` (default 3000). `PORT=0` binds a free port.

@@ -5,7 +5,7 @@ A [hono-preact](https://framework.sbesh.com) app, scaffolded for Cloudflare Work
 ## Develop
 
 ```bash
-pnpm dev
+{{run}} dev
 ```
 
 The Cloudflare adapter runs your worker inside workerd via `@cloudflare/vite-plugin`, so development mirrors production.
@@ -13,7 +13,7 @@ The Cloudflare adapter runs your worker inside workerd via `@cloudflare/vite-plu
 ## Build
 
 ```bash
-pnpm build
+{{run}} build
 ```
 
 Outputs:
@@ -24,8 +24,8 @@ Outputs:
 ## Deploy
 
 ```bash
-pnpm build
-pnpm deploy
+{{run}} build
+{{run}} deploy
 ```
 
 Build first: `wrangler deploy` uploads the Worker and assets the build wrote to `dist/`.

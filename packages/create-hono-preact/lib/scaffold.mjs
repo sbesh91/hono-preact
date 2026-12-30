@@ -1,26 +1,30 @@
 import { join, basename } from 'node:path';
+import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import {
   copyTreeExcept,
   composePackageJson,
   deepMerge,
   renameDotfiles,
-  substituteName,
+  substitute,
   copyAgentGuidance,
 } from './template.mjs';
+import { runPrefix } from './detect-pm.mjs';
 
 /**
  * Compose a project from the base template plus the chosen adapter and feature
- * overlays. Files copy with last-write-wins overlay semantics, except
- * package.json, which is produced by deep-merging the per-overlay fragments, and
- * template.json, which describes the overlay to the CLI.
+ * overlays, and the package manager's files when it has any. Files copy with
+ * last-write-wins overlay semantics, except package.json, which is produced by
+ * deep-merging the per-overlay fragments, and template.json, which describes the
+ * overlay to the CLI.
  *
  * @param {string} targetDir absolute destination
- * @param {{ adapter: string, features: string[], version: string }} options
+ * @param {{ adapter: string, features: string[], pm: import('./detect-pm.mjs').PackageManager, version: string }} options
  *   `version` is the CLI's own; `hono-preact` always releases with the same one
  * @param {string} templatesRoot absolute path to templates/
  */
 export async function scaffold(targetDir, options, templatesRoot) {
+  const pmDir = join(templatesRoot, 'pm', options.pm);
   const overlayDirs = [
     join(templatesRoot, 'base'),
     join(templatesRoot, 'adapter', options.adapter),
@@ -29,7 +33,7 @@ export async function scaffold(targetDir, options, templatesRoot) {
 
   await mkdir(targetDir, { recursive: true });
 
-  for (const dir of overlayDirs) {
+  for (const dir of [...overlayDirs, ...(existsSync(pmDir) ? [pmDir] : [])]) {
     await copyTreeExcept(dir, targetDir, ['package.json', 'template.json']);
   }
 
@@ -51,7 +55,7 @@ export async function scaffold(targetDir, options, templatesRoot) {
   );
 
   await renameDotfiles(targetDir);
-  await substituteName(targetDir, name);
+  await substitute(targetDir, { name, run: runPrefix(options.pm) });
   await copyAgentGuidance(join(templatesRoot, 'agents'), targetDir, {
     force: true,
   });
