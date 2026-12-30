@@ -8,6 +8,7 @@ import {
   coerceLoaderLocation,
   coerceActionInput,
 } from './internal/loader-schema.js';
+import { armTimeout } from './internal/deadline.js';
 import { dispatchServer } from './internal/middleware-runner.js';
 import { partitionUse } from './internal/use-partitioner.js';
 import { runRequestScope, getRequestStore } from './cache.js';
@@ -111,19 +112,28 @@ function classifiedUse(
 }
 
 export function createCaller(c: Context): ServerCaller {
+  return callerFor(c, c.req.raw.signal);
+}
+
+/**
+ * A caller whose units run under `signal`: the request's own, or the signal of
+ * the unit making the calls, so that unit's deadline also aborts what it
+ * started.
+ */
+export function callerFor(c: Context, signal: AbortSignal): ServerCaller {
   const caller: ServerCaller = {
     call: ((ref: unknown, arg?: unknown) =>
       isInternalLoaderRef(ref)
         ? callLoader(
             c,
-            caller,
+            signal,
             ref,
             // The erased-impl seam: the public overloads guarantee this shape.
             arg as CallStreamOptions | undefined
           )
         : callAction(
             c,
-            caller,
+            signal,
             ref as ServerActionView,
             arg
           )) as ServerCaller['call'],
@@ -142,20 +152,20 @@ async function inScope<T>(c: Context, inner: () => Promise<T>): Promise<T> {
 
 async function callLoader<T>(
   c: Context,
-  caller: ServerCaller,
+  callerSignal: AbortSignal,
   ref: InternalLoaderRef<T, boolean>,
   opts: CallStreamOptions | undefined
 ): Promise<CallResult<T>> {
   const location = opts?.location;
   // Compose the caller-supplied signal (streaming calls: lets the caller abort
-  // the stream it is draining) with the request's own signal.
-  const signal = opts?.signal
-    ? AbortSignal.any([c.req.raw.signal, opts.signal])
-    : c.req.raw.signal;
-  const serverMw = classifiedUse(
-    ref.use,
-    `the loader's own \`use\` for ${ref.__moduleKey ?? '<unkeyed>'}`
-  ).filter((m): m is ServerMiddleware<'loader'> => m.runs === 'server');
+  // the stream it is draining) with the signal this caller runs under.
+  const { middleware: serverMw, signal } = armTimeout(
+    classifiedUse(
+      ref.use,
+      `the loader's own \`use\` for ${ref.__moduleKey ?? '<unkeyed>'}`
+    ).filter((m): m is ServerMiddleware<'loader'> => m.runs === 'server'),
+    opts?.signal ? AbortSignal.any([callerSignal, opts.signal]) : callerSignal
+  );
   const ctx: ServerLoaderCtx = {
     scope: 'loader',
     c,
@@ -185,8 +195,8 @@ async function callLoader<T>(
             pathParams,
             searchParams,
           },
-          signal: ctx.signal,
-          call: caller.call,
+          signal,
+          call: callerFor(c, signal).call,
         } as Parameters<typeof ref.fn>[0]);
         if (isOutcome(value)) throw value;
         return value as T;
@@ -200,7 +210,7 @@ async function callLoader<T>(
 
 async function callAction<TResult>(
   c: Context,
-  caller: ServerCaller,
+  callerSignal: AbortSignal,
   ref: ServerActionView,
   payload: unknown
 ): Promise<CallResult<TResult>> {
@@ -210,13 +220,16 @@ async function callAction<TResult>(
         'that is neither.'
     );
   }
-  const serverMw = classifiedUse(ref.use, "the action's own `use`").filter(
-    (m): m is ServerMiddleware<'action'> => m.runs === 'server'
+  const { middleware: serverMw, signal } = armTimeout(
+    classifiedUse(ref.use, "the action's own `use`").filter(
+      (m): m is ServerMiddleware<'action'> => m.runs === 'server'
+    ),
+    callerSignal
   );
   const ctx: ServerActionCtx = {
     scope: 'action',
     c,
-    signal: c.req.raw.signal,
+    signal,
     module: ref.__module ?? '',
     action: ref.__action ?? '',
     payload,
@@ -230,7 +243,7 @@ async function callAction<TResult>(
           ? await coerceActionInput(ref.input, payload)
           : payload;
         const value = await ref(
-          { c, signal: ctx.signal, call: caller.call },
+          { c, signal, call: callerFor(c, signal).call },
           effective
         );
         if (isOutcome(value)) throw value;

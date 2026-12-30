@@ -17,9 +17,6 @@ import { maskStreamError } from './stream-error.js';
  *   value yielded by the source, `onEnd` on normal completion, `onError` on
  *   a thrown error, `onAbort` when the consumer cancels the response stream
  *   before the source finishes.
- * - Timeout discrimination: when `signal.aborted` and `signal.reason` is a
- *   `TimeoutError` `DOMException`, the catch path emits `event: timeout`
- *   with `{ timeoutMs }` instead of the generic `event: error` frame.
  */
 export type SseResponseOptions = {
   /**
@@ -37,14 +34,6 @@ export type SseResponseOptions = {
   /** Server-stream ctx threaded to each observer hook. */
   observerCtx?: ServerStreamCtx;
   /**
-   * The handler's timeout signal (from `AbortSignal.timeout(timeoutMs)`),
-   * inspected in the catch path to distinguish a deadline-driven abort
-   * from a generic throw.
-   */
-  signal?: AbortSignal;
-  /** Used only with `signal`; the timeout value reported in the frame. */
-  timeoutMs?: number;
-  /**
    * The encoded channel snapshot to carry on the `X-HP-Channels` response
    * header, or `undefined` when the request's route-node chain published
    * nothing. Must ride the `Response` init here: once the stream body starts
@@ -57,7 +46,7 @@ export type SseResponseOptions = {
    * `{ message: 'Stream failed', name: 'Error' }`: mid-stream errors reach
    * the client verbatim on the wire, so production must not leak internal
    * detail (mirroring the JSON paths' 'Loader failed' / 'Action failed'
-   * masking). Timeout frames are unaffected; they carry only `timeoutMs`.
+   * masking).
    */
   dev?: boolean;
 };
@@ -75,14 +64,6 @@ function sseEncodeTransform(): TransformStream<SSEFrame, Uint8Array> {
       controller.enqueue(encoder.encode(lines.join('\n') + '\n\n'));
     },
   });
-}
-
-function isTimeoutAbort(signal?: AbortSignal): boolean {
-  return Boolean(
-    signal?.aborted &&
-    signal.reason instanceof DOMException &&
-    signal.reason.name === 'TimeoutError'
-  );
 }
 
 function encodeErrorPayload(err: unknown, dev: boolean): string {
@@ -112,8 +93,8 @@ async function* iterReadable<T>(
 /**
  * The shared pump implementation. Iterates `source` (a generator that may
  * return a final value), encodes each yielded value as a JSON `data:` frame,
- * runs the observer lifecycle, and translates errors into `event: error` or
- * `event: timeout` frames.
+ * runs the observer lifecycle, and translates errors into `event: error`
+ * frames.
  *
  * Observer state (`chunks`, `started`, `finished`) lives in the outer
  * function scope so the outer ReadableStream's `cancel()` callback can fire
@@ -127,8 +108,6 @@ function buildSseResponse(
     emitResult = false,
     observers,
     observerCtx,
-    signal,
-    timeoutMs,
     dev = false,
     channelHeader,
   } = options;
@@ -166,11 +145,7 @@ function buildSseResponse(
       if (started && observerCtx) {
         fanError(obs, observerCtx, err, { chunks });
       }
-      if (isTimeoutAbort(signal) && typeof timeoutMs === 'number') {
-        yield { event: 'timeout', data: JSON.stringify({ timeoutMs }) };
-      } else {
-        yield { event: 'error', data: encodeErrorPayload(err, dev) };
-      }
+      yield { event: 'error', data: encodeErrorPayload(err, dev) };
       finished = true;
     }
   }
@@ -214,9 +189,9 @@ function buildSseResponse(
  * Each yield is JSON-encoded and written as a `data:` event. If `emitResult`
  * is true and the generator's return value is defined, it is written as
  * `event: result\ndata: <json>` before the stream closes. If the generator
- * throws, an `event: error` or `event: timeout` frame is written and the
- * stream closes cleanly. Observer lifecycle hooks (`onStart` / `onChunk` /
- * `onEnd` / `onError` / `onAbort`) fire from inside the pump.
+ * throws, an `event: error` frame is written and the stream closes cleanly.
+ * Observer lifecycle hooks (`onStart` / `onChunk` / `onEnd` / `onError` /
+ * `onAbort`) fire from inside the pump.
  */
 export function sseGeneratorResponse(
   gen: AsyncGenerator<unknown, unknown, unknown>,

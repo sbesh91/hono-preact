@@ -6,6 +6,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import type { RouteLocation } from '@hono-preact/iso/internal/router';
 import { makeLoaderRef } from '../../define-loader.js';
+import { TimeoutError } from '../../action.js';
 import { createLoaderSession } from '../loader-session.js';
 import {
   buildLoaderReader,
@@ -79,6 +80,24 @@ describe('buildLoaderReader: mode dispatch', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(session.inFlight).toBe(false);
     expect(reader.read()).toBeUndefined();
+  });
+
+  it('rebuilds a TimeoutError from a baked timeout', () => {
+    plantEnvelope('LT', {
+      'data-loader-deny': JSON.stringify({ message: 'm', timeoutMs: 40 }),
+    });
+    const session = createLoaderSession<number>();
+    buildLoaderReader({
+      session,
+      ops: spyOps<number>(),
+      loaderRef: makeLoaderRef<number>(async () => 1, { __moduleKey: 'm' }),
+      location: LOC,
+      locKey: 'k',
+      id: 'LT',
+      mode: { kind: 'single' },
+    });
+    expect(session.bakedDeny).toBeInstanceOf(TimeoutError);
+    expect(session.bakedDeny).toMatchObject({ timeoutMs: 40 });
   });
 
   it('adopts an SSR preload as a structurally-present sync value and seeds the cache', () => {

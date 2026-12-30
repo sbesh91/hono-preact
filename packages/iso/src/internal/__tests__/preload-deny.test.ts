@@ -15,6 +15,18 @@ describe('getPreloadedDeny', () => {
     expect(getPreloadedDeny('L1')).toEqual({ present: true, message: 'nope' });
   });
 
+  it('reads the limit when the loader timed out', () => {
+    const el = document.createElement('section');
+    el.id = 'L5';
+    el.dataset.loaderDeny = JSON.stringify({ message: 'm', timeoutMs: 40 });
+    document.body.appendChild(el);
+    expect(getPreloadedDeny('L5')).toEqual({
+      present: true,
+      message: 'm',
+      timeoutMs: 40,
+    });
+  });
+
   it('reports absent when the element or attribute is missing', () => {
     expect(getPreloadedDeny('missing')).toEqual({ present: false });
     const el = document.createElement('section');

@@ -16,6 +16,9 @@ import {
 import type { AppUseElement } from '../define-app.js';
 import type { RouteUseElement } from '../internal/use-types.js';
 import type { RouteDef } from '../define-routes.js';
+import { timeout } from '../timeout.js';
+import { defineLoader } from '../define-loader.js';
+import { defineAction } from '../action.js';
 
 // `ServerCtx<Scope>` is the union of the three scope contexts: what an
 // all-scope middleware has to accept.
@@ -115,3 +118,10 @@ void badRouteLoader;
 // @ts-expect-error action-only middleware cannot sit on a route node.
 const badRouteAction: RouteDef['use'] = [actionMw];
 void badRouteAction;
+
+// One `timeout()` entry fits every `use` array, without casts.
+const limit = timeout(30_000);
+expectTypeOf(limit).toExtend<AppUseElement>();
+expectTypeOf(limit).toExtend<RouteUseElement>();
+void defineLoader(async () => 1, { use: [limit, loaderMw] });
+void defineAction(async () => 1, { use: [limit, actionMw] });

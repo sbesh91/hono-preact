@@ -21,21 +21,18 @@ describe('serverRoute().action', () => {
     expect(routeIdOf(ref)).toBeUndefined();
   });
 
-  it('forwards opts (use/timeoutMs) through alongside __routeId', () => {
+  it('forwards opts through alongside __routeId', () => {
     const mw = defineServerMiddleware<'action'>(async (_c, next) => {
       await next();
     });
     const ref = serverRoute('/things/:id').action(async () => ({ ok: true }), {
       use: [mw],
-      timeoutMs: 1234,
     });
     const meta = ref as unknown as {
       use?: unknown;
-      timeoutMs?: unknown;
       __routeId?: unknown;
     };
     expect(meta.use).toEqual([mw]);
-    expect(meta.timeoutMs).toBe(1234);
     expect(meta.__routeId).toBe('/things/:id');
   });
 

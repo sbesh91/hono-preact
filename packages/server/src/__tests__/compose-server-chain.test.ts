@@ -3,14 +3,13 @@ import {
   defineServerMiddleware,
   defineClientMiddleware,
   defineStreamObserver,
+  timeout,
   type AppConfig,
 } from '@hono-preact/iso';
 import { composeServerChain } from '../compose-server-chain.js';
 
 const baseArgs = {
   requestSignal: new AbortController().signal,
-  unitTimeoutMs: undefined as number | false | undefined,
-  defaultTimeoutMs: 30_000 as number | false,
   appConfig: undefined,
   resolvePageUse: async () => [] as ReadonlyArray<unknown>,
   path: '/x',
@@ -56,32 +55,21 @@ describe('composeServerChain', () => {
     expect(observers).toEqual([obs]); // observer partitioned out
   });
 
-  it('derives the timeout: unit overrides default, false disables, signal combines', async () => {
-    const reqSignal = new AbortController().signal;
+  it('keeps the request signal when no tier sets a timeout', async () => {
+    const { signal } = await composeServerChain<'loader'>(baseArgs);
+    expect(signal).toBe(baseArgs.requestSignal);
+  });
 
-    const withUnit = await composeServerChain<'loader'>({
+  it('resolves timeout() across the tiers, closest to the unit first', async () => {
+    const { serverMw, signal } = await composeServerChain<'loader'>({
       ...baseArgs,
-      requestSignal: reqSignal,
-      unitTimeoutMs: 50,
+      appConfig: { use: [timeout(5)] },
+      resolvePageUse: async () => [timeout(10)],
+      unitUse: [timeout(false)],
     });
-    expect(withUnit.resolvedTimeoutMs).toBe(50);
-    expect(withUnit.timeoutSignal).toBeInstanceOf(AbortSignal);
-    expect(withUnit.signal).not.toBe(reqSignal); // combined via AbortSignal.any
-
-    const withDefault = await composeServerChain<'loader'>({
-      ...baseArgs,
-      requestSignal: reqSignal,
-    });
-    expect(withDefault.resolvedTimeoutMs).toBe(30_000);
-
-    const disabled = await composeServerChain<'loader'>({
-      ...baseArgs,
-      requestSignal: reqSignal,
-      unitTimeoutMs: false,
-    });
-    expect(disabled.resolvedTimeoutMs).toBe(false);
-    expect(disabled.timeoutSignal).toBeUndefined();
-    expect(disabled.signal).toBe(reqSignal); // no timeout -> request signal passes through as-is
+    expect(serverMw).toHaveLength(3);
+    // The unit opted out, so nothing can abort but the request.
+    expect(signal).toBe(baseArgs.requestSignal);
   });
 
   it('names the app layer and a layer-relative index for a bad app-level entry', async () => {

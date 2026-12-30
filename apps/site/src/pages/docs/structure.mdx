@@ -8,6 +8,7 @@ hono-preact/                    # monorepo root
 │   └── site/                    # the deployed application
 │       ├── src/
 │       │   ├── api.ts          # Optional: custom Hono routes mounted before SSR
+│       │   ├── app-config.ts   # Optional: app-wide middleware (defineApp)
 │       │   ├── Layout.tsx      # HTML shell with <Head>, <ClientScript />
 │       │   ├── routes.ts       # The route table (defineRoutes manifest)
 │       │   ├── pages/          # View components, paired .server.ts files, MDX content

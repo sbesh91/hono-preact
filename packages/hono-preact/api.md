@@ -1496,6 +1496,12 @@ export declare function skipNextNavTransition(target?: string): void;
 export declare function subscribeViewTransitionTypes(input: ViewTransitionTypesInput): () => void;
 ```
 
+### timeout
+
+```ts
+export declare function timeout(ms: number | false): ServerMiddleware<Scope, never>;
+```
+
 ### timeoutOutcome
 
 ```ts
@@ -2038,7 +2044,6 @@ type ChannelPrimitive = string | number | boolean | null;
 ```ts
 export type DefineActionOptions<TChunk = never, TResult = unknown, U extends ActionUseElements = ActionUseElements> = {
     use?: U & ActionUse<TChunk, TResult, boolean>;
-    timeoutMs?: number | false;
     input?: StandardSchemaV1;
 };
 ```
@@ -2048,7 +2053,6 @@ export type DefineActionOptions<TChunk = never, TResult = unknown, U extends Act
 ```ts
 export type DefineLoaderOptions<T> = {
     live?: boolean;
-    timeoutMs?: number | false;
     use?: LoaderUse<T, boolean>;
     cacheKeyParams?: string[] | '*';
     searchSchema?: StandardSchemaV1;

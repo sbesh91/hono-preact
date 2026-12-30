@@ -1,5 +1,5 @@
 import * as v from 'valibot';
-import { deny, publish, serverRoute } from 'hono-preact';
+import { deny, publish, serverRoute, timeout } from 'hono-preact';
 import {
   getProjectBySlug,
   listTasksForProject,
@@ -95,9 +95,9 @@ export const serverLoaders = {
       if (!project) throw deny(404, `No project named '${slug}'.`);
       const mode = location.searchParams.insights;
       if (mode === 'deep') {
-        // Deliberately exceeds the loader's 1s timeoutMs below. This is the
-        // demo's visible TimeoutError path: the handler aborts the loader and
-        // the client error boundary receives a TimeoutError instance.
+        // Deliberately exceeds the loader's timeout(1_000) below. This is the
+        // demo's visible TimeoutError path: `signal` aborts and the
+        // `errorFallback` receives a TimeoutError.
         await sleepMs(5_000, signal);
       }
       const tasks = listTasksForProject(project.id);
@@ -124,8 +124,7 @@ export const serverLoaders = {
       };
     },
     {
-      timeoutMs: 1_000,
-      use: [insightsTiming],
+      use: [timeout(1_000), insightsTiming],
       paramsSchema: ProjectRouteParamsSchema,
       searchSchema: InsightsSearchSchema,
       cacheKeyParams: ['insights'],

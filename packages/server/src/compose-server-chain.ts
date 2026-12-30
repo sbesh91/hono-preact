@@ -5,15 +5,11 @@ import type {
   StreamObserver,
   Scope,
 } from '@hono-preact/iso';
-import { partitionUse } from '@hono-preact/iso/internal';
+import { armTimeout, partitionUse } from '@hono-preact/iso/internal';
 
 export interface ComposeServerChainArgs {
   /** The incoming request's abort signal (`c.req.raw.signal`). */
   requestSignal: AbortSignal;
-  /** The unit's own `timeoutMs` (a loader/action), or undefined to fall back. */
-  unitTimeoutMs: number | false | undefined;
-  /** Handler default timeout; `false` disables the default. */
-  defaultTimeoutMs: number | false;
   /** App-level `use` from defineApp(); its `use` is the outermost layer. */
   appConfig: AppConfig | undefined;
   /** Page-layer `use` resolver, keyed by the matched route's path. */
@@ -31,24 +27,21 @@ export interface ComposedServerChain<S extends Scope> {
   serverMw: ReadonlyArray<ServerMiddleware<S>>;
   /** Stream observers partitioned out of the chain, for the SSE responders. */
   observers: ReadonlyArray<StreamObserver<unknown, never>>;
-  /** Effective timeout after folding the unit value over the default. */
-  resolvedTimeoutMs: number | false;
-  /** The timeout's signal, or undefined when timeouts are disabled. */
-  timeoutSignal: AbortSignal | undefined;
-  /** Request signal combined with the timeout signal (or the request signal). */
+  /** The unit's signal: aborts with the request, and at its `timeout()`. */
   signal: AbortSignal;
 }
 
 /**
  * Build the server-side execution context shared by the loader and action
- * handlers: the timeout/abort signal, and the partitioned `use` chain in
- * outer->inner order (`[appConfig.use, resolvePageUse(path), unitUse]`).
+ * handlers: the partitioned `use` chain in outer->inner order
+ * (`[appConfig.use, resolvePageUse(path), unitUse]`), with its `timeout()`
+ * enforced, and the signal the unit runs under.
  *
  * Both handlers composed this identically; centralizing it keeps the chain
- * ordering and the timeout-derivation rule in one place. Page-level `use` and
- * a unit's `use` are structural reads off user-defined modules, so they enter
- * as `ReadonlyArray<unknown>`; `partitionUse` validates every entry and its
- * predicates are what return the chain to typed land.
+ * ordering in one place. Page-level `use` and a unit's `use` are structural
+ * reads off user-defined modules, so they enter as `ReadonlyArray<unknown>`;
+ * `partitionUse` validates every entry and its predicates are what return the
+ * chain to typed land.
  *
  * The app tier is the reason `AppConfig['use']` admits only all-scope
  * middleware: this function folds that one array into the loader chain AND the
@@ -62,25 +55,7 @@ export interface ComposedServerChain<S extends Scope> {
 export async function composeServerChain<S extends Scope = Scope>(
   args: ComposeServerChainArgs
 ): Promise<ComposedServerChain<S>> {
-  const {
-    requestSignal,
-    unitTimeoutMs,
-    defaultTimeoutMs,
-    appConfig,
-    resolvePageUse,
-    path,
-    unitUse,
-  } = args;
-
-  const resolvedTimeoutMs: number | false =
-    unitTimeoutMs !== undefined ? unitTimeoutMs : defaultTimeoutMs;
-  const timeoutSignal =
-    resolvedTimeoutMs === false
-      ? undefined
-      : AbortSignal.timeout(resolvedTimeoutMs);
-  const signal = timeoutSignal
-    ? AbortSignal.any([requestSignal, timeoutSignal])
-    : requestSignal;
+  const { requestSignal, appConfig, resolvePageUse, path, unitUse } = args;
 
   // Chain order is outer -> inner: app-level wraps every request, page-level
   // wraps the route's units, and the unit's own `use` wraps just this call.
@@ -115,7 +90,8 @@ export async function composeServerChain<S extends Scope = Scope>(
     (m): m is Middleware & ServerMiddleware<S> => m.runs === 'server'
   );
 
-  return { serverMw, observers, resolvedTimeoutMs, timeoutSignal, signal };
+  const armed = armTimeout(serverMw, requestSignal);
+  return { serverMw: armed.middleware, observers, signal: armed.signal };
 }
 
 /**

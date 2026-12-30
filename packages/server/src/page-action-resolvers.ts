@@ -6,7 +6,6 @@ type ActionFn = (ctx: unknown, payload: unknown) => Promise<unknown>;
 export type ActionEntry = {
   fn: ActionFn;
   use: ReadonlyArray<unknown>;
-  timeoutMs?: number | false;
   moduleKey: string;
   input?: StandardSchemaV1;
   /**
@@ -31,14 +30,12 @@ function extractActions(
   const out: Array<{ name: string; entry: ActionEntry }> = [];
   for (const [name, val] of Object.entries(mod.serverActions)) {
     if (typeof val !== 'function') continue;
-    // `defineAction` attaches `use` and `timeoutMs` as non-enumerable
-    // properties on the function (see packages/iso/src/action.ts). Read
-    // them here as the single deserialization boundary; the handler reads
-    // `entry.fn`, `entry.use`, `entry.timeoutMs` through the typed
-    // ActionEntry shape from this point on.
+    // `defineAction` attaches `use` as a non-enumerable property on the
+    // function (see packages/iso/src/action.ts). Read it here as the single
+    // deserialization boundary; the handler reads `entry.fn` and `entry.use`
+    // through the typed ActionEntry shape from this point on.
     const metadata = val as {
       use?: ReadonlyArray<unknown>;
-      timeoutMs?: number | false;
       input?: StandardSchemaV1;
       __routeId?: string;
     };
@@ -47,7 +44,6 @@ function extractActions(
       entry: {
         fn: val as ActionFn,
         use: metadata.use ?? [],
-        timeoutMs: metadata.timeoutMs,
         moduleKey,
         input: metadata.input,
         routeId: metadata.__routeId,

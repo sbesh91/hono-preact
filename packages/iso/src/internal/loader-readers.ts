@@ -1,5 +1,6 @@
 import type { RouteLocation } from './router.js';
 import type { InternalLoaderRef } from '../define-loader.js';
+import { TimeoutError } from '../action.js';
 import { isBrowser } from '../is-browser.js';
 import { getPreloadedData, getPreloadedDeny } from './preload.js';
 import wrapPromise from './wrap-promise.js';
@@ -71,7 +72,7 @@ export type BuildReaderArgs<T> = {
  * union is what it returns, and `buildLoaderReader` only dispatches on it.
  */
 export type ReaderMode<T> =
-  | { kind: 'bakedDeny'; message: string }
+  | { kind: 'bakedDeny'; message: string; timeoutMs?: number }
   | { kind: 'liveServer' }
   | { kind: 'streaming' }
   | { kind: 'preResolved'; settled: SettledLoader<T> }
@@ -119,7 +120,8 @@ export function selectReaderMode<T>(
       ? getPreloadedDeny(id)
       : ({ present: false } as const);
   if (bakedDeny.present) {
-    return { kind: 'bakedDeny', message: bakedDeny.message };
+    const { message, timeoutMs } = bakedDeny;
+    return { kind: 'bakedDeny', message, timeoutMs };
   }
 
   if (isStreamingMode(mode)) {
@@ -168,10 +170,11 @@ type ReaderCtx<T> = BuildReaderArgs<T> & {
  */
 function buildDenyReader<T>(
   ctx: ReaderCtx<T>,
-  message: string
+  { message, timeoutMs }: { message: string; timeoutMs?: number }
 ): { read: () => T } {
   ctx.session.denyConsumed = true;
-  ctx.session.bakedDeny = new Error(message);
+  ctx.session.bakedDeny =
+    timeoutMs === undefined ? new Error(message) : new TimeoutError(timeoutMs);
   return { read: () => undefined as unknown as T };
 }
 
@@ -366,7 +369,7 @@ export function buildLoaderReader<T>(args: BuildReaderArgs<T>): {
   const selected = selectReaderMode<T>(args);
   switch (selected.kind) {
     case 'bakedDeny':
-      return buildDenyReader(ctx, selected.message);
+      return buildDenyReader(ctx, selected);
     case 'liveServer':
       return buildLiveServerReader(ctx);
     case 'streaming':

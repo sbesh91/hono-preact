@@ -45,10 +45,10 @@ const SERVER_BUNDLE_STRIPS: ReadonlyArray<StripStrategy> = [
 // fire on the server-side streaming pipeline (start/chunk/end/error/abort)
 // so they're server-only too.
 const CLIENT_BUNDLE_STRIPS: ReadonlyArray<StripStrategy> = [
-  {
-    name: 'defineServerMiddleware',
+  ...['defineServerMiddleware', 'timeout'].map((name) => ({
+    name,
     replacement: `{ __kind: 'middleware', runs: 'server', fn: (_ctx, next) => next() }`,
-  },
+  })),
   {
     name: 'defineStreamObserver',
     replacement: `{ __kind: 'observer' }`,

@@ -27,7 +27,6 @@ import type { LoaderState, StreamState } from './loader-state.js';
 import type { LoaderUse } from './internal/use-types.js';
 import type { Middleware } from './define-middleware.js';
 import type { StreamObserver } from './define-stream-observer.js';
-import { validateTimeoutMs } from './internal/timeout.js';
 import type { ServerCaller } from './server-caller.js';
 import { foldStream } from './internal/loader-signal.js';
 import { useComputed } from '@preact/signals';
@@ -330,12 +329,6 @@ export interface InternalLoaderRef<
    * `Live` is driven by the fn return type). */
   readonly live: boolean;
   /**
-   * Raw value as authored on `defineLoader({ timeoutMs })`. `undefined`
-   * means "use the handler's configured default"; `false` means "no
-   * timeout, only the request signal aborts".
-   */
-  readonly timeoutMs?: number | false;
-  /**
    * Per-loader middleware and (for streaming loaders) stream observers,
    * exactly as authored on `defineLoader({ use })`. The handler-side
    * dispatcher calls `partitionUse(ref.use)` to split middleware from
@@ -400,16 +393,6 @@ export type DefineLoaderOptions<T> = {
    * subscription that must not hang `renderToStringAsync`.
    */
   live?: boolean;
-  /**
-   * Per-loader timeout in milliseconds. When omitted, the handler applies
-   * its configured default (30s). Pass `false` to disable the timeout for
-   * this loader (rely solely on the request signal). Streaming loaders
-   * (AsyncGenerator fn, live or not) default to `false` (no 30s cap, since a
-   * stream legitimately runs long) unless this is set explicitly. The
-   * deadline is enforced on the loader RPC path (client navigation) only; the
-   * initial SSR render applies no `timeoutMs`.
-   */
-  timeoutMs?: number | false;
   /**
    * Per-loader middleware and (for streaming loaders) stream observers.
    */
@@ -686,15 +669,13 @@ export function makeLoaderRef(
   // `live` has exactly ONE runtime job: tell the SSR runner to SKIP this
   // generator (an unbounded subscription must not run during renderToStringAsync
   // / the streaming document drain). It does NOT drive the SSR state projection
-  // (that is keyed on the consumption form in `loader.tsx`) nor the timeout
-  // default (keyed on `isStreaming` below).
+  // (that is keyed on the consumption form in `loader.tsx`).
   const live = isLiveStreamFn(fn) ? true : (opts?.live ?? false);
   // Runtime streaming discriminant: fn is an async generator function.
-  // Used for .View / .Boundary / useData() guards and the timeout default,
-  // independent of the `live` SSR-skip flag.
+  // Used for .View / .Boundary / useData() guards, independent of the `live`
+  // SSR-skip flag.
   const isStreaming = isAsyncGeneratorFn(fn);
 
-  validateTimeoutMs(opts?.timeoutMs, 'defineLoader');
   const idKey = opts?.__moduleKey
     ? opts.__loaderName
       ? `${opts.__moduleKey}::${opts.__loaderName}`
@@ -820,11 +801,6 @@ export function makeLoaderRef(
     // emits. Read by `LoaderHost` to refuse a route-bound loader consumed with
     // no resolvable location, on BOTH the server and the client.
     __routeBound: opts?.__routeBound ?? opts?.__routeId !== undefined,
-    // Streaming loaders (bounded OR unbounded) legitimately run longer than the
-    // single-shot default; the handler's 30s cap would abort a long stream
-    // mid-flight. Keyed on `isStreaming`, NOT `live`, so a finite (non-live)
-    // streaming loader is exempt too. Single-value loaders keep the default.
-    timeoutMs: opts?.timeoutMs ?? (isStreaming ? false : undefined),
     // LoaderUse<T, boolean> structurally collapses to the same shape the
     // partitioner accepts; the cast hides only the generic narrowing on
     // StreamObserver's TChunk/TResult which is invariant. Identity-preserving.

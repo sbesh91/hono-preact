@@ -9,6 +9,7 @@ import type {
 } from '../define-middleware.js';
 import type { StreamObserver } from '../define-stream-observer.js';
 import { defineAction } from '../action.js';
+import { timeout } from '../timeout.js';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 import type { MutateResult } from '../action.js';
 import type { ActionResult } from '../use-action-result.js';
@@ -154,7 +155,7 @@ describe('defineAction deny inference', () => {
       await next();
     });
     const ref = defineAction(async (_ctx, _p: { title: string }) => 1, {
-      use: [authGuard, passthrough],
+      use: [authGuard, passthrough, timeout(1_000)],
     });
     expectTypeOf(ref.useAction().mutate).returns.resolves.toEqualTypeOf<
       MutateResult<number, { loginUrl: string }>

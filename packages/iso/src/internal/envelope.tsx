@@ -9,7 +9,7 @@ import { PAYLOAD_ATTR } from './preload.js';
 export type HydrationAnchor =
   | { kind: 'none' }
   | { kind: 'data'; value: unknown }
-  | { kind: 'deny'; message: string };
+  | { kind: 'deny'; message: string; timeoutMs?: number };
 
 type EnvelopeProps = {
   // Intrinsic elements only. A custom-component wrapper cannot forward the ref
@@ -35,7 +35,10 @@ export const Envelope: FunctionComponent<EnvelopeProps> = ({
   // writes NO `data-loader` (so `getPreloadedData` reports absent for it).
   const denyAttr =
     anchor.kind === 'deny'
-      ? JSON.stringify({ message: anchor.message })
+      ? JSON.stringify({
+          message: anchor.message,
+          timeoutMs: anchor.timeoutMs,
+        })
       : undefined;
   // A data payload rides a JSON <script> as the envelope's last child, and
   // `data-loader` is left empty to say so. In an attribute every `"` becomes

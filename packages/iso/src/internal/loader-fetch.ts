@@ -29,7 +29,7 @@ export type LoaderFetchHandle<T> = {
   first: Promise<T>;
   /**
    * Attach callbacks for a streaming loader: onChunk fires for each chunk
-   * after the first, onError for a mid-stream error/timeout, onEnd at stream
+   * after the first, onError for a mid-stream error, onEnd at stream
    * end. No-op for non-streaming (JSON) responses. Returns an unsubscribe that
    * stops the background pump. Call at most once.
    */
@@ -186,17 +186,15 @@ async function readJsonResult<T>(res: Response): Promise<T> {
 
 type LoaderStreamEvent<T> =
   | { kind: 'chunk'; value: T }
-  | { kind: 'timeout'; error: TimeoutError }
   | { kind: 'error'; error: Error }
-  | { kind: 'malformed'; which: 'chunk' | 'timeout' | 'error'; cause: unknown }
+  | { kind: 'malformed'; which: 'chunk' | 'error'; cause: unknown }
   | { kind: 'ignore' };
 
 /**
  * Classify one SSE event from the loader RPC stream. Single source of truth for
- * the wire protocol (message = chunk, timeout = TimeoutError, error = named
- * Error) and the JSON parsing. Callers decide disposition (resolve/throw on the
- * first chunk vs. fire callbacks while pumping) and how to surface a malformed
- * event.
+ * the wire protocol (message = chunk, error = named Error) and the JSON
+ * parsing. Callers decide disposition (resolve/throw on the first chunk vs. fire
+ * callbacks while pumping) and how to surface a malformed event.
  */
 function classifyLoaderEvent<T>(ev: SSEMessage): LoaderStreamEvent<T> {
   if (ev.event === 'message') {
@@ -204,17 +202,6 @@ function classifyLoaderEvent<T>(ev: SSEMessage): LoaderStreamEvent<T> {
       return { kind: 'chunk', value: JSON.parse(ev.data) as T };
     } catch (cause) {
       return { kind: 'malformed', which: 'chunk', cause };
-    }
-  }
-  if (ev.event === 'timeout') {
-    try {
-      const parsed = JSON.parse(ev.data) as { timeoutMs?: number };
-      return {
-        kind: 'timeout',
-        error: new TimeoutError(parsed.timeoutMs ?? 0),
-      };
-    } catch (cause) {
-      return { kind: 'malformed', which: 'timeout', cause };
     }
   }
   if (ev.event === 'error') {
@@ -232,8 +219,8 @@ function classifyLoaderEvent<T>(ev: SSEMessage): LoaderStreamEvent<T> {
 
 /**
  * Drain the SSE stream until the first `message` event and parse it as `T`.
- * `timeout` / `error` events before the first message reject with the
- * appropriate error. Other event types are ignored.
+ * An `error` event before the first message rejects with that error. Other event
+ * types are ignored.
  */
 async function readFirstChunk<T>(iter: AsyncGenerator<SSEMessage>): Promise<T> {
   while (true) {
@@ -245,21 +232,11 @@ async function readFirstChunk<T>(iter: AsyncGenerator<SSEMessage>): Promise<T> {
     switch (event.kind) {
       case 'chunk':
         return event.value;
-      case 'timeout':
       case 'error':
         throw event.error;
       case 'malformed':
         if (event.which === 'chunk') {
           throw new Error('Malformed first chunk in streaming loader');
-        }
-        if (event.which === 'timeout') {
-          throw new Error(
-            `Malformed timeout event in streaming loader: ${
-              event.cause instanceof Error
-                ? event.cause.message
-                : String(event.cause)
-            }`
-          );
         }
         throw new Error('Malformed error event in streaming loader');
       case 'ignore':
@@ -270,7 +247,7 @@ async function readFirstChunk<T>(iter: AsyncGenerator<SSEMessage>): Promise<T> {
 
 /**
  * Pump SSE events after the first chunk to the subscriber's callbacks: onChunk
- * per later message, onError on a mid-stream timeout/error, onEnd at stream end.
+ * per later message, onError on a mid-stream error, onEnd at stream end.
  * Stops early when `isStopped()` flips (unsubscribe) or the request aborts.
  */
 async function pumpStream<T>(
@@ -292,19 +269,14 @@ async function pumpStream<T>(
         case 'chunk':
           callbacks.onChunk(event.value);
           break;
-        case 'timeout':
         case 'error':
           callbacks.onError(event.error);
           return;
         case 'malformed':
           // A malformed mid-stream chunk is skipped; a malformed terminal
-          // timeout/error event still ends the stream with a generic error.
+          // error event still ends the stream with a generic error.
           if (event.which === 'chunk') break;
-          callbacks.onError(
-            event.which === 'timeout'
-              ? new Error('Malformed timeout event in streaming loader')
-              : new Error('Streamed error')
-          );
+          callbacks.onError(new Error('Streamed error'));
           return;
         case 'ignore':
           break;

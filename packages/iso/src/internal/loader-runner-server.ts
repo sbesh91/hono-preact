@@ -8,9 +8,10 @@ import type {
   ServerLoaderCtx,
 } from '../define-middleware.js';
 import { dispatchServer } from './middleware-runner.js';
+import { armTimeout, inheritedTimeouts } from './deadline.js';
 import { partitionUse } from './use-partitioner.js';
 import { coerceLoaderLocation, type LooseLoaderFn } from './loader-schema.js';
-import { createCaller } from '../server-caller.js';
+import { callerFor } from '../server-caller.js';
 import {
   fanStart,
   fanChunk,
@@ -32,7 +33,7 @@ export class StreamingLoaderResult extends Error {}
  * test), dispatch its server middleware, and register any streaming
  * async-generator with the per-request streaming-SSR registry. This module is
  * loaded lazily by runLoader (a dynamic import) precisely because everything it
- * imports (createCaller, dispatchServer, streaming-SSR, the partitioner, the
+ * imports (callerFor, dispatchServer, streaming-SSR, the partitioner, the
  * request scope) is server-only: a browser loader route takes the RPC-fetch
  * path and must never bundle this code. The dynamic import resolves from the
  * server/worker bundle; the client never reaches this branch, so it never
@@ -50,10 +51,31 @@ export async function runLoaderServer<T>(
   loaderRef: InternalLoaderRef<T, boolean>,
   location: RouteLocation,
   id: string,
-  signal: AbortSignal,
+  hostSignal: AbortSignal,
   rest: ServerStreamRest = 'inline'
 ): Promise<T> {
   const loaderName = loaderRef.__loaderName ?? 'default';
+
+  // Partition the loader's `use` array into middleware + observers. The
+  // dispatcher only consumes middleware; observers attach to the streaming
+  // pump below so chunks emitted during SSR flush observer hooks the same
+  // way the RPC/SSE path does.
+  const { middleware: allMiddleware, observers } = partitionUse(
+    loaderRef.use ?? [],
+    `the loader's own \`use\` for ${loaderRef.__moduleKey ?? '<unkeyed>'}`
+  );
+  // Only the loader's own middleware runs here: the app's and the route's
+  // already ran around the document. Their `timeout()` entries still count,
+  // because each loader has its own deadline.
+  const { middleware: serverMw, signal } = armTimeout<'loader'>(
+    [
+      ...inheritedTimeouts(loaderRef.__routeId),
+      ...allMiddleware.filter(
+        (m): m is ServerMiddleware<'loader'> => m.runs === 'server'
+      ),
+    ],
+    hostSignal
+  );
 
   const ctx = {
     location,
@@ -69,18 +91,6 @@ export async function runLoaderServer<T>(
       return c;
     },
   };
-
-  // Partition the loader's `use` array into middleware + observers. The
-  // dispatcher only consumes middleware; observers attach to the streaming
-  // pump below so chunks emitted during SSR flush observer hooks the same
-  // way the RPC/SSE path does.
-  const { middleware: allMiddleware, observers } = partitionUse(
-    loaderRef.use ?? [],
-    `the loader's own \`use\` for ${loaderRef.__moduleKey ?? '<unkeyed>'}`
-  );
-  const serverMw = allMiddleware.filter(
-    (m): m is ServerMiddleware<'loader'> => m.runs === 'server'
-  );
 
   // Pre-build a ServerLoaderCtx so observers and middleware see the same
   // ctx shape they see on the RPC path. `c` proxies through the lazy
@@ -161,7 +171,8 @@ export async function runLoaderServer<T>(
         return ctx.c;
       },
       get call() {
-        return createCaller(ctx.c).call;
+        const { c } = ctx;
+        return callerFor(c, AbortSignal.any([c.req.raw.signal, signal])).call;
       },
       location: {
         ...location,
@@ -178,6 +189,15 @@ export async function runLoaderServer<T>(
         fanStart(observers, serverCtx);
       }
       const step = await result.next();
+      if (signal.aborted && !hostSignal.aborted) {
+        // The deadline passed first, and the document has moved on without
+        // this value: end the generator so its cleanup runs.
+        await result.return(undefined);
+        if (observers.length > 0) {
+          fanAbort(observers, serverCtx, { chunks: 0 });
+        }
+        throw signal.reason;
+      }
       if (step.done) {
         // Generator returned without yielding. Fire onEnd with chunks=0
         // so observers see a clean lifecycle even on empty streams.

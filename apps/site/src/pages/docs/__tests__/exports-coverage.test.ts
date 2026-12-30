@@ -26,8 +26,8 @@ const INTENTIONALLY_UNDOCUMENTED = new Set<string>([
   // Advanced / escape-hatch exports (triaged 2026-06-14): the documented API is
   // the higher-level one noted on each line.
   'ActionResultContext', // low-level SSR context; useActionResult() is the documented API
-  'isTimeout', // advanced predicate for inspecting timeout outcomes in custom handler code; timeouts themselves are documented via timeoutMs
-  'timeoutOutcome', // advanced constructor for timeout outcomes in custom handler code; timeouts themselves are documented via timeoutMs
+  'isTimeout', // advanced predicate for inspecting timeout outcomes in custom handler code; timeouts themselves are documented via timeout()
+  'timeoutOutcome', // advanced constructor for timeout outcomes in custom handler code; timeouts themselves are documented via timeout()
   'useRoute', // untyped params; useParams() is the documented route-params API
 ]);
 

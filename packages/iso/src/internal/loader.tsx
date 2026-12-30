@@ -19,7 +19,8 @@ import { RouteLocationsContext } from './route-locations.js';
 import { ErrorBoundary } from './route-boundary.js';
 import { Envelope } from './envelope.js';
 import type { HydrationAnchor } from './envelope.js';
-import { isDeny } from '../outcomes.js';
+import { TimeoutError } from '../action.js';
+import { isDeny, isTimeout } from '../outcomes.js';
 import { recordServerDeny } from './server-deny-registry.js';
 import { useLoaderRunner } from './use-loader-runner.js';
 import { isStreamingMode, type LoaderMode } from './loader-mode.js';
@@ -82,7 +83,12 @@ export function renderDenyFallback(
     typeof errorFallback === 'function'
       ? errorFallback(error, reset)
       : errorFallback;
-  return <Envelope anchor={{ kind: 'deny', message }}>{rendered}</Envelope>;
+  const timeoutMs = error instanceof TimeoutError ? error.timeoutMs : undefined;
+  return (
+    <Envelope anchor={{ kind: 'deny', message, timeoutMs }}>
+      {rendered}
+    </Envelope>
+  );
 }
 
 function DataReader<T>({
@@ -103,27 +109,29 @@ function DataReader<T>({
   try {
     raw = reader.read();
   } catch (e) {
-    // A pending promise (Suspense) or any non-deny throw: rethrow unchanged so
+    // A pending promise (Suspense) or any other throw: rethrow unchanged so
     // renderToStringAsync suspends / an outer boundary handles a plain error.
-    if (!isDeny(e)) throw e;
-    // A loader deny with no LOCAL errorFallback: rethrow so it unwinds to
-    // renderPage's outer catch, which translates it to a bare-text response
-    // at the deny status (a page-level errorFallback cannot catch an SSR
+    if (!isDeny(e) && !isTimeout(e)) throw e;
+    // A loader deny or timeout with no LOCAL errorFallback: rethrow so it
+    // unwinds to renderPage's outer catch, which translates it to a bare-text
+    // response at its status (a page-level errorFallback cannot catch an SSR
     // loader deny: a throw from the suspended DataReader subtree escapes
     // ancestor boundaries in preact-render-to-string).
     if (errorFallback == null) throw e;
-    // Loader-local deny WITH a fallback: record the response facts and render
-    // the fallback wrapped in an Envelope carrying the deny marker, so the
-    // client seeds a coldError on hydration instead of refetching.
-    recordServerDeny({ status: e.status, headers: e.headers });
+    // Loader-local deny or timeout WITH a fallback: record the response facts
+    // and render the fallback wrapped in an Envelope carrying the deny marker,
+    // so the client seeds a coldError on hydration instead of refetching.
+    recordServerDeny(
+      isTimeout(e)
+        ? { status: 504, headers: undefined }
+        : { status: e.status, headers: e.headers }
+    );
+    const error = isTimeout(e)
+      ? new TimeoutError(e.timeoutMs)
+      : new Error(e.message);
     // On the server there is no client runner to reset; the real reload is
     // wired on hydration. A noop keeps the (error, reset) signature.
-    return renderDenyFallback(
-      errorFallback,
-      new Error(e.message),
-      NOOP_RESET,
-      e.message
-    );
+    return renderDenyFallback(errorFallback, error, NOOP_RESET, error.message);
   }
   // Project to the same public union the client carries on context, keyed on the
   // host's MODE, so SSR and the client's FIRST render agree (no hydration

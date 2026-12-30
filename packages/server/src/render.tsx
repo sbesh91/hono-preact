@@ -39,6 +39,7 @@ import {
   HeadCollectorContext,
   preResolveRoute,
   settledRoutes,
+  recordAppTimeout,
 } from '@hono-preact/iso/internal';
 import type {
   ServerDenyRecord,
@@ -177,6 +178,7 @@ export async function renderPage(
         ).middleware.filter(
           (m): m is ServerMiddleware<'page'> => m.runs === 'server'
         );
+        recordAppTimeout(serverMw);
 
         const ctx: ServerPageCtx = {
           scope: 'page',

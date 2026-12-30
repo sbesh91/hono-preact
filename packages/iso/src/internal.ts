@@ -170,3 +170,6 @@ export type {
 } from './internal/room-envelope.js';
 export { preResolveRoute } from './internal/pre-resolve-route.js';
 export { settledRoutes } from './internal/pre-resolved.js';
+export { armTimeout, recordAppTimeout } from './internal/deadline.js';
+export { timeoutMessage } from './internal/timeout.js';
+export { callerFor } from './server-caller.js';

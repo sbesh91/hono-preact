@@ -38,6 +38,10 @@ A page is up to four files:
 - `src/routes.ts` - declares every URL and which view lives there. A colocated
   `.server.ts` sibling is discovered and wired automatically; the explicit
   `server:` field is an advanced override.
+- `src/app-config.ts` - `export default defineApp({ use: [...] })`: middleware
+  for every page render, loader, and action. Optional. The framework has no time
+  limit of its own, so a new app sets one here with `timeout(30_000)`. A route,
+  loader, or action overrides it with `timeout()` in its own `use`.
 - `src/Layout.tsx` - the HTML document shell. It must render `<ClientScript />`
   (hydration) and a `<Head />` (both from `hono-preact`). Only the `id="app"`
   element hydrates: interactive chrome belongs in a root layout group, not in

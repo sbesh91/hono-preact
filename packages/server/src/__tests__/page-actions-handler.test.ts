@@ -7,7 +7,7 @@ import {
   deny,
   redirect,
   defineAction,
-  isTimeout,
+  timeout,
   defineServerMiddleware,
   type AppConfig,
 } from '@hono-preact/iso';
@@ -938,149 +938,88 @@ describe('pageActionsHandler', () => {
   });
 });
 
-// Helper that wires a single defineAction fn through pageActionsHandler with
-// timeout options, exercising per-action and handler-default timeout paths.
+// Wires a single defineAction fn through pageActionsHandler, with `use`
+// entries at the app tier and on the action itself.
 function buildTimedApp(
   actionFn: Parameters<typeof defineAction>[0],
   opts: {
-    perActionTimeoutMs?: number | false;
-    defaultTimeoutMs?: number | false;
+    app?: AppConfig['use'];
+    unit?: ReadonlyArray<ReturnType<typeof timeout>>;
   }
 ) {
-  const action = defineAction(
-    actionFn,
-    opts.perActionTimeoutMs !== undefined
-      ? { timeoutMs: opts.perActionTimeoutMs }
-      : undefined
-  );
-  const resolverByPath = async () => {
-    const map = new Map();
-    const metadata = action as unknown as {
-      use?: ReadonlyArray<unknown>;
-      timeoutMs?: number | false;
-    };
-    map.set('create', {
-      fn: action as unknown as (
-        ctx: unknown,
-        payload: unknown
-      ) => Promise<unknown>,
-      use: metadata.use ?? [],
-      timeoutMs: metadata.timeoutMs,
-      moduleKey: 'pages/timed',
-    });
-    return map;
-  };
-  const noopRender = async () => new Response('', { status: 200 });
+  const unit = opts.unit ?? [];
+  const action = defineAction(actionFn, { use: unit });
   const handler = pageActionsHandler({
-    resolverByPath,
+    resolverByPath: async () =>
+      new Map([
+        [
+          'create',
+          {
+            fn: action as unknown as (
+              ctx: unknown,
+              payload: unknown
+            ) => Promise<unknown>,
+            use: unit,
+            moduleKey: 'pages/timed',
+          },
+        ],
+      ]),
     resolvePageUseByPattern: async () => [], // no page-level middleware in this fixture
-    renderPage: noopRender as never,
+    renderPage: (async () => new Response('', { status: 200 })) as never,
     resolvePageNode: () => null,
-    ...(opts.defaultTimeoutMs !== undefined
-      ? { defaultTimeoutMs: opts.defaultTimeoutMs }
-      : {}),
+    appConfig: { use: opts.app },
   });
   const app = new Hono().post('*', handler);
-  const post = (body: unknown) =>
+  return () =>
     app.request('http://localhost/page', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Accept: 'application/json',
       },
-      body: JSON.stringify(body),
+      body: JSON.stringify({
+        module: 'pages/timed',
+        action: 'create',
+        payload: {},
+      }),
     });
-  return { app, post };
 }
 
-describe('pageActionsHandler timeouts', () => {
-  it('returns a timeout outcome when the action exceeds its timeoutMs', async () => {
-    const { post } = buildTimedApp(
-      async ({ signal }) => {
-        await new Promise((_resolve, reject) => {
-          signal.addEventListener('abort', () => reject(signal.reason), {
-            once: true,
-          });
-        });
-        return { id: 1 };
-      },
-      { perActionTimeoutMs: 50 }
-    );
+describe('pageActionsHandler with timeout()', () => {
+  const slow = async () => {
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    return { ok: true };
+  };
 
-    const res = await post({
-      module: 'pages/timed',
-      action: 'create',
-      payload: {},
-    });
+  it('answers with a timeout envelope when the action ignores its signal', async () => {
+    const res = await buildTimedApp(slow, { unit: [timeout(25)] })();
     expect(res.status).toBe(504);
-    const body = (await res.json()) as unknown;
-    expect(isTimeout(body)).toBe(true);
-    expect((body as { timeoutMs: number }).timeoutMs).toBe(50);
+    expect(await res.json()).toEqual({ __outcome: 'timeout', timeoutMs: 25 });
   });
 
-  it('uses the handler default when the action has no timeoutMs', async () => {
-    const { post } = buildTimedApp(
+  it('applies the app limit, and the action can lift it', async () => {
+    const app = [timeout(25)];
+    expect((await buildTimedApp(slow, { app })()).status).toBe(504);
+    expect(
+      (await buildTimedApp(slow, { app, unit: [timeout(false)] })()).status
+    ).toBe(200);
+  });
+
+  it('applies no limit unless the app sets one', async () => {
+    expect((await buildTimedApp(slow, {})()).status).toBe(200);
+  });
+
+  it('aborts ctx.signal with a TimeoutError DOMException', async () => {
+    let reason: unknown;
+    await buildTimedApp(
       async ({ signal }) => {
-        await new Promise((_resolve, reject) => {
-          signal.addEventListener('abort', () => reject(signal.reason), {
-            once: true,
-          });
-        });
-        return { ok: true };
+        signal.addEventListener('abort', () => (reason = signal.reason));
+        await slow();
       },
-      { defaultTimeoutMs: 50 }
-    );
-
-    const res = await post({
-      module: 'pages/timed',
-      action: 'create',
-      payload: {},
-    });
-    expect(res.status).toBe(504);
-    const body = (await res.json()) as { timeoutMs: number };
-    expect(isTimeout(body)).toBe(true);
-    expect(body.timeoutMs).toBe(50);
-  });
-
-  it('disables the timeout when timeoutMs is false (even when defaultTimeoutMs is small)', async () => {
-    const { post } = buildTimedApp(
-      async () => {
-        await new Promise((resolve) => setTimeout(resolve, 75));
-        return { ok: true };
-      },
-      { perActionTimeoutMs: false, defaultTimeoutMs: 25 }
-    );
-
-    const res = await post({
-      module: 'pages/timed',
-      action: 'create',
-      payload: {},
-    });
-    expect(res.status).toBe(200);
-  });
-
-  it('signal.reason inside the action is a TimeoutError DOMException', async () => {
-    let observedReason: unknown;
-    const { post } = buildTimedApp(
-      async ({ signal }) => {
-        await new Promise<void>((resolve) => {
-          signal.addEventListener(
-            'abort',
-            () => {
-              observedReason = signal.reason;
-              resolve();
-            },
-            { once: true }
-          );
-        });
-        return { id: 0 };
-      },
-      { perActionTimeoutMs: 50 }
-    );
-
-    await post({ module: 'pages/timed', action: 'create', payload: {} });
-    expect(observedReason).toBeInstanceOf(DOMException);
-    expect((observedReason as DOMException).name).toBe('TimeoutError');
+      { unit: [timeout(25)] }
+    )();
+    expect(reason).toBeInstanceOf(DOMException);
+    expect(reason).toMatchObject({ name: 'TimeoutError' });
   });
 });
 

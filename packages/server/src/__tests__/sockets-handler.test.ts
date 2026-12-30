@@ -5,6 +5,7 @@ import {
   defineRoom,
   defineServerMiddleware,
   defineSocket,
+  timeout,
 } from '@hono-preact/iso';
 import {
   _defineRouteSocket,
@@ -535,6 +536,34 @@ describe('socketsHandler: route-node use inheritance via resolvePageUse', () => 
 
     expect(ws.closes).toHaveLength(1);
     expect(ws.closes[0]!.code).toBe(WS_DENY_CODE);
+    expect(openSpy).not.toHaveBeenCalled();
+  });
+
+  it('a route-node guard that outlives a timeout() closes WS_DENY_CODE', async () => {
+    const { upgrader, lastEvents, lastWs } = makeFakeUpgrader();
+    installWebSocketUpgrader(upgrader);
+
+    const openSpy = vi.fn();
+    const def = defineSocket<never, never>({
+      open: openSpy,
+    }) as unknown as AnySocketDef;
+    const slowGuard = defineServerMiddleware(async (_ctx, next) => {
+      await new Promise((r) => setTimeout(r, 60));
+      await next();
+    });
+
+    app = makeApp(
+      new Map([['pages/chat::chatSocket', def]]),
+      undefined,
+      () => [timeout(10), slowGuard],
+      () => '/chat'
+    );
+    await getRequest('pages/chat', 'chatSocket');
+    const ws = lastWs();
+    await lastEvents().onOpen?.(new Event('open'), ws as never);
+    await new Promise((r) => setTimeout(r, 80));
+
+    expect(ws.closes.map((close) => close.code)).toEqual([WS_DENY_CODE]);
     expect(openSpy).not.toHaveBeenCalled();
   });
 
