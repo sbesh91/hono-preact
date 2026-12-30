@@ -47,7 +47,7 @@ const ActivityBar = activityLoader.View<ActivityEvent[]>(renderActivityBar, {
   reduce: accumulateActivity,
 });
 
-// Structurally a preact-iso RouteHook ({ path, searchParams, pathParams }); the
+// Structurally a RouteLocation ({ path, searchParams, pathParams }); the
 // literal is assignable with no cast. The live loader never runs on the server,
 // so the values only need to satisfy the boundary's location lookup.
 const LOC = { path: '/demo/projects', searchParams: {}, pathParams: {} };

@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import { setSignedCookie, getSignedCookie } from 'hono/cookie';
 import { defineServerMiddleware, redirect } from '@hono-preact/iso';
 import { PageMiddlewareHost } from '@hono-preact/iso/internal';
-import type { RouteHook } from '@hono-preact/iso/internal/router';
+import type { RouteLocation } from '@hono-preact/iso/internal/router';
 import { renderPage } from '../render.js';
 
 const loc = {
@@ -11,7 +11,7 @@ const loc = {
   url: 'http://localhost/protected',
   searchParams: {},
   pathParams: {},
-} as unknown as RouteHook;
+} as unknown as RouteLocation;
 
 const SECRET = 'test-secret-do-not-use-in-prod';
 

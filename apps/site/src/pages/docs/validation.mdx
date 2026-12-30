@@ -427,7 +427,7 @@ Renders the first error message for `name` inside a `<span data-field-error={nam
 | `ValidationIssue`  | A single normalized validation problem: `{ path, message }`.          |
 | `FieldErrorsMap`   | `Record<string, readonly string[]>`: field name to error messages.    |
 
-To infer the input or output type of a schema, use `StandardSchemaV1.InferInput<S>` and `StandardSchemaV1.InferOutput<S>` from the `@standard-schema/spec` package, or the equivalent helpers your schema library provides (e.g. `z.infer<typeof MySchema>` for Zod, `v.InferOutput<typeof MySchema>` for Valibot).
+To infer the input or output type of a schema, use `StandardSchemaV1.InferInput<S>` and `StandardSchemaV1.InferOutput<S>` (the type is exported from `hono-preact`), or the equivalent helpers your schema library provides (e.g. `z.infer<typeof MySchema>` for Zod, `v.InferOutput<typeof MySchema>` for Valibot).
 
 ## Related
 

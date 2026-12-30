@@ -1,4 +1,4 @@
-import type { RouteHook } from './router.js';
+import type { RouteLocation } from './router.js';
 import type { InternalLoaderRef } from '../define-loader.js';
 import { isBrowser } from '../is-browser.js';
 import { fetchLoaderData } from './loader-fetch.js';
@@ -31,7 +31,7 @@ export type ServerStreamRest = 'inline' | 'close' | 'refuse';
 
 export function runLoader<T>(
   loaderRef: InternalLoaderRef<T, boolean>,
-  location: RouteHook,
+  location: RouteLocation,
   id: string,
   signal: AbortSignal,
   callbacks: LoaderRunCallbacks<T>,

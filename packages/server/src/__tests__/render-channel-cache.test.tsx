@@ -12,7 +12,7 @@ import {
   publishToChannel,
   CHANNEL_HEADER,
 } from '@hono-preact/iso/internal';
-import type { RouteHook } from '@hono-preact/iso/internal/router';
+import type { RouteLocation } from '@hono-preact/iso/internal/router';
 import { renderPage } from '../render.js';
 
 /**
@@ -76,7 +76,7 @@ describe('a publishing streamed document is not shared-cacheable either', () => 
     path: '/',
     pathParams: {},
     searchParams: {},
-  } as unknown as RouteHook;
+  } as unknown as RouteLocation;
   const streaming = defineLoader<{ count: number }>(async function* () {
     yield { count: 1 };
     yield { count: 2 };

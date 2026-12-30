@@ -1,11 +1,11 @@
 import { createContext, h } from 'preact';
 import type { ComponentChildren } from 'preact';
 import { useContext, useMemo } from 'preact/hooks';
-import type { RouteHook } from './router.js';
+import type { RouteLocation } from './router.js';
 
-const EMPTY_MAP: ReadonlyMap<string, RouteHook> = Object.freeze(new Map());
+const EMPTY_MAP: ReadonlyMap<string, RouteLocation> = Object.freeze(new Map());
 export const RouteLocationsContext =
-  createContext<ReadonlyMap<string, RouteHook>>(EMPTY_MAP);
+  createContext<ReadonlyMap<string, RouteLocation>>(EMPTY_MAP);
 
 export function RouteLocationsProvider({
   moduleKey,
@@ -13,7 +13,7 @@ export function RouteLocationsProvider({
   children,
 }: {
   moduleKey: string | undefined;
-  location: RouteHook;
+  location: RouteLocation;
   children?: ComponentChildren;
 }) {
   const parent = useContext(RouteLocationsContext);

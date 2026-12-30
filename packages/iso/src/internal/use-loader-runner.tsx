@@ -1,4 +1,4 @@
-import type { RouteHook } from './router.js';
+import type { RouteLocation } from './router.js';
 import {
   useCallback,
   useEffect,
@@ -178,7 +178,7 @@ export type LoaderRunnerState<T> = {
 
 export function useLoaderRunner<T>(
   loaderRef: InternalLoaderRef<T, boolean>,
-  location: RouteHook,
+  location: RouteLocation,
   id: string,
   /**
    * How this host consumes the loader (`single` / `fold` / `collect`), built

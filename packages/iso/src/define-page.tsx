@@ -1,5 +1,5 @@
 import type { ComponentType, FunctionComponent, JSX } from 'preact';
-import type { RouteHook } from './internal/router.js';
+import type { RouteLocation } from './internal/router.js';
 import { Page, type WrapperProps } from './page.js';
 
 export type PageBindings = {
@@ -17,7 +17,7 @@ export type PageBindings = {
  */
 export const DEFINE_PAGE_MARKER = Symbol.for('hono-preact.definePage');
 
-export type DefinePageComponent = FunctionComponent<RouteHook> & {
+export type DefinePageComponent = FunctionComponent<RouteLocation> & {
   [DEFINE_PAGE_MARKER]: true;
 };
 
@@ -35,7 +35,7 @@ export function isDefinePageComponent(
 export function definePage(
   Component: ComponentType,
   bindings?: PageBindings
-): FunctionComponent<RouteHook> {
+): FunctionComponent<RouteLocation> {
   const PageRoute: DefinePageComponent = Object.assign(
     () => (
       <Page Wrapper={bindings?.Wrapper} errorFallback={bindings?.errorFallback}>

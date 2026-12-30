@@ -21,7 +21,7 @@ import {
   defineRoutes,
   Routes,
   type LayoutProps,
-  type ViewProps,
+  type RouteLocation,
 } from '../define-routes.js';
 
 let barMounts = 0;
@@ -56,21 +56,21 @@ const Bar: ComponentType = () => {
 const Layout: ComponentType<LayoutProps> = ({ children }) =>
   h('div', null, children as never, h(Bar, null));
 
-const IndexView: ComponentType<ViewProps> = () =>
+const IndexView: ComponentType<RouteLocation> = () =>
   h(
     'div',
     null,
     h('a', { href: '/app/123', 'data-testid': 'to-detail' }, 'detail'),
     h('a', { href: '/other', 'data-testid': 'to-other' }, 'leave')
   );
-const DetailView: ComponentType<ViewProps> = () =>
+const DetailView: ComponentType<RouteLocation> = () =>
   h(
     'div',
     null,
     h('a', { href: '/app', 'data-testid': 'to-index' }, 'back'),
     h('a', { href: '/other', 'data-testid': 'to-other' }, 'leave')
   );
-const OtherView: ComponentType<ViewProps> = () =>
+const OtherView: ComponentType<RouteLocation> = () =>
   h('a', { href: '/app', 'data-testid': 'to-app' }, 'enter');
 
 const manifest = defineRoutes([

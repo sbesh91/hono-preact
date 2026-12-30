@@ -7,7 +7,7 @@ import type {
 import { useContext, useRef } from 'preact/hooks';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 import type { Context } from 'hono';
-import type { RouteHook } from './internal/router.js';
+import type { RouteLocation } from './internal/router.js';
 import type { Serialize } from './internal/serialize.js';
 import { createCache, type LoaderCache } from './cache.js';
 import {
@@ -64,7 +64,7 @@ type LoaderCtxBase = {
 
 /** The `location` field a route-bound ctx adds, with its params typed. */
 type LoaderCtxLocation<TParams, TSearch> = {
-  location: Omit<RouteHook, 'pathParams' | 'searchParams'> & {
+  location: Omit<RouteLocation, 'pathParams' | 'searchParams'> & {
     pathParams: TParams;
     searchParams: TSearch;
   };

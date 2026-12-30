@@ -1,5 +1,5 @@
 import { useCallback } from 'preact/hooks';
-import { useLocation } from './internal/router.js';
+import { useRouterNavigate } from './internal/router.js';
 import { skipNextNavTransition } from './internal/route-change.js';
 
 export interface NavigateOptions {
@@ -30,7 +30,7 @@ export function useNavigate(): (
   path: string,
   options?: NavigateOptions
 ) => void {
-  const { route } = useLocation();
+  const route = useRouterNavigate();
   return useCallback(
     (path: string, options?: NavigateOptions) => {
       if (options?.reload) {

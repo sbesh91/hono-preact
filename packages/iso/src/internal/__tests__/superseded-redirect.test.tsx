@@ -8,7 +8,11 @@ import { render as rtlRender, cleanup, waitFor } from '@testing-library/preact';
 import { LocationProvider } from '@hono-preact/iso/internal/router';
 import { h, type ComponentType } from 'preact';
 import { defineClientMiddleware } from '../../define-middleware.js';
-import { defineRoutes, Routes, type ViewProps } from '../../define-routes.js';
+import {
+  defineRoutes,
+  Routes,
+  type RouteLocation,
+} from '../../define-routes.js';
 import { redirect } from '../../outcomes.js';
 import { createRouteCapture } from '../../__tests__/route-test-helpers.js';
 import {
@@ -45,13 +49,13 @@ describe('superseded guarded route does not fire its stale redirect', () => {
     });
 
     const { Capture, nav } = createRouteCapture();
-    const AView: ComponentType<ViewProps> = () =>
+    const AView: ComponentType<RouteLocation> = () =>
       h('div', { 'data-testid': 'route-A' }, 'A');
-    const CView: ComponentType<ViewProps> = () =>
+    const CView: ComponentType<RouteLocation> = () =>
       h('div', { 'data-testid': 'route-C' }, 'C');
-    const XView: ComponentType<ViewProps> = () =>
+    const XView: ComponentType<RouteLocation> = () =>
       h('div', { 'data-testid': 'route-X' }, 'X');
-    const BView: ComponentType<ViewProps> = () =>
+    const BView: ComponentType<RouteLocation> = () =>
       h('div', { 'data-testid': 'route-B' }, 'B');
 
     const manifest = defineRoutes([

@@ -1,5 +1,5 @@
 import type { Context } from 'hono';
-import type { RouteHook } from './router.js';
+import type { RouteLocation } from './router.js';
 import type { InternalLoaderRef } from '../define-loader.js';
 import { getRequestHonoContext } from '../cache.js';
 import { registerServerStreamingLoader } from './streaming-ssr.js';
@@ -48,7 +48,7 @@ export class StreamingLoaderResult extends Error {}
  */
 export async function runLoaderServer<T>(
   loaderRef: InternalLoaderRef<T, boolean>,
-  location: RouteHook,
+  location: RouteLocation,
   id: string,
   signal: AbortSignal,
   rest: ServerStreamRest = 'inline'

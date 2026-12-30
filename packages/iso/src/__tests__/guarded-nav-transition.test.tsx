@@ -15,7 +15,7 @@ import {
   defineRoutes,
   Routes,
   type RoutesManifest,
-  type ViewProps,
+  type RouteLocation,
 } from '../define-routes.js';
 import { createRouteCapture } from './route-test-helpers.js';
 import {
@@ -65,14 +65,14 @@ describe('cold guarded nav: no interactive duplicate content', () => {
       });
       await next();
     });
-    const AView: ComponentType<ViewProps> = () =>
+    const AView: ComponentType<RouteLocation> = () =>
       h(
         'div',
         null,
         h('a', { href: '/b', 'data-testid': 'to-b' }, 'go b'),
         h('button', { 'data-testid': 'a-btn' }, 'A action')
       );
-    const BView: ComponentType<ViewProps> = () =>
+    const BView: ComponentType<RouteLocation> = () =>
       h('button', { 'data-testid': 'b-btn' }, 'B action');
 
     const manifest = defineRoutes([
@@ -116,9 +116,9 @@ describe('guarded cold nav under the nav-transition scheduler', () => {
       await Promise.resolve();
       await next();
     });
-    const AView: ComponentType<ViewProps> = () =>
+    const AView: ComponentType<RouteLocation> = () =>
       h('a', { href: '/b', 'data-testid': 'to-b' }, 'go b');
-    const BView: ComponentType<ViewProps> = () =>
+    const BView: ComponentType<RouteLocation> = () =>
       h('div', { 'data-testid': 'route-B' }, 'route-B');
 
     const manifest = defineRoutes([
@@ -152,11 +152,11 @@ describe('guarded nav edge cases', () => {
     const passMw = defineClientMiddleware(async (_c, next) => {
       await next();
     });
-    const AView: ComponentType<ViewProps> = () =>
+    const AView: ComponentType<RouteLocation> = () =>
       h('a', { href: '/b', 'data-testid': 'to-b' }, 'go b');
-    const BView: ComponentType<ViewProps> = () =>
+    const BView: ComponentType<RouteLocation> = () =>
       h('div', { 'data-testid': 'route-B' }, 'route-B');
-    const CView: ComponentType<ViewProps> = () =>
+    const CView: ComponentType<RouteLocation> = () =>
       h('div', { 'data-testid': 'route-C' }, 'route-C');
 
     const manifest = defineRoutes([
@@ -197,11 +197,11 @@ describe('guarded nav edge cases', () => {
     const cMw = defineClientMiddleware(async (_c, next) => {
       await next();
     });
-    const AView: ComponentType<ViewProps> = () =>
+    const AView: ComponentType<RouteLocation> = () =>
       h('div', { 'data-testid': 'route-A' }, 'route-A');
-    const BView: ComponentType<ViewProps> = () =>
+    const BView: ComponentType<RouteLocation> = () =>
       h('div', { 'data-testid': 'route-B' }, 'route-B');
-    const CView: ComponentType<ViewProps> = () =>
+    const CView: ComponentType<RouteLocation> = () =>
       h('div', { 'data-testid': 'route-C' }, 'route-C');
 
     const { Capture, nav } = createRouteCapture();

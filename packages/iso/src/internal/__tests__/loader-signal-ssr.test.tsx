@@ -6,14 +6,14 @@ import { defineLoader } from '../../define-loader.js';
 import { Loader } from '../loader.js';
 import { LoaderDataContext } from '../contexts.js';
 import { env } from '../../is-browser.js';
-import type { RouteHook } from '@hono-preact/iso/internal/router';
+import type { RouteLocation } from '@hono-preact/iso/internal/router';
 import type { JSX } from 'preact';
 
 const loc = {
   path: '/',
   pathParams: {},
   searchParams: {},
-} as unknown as RouteHook;
+} as unknown as RouteLocation;
 const original = env.current;
 
 afterEach(() => {

@@ -1,4 +1,4 @@
-import type { RouteHook } from './router.js';
+import type { RouteLocation } from './router.js';
 import type { InternalLoaderRef } from '../define-loader.js';
 import { isBrowser } from '../is-browser.js';
 import { getPreloadedData, getPreloadedDeny } from './preload.js';
@@ -49,7 +49,7 @@ export type BuildReaderArgs<T> = {
   session: LoaderSession<T>;
   ops: LoaderPhaseOps<T>;
   loaderRef: InternalLoaderRef<T, boolean>;
-  location: RouteHook;
+  location: RouteLocation;
   /** Cache key for this location, already serialized by the caller. */
   locKey: string;
   /** The `useId()` anchoring this loader's SSR envelope and stream channel. */

@@ -98,7 +98,7 @@ An app installs `hono-preact`, `preact`, `hono`, and `vite`. The Cloudflare adap
 npm install -D @cloudflare/vite-plugin wrangler
 ```
 
-The Node adapter needs nothing more. `hono-preact` brings the router, the head manager, the server renderer, and the Node server with it, at versions tested together. Import what you need from them through `hono-preact` (`useLocation`, `Route`, `useTitle`, and so on). A copy your app installs itself keeps its own state, so its hooks do not see the framework's router or head.
+The Node adapter needs nothing more. `hono-preact` brings the router, the head manager, the server renderer, and the Node server with it, at versions tested together. Import what you need from them through `hono-preact` (`useLocation`, `useNavigate`, `useTitle`, and so on). A copy your app installs itself keeps its own state, so its hooks do not see the framework's router or head.
 
 `preact` is a peer dependency on the Preact 10 line (`>=10.28.0 <11`). The range stops below Preact 11 because `preact-iso` does not hold the outgoing page there while a guarded navigation resolves, which shows as a blank flash between pages.
 

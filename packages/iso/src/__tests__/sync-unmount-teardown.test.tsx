@@ -17,7 +17,7 @@ import { h } from 'preact';
 import { useEffect } from 'preact/hooks';
 import {
   LocationProvider,
-  type RouteHook,
+  type RouteLocation,
 } from '@hono-preact/iso/internal/router';
 import { useAction, makeActionRef } from '../action.js';
 import { Form } from '../form.js';
@@ -149,7 +149,7 @@ describe('synchronous teardown on unmount', () => {
       await gate;
       throw redirect('/login');
     });
-    const location: RouteHook = {
+    const location: RouteLocation = {
       path: '/x',
       searchParams: {},
       pathParams: {},

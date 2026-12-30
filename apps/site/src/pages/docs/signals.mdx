@@ -4,7 +4,7 @@ Every data hook in the framework hands you a **signal**: a small box holding a v
 
 That second part is the whole point. A loader reload, a form submission, or one person moving their cursor should update the piece of the page that shows it, not the subtree that happens to own the data.
 
-You do not install anything to use this. `signal`, `computed`, `useSignal` and the rest are re-exported from `hono-preact`, and the data hooks return signals whether or not you ever write one yourself.
+You do not install anything to use this. `signal`, `computed`, `useSignal` and the rest are re-exported from `hono-preact`, and the data hooks return signals whether or not you ever write one yourself. They are part of `hono-preact`'s own API: import them from there, and a breaking change to them ships only as a breaking release of `hono-preact`.
 
 ## Reading data
 

@@ -1,4 +1,4 @@
-import type { RouteHook } from './router.js';
+import type { RouteLocation } from './router.js';
 import type { LoaderRef } from '../define-loader.js';
 import type { RoutesManifest } from '../define-routes.js';
 import type { Outcome } from '../outcomes.js';
@@ -33,7 +33,7 @@ export type SettledLoader<T> =
 
 type GuardEntry = {
   use: ReadonlyArray<UseEntry>;
-  location: RouteHook;
+  location: RouteLocation;
   settled: SettledGuard;
 };
 
@@ -102,7 +102,7 @@ function sameParams(
  */
 export function findPreResolvedGuard(
   use: ReadonlyArray<UseEntry>,
-  location: RouteHook
+  location: RouteLocation
 ): SettledGuard | undefined {
   return readRequestSlot(KEY)?.guards.find(
     (g) =>

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
 import { Page, defineServerMiddleware, redirect, deny } from '@hono-preact/iso';
 import { PageMiddlewareHost } from '@hono-preact/iso/internal';
-import type { RouteHook } from '@hono-preact/iso/internal/router';
+import type { RouteLocation } from '@hono-preact/iso/internal/router';
 import { renderPage } from '../render.js';
 
 const loc = {
@@ -10,7 +10,7 @@ const loc = {
   url: 'http://localhost/admin',
   searchParams: {},
   pathParams: {},
-} as unknown as RouteHook;
+} as unknown as RouteLocation;
 
 // A real Hono Context, minted by driving one throwaway request, for tests
 // that call `renderPage` directly rather than through `app.request`.

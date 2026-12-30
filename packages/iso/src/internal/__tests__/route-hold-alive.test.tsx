@@ -13,8 +13,8 @@ import {
   LocationProvider,
   Router,
   Route,
-  useLocation,
-  type RouteHook,
+  useRouterNavigate,
+  type RouteLocation,
 } from '@hono-preact/iso/internal/router';
 import { h } from 'preact';
 import { useEffect } from 'preact/hooks';
@@ -34,7 +34,7 @@ afterEach(() => {
 });
 
 // The props preact-iso hands a matched route component. `PageMiddlewareHost`
-// wants a `RouteHook`, so project one explicitly instead of forwarding the raw
+// wants a `RouteLocation`, so project one explicitly instead of forwarding the raw
 // match props (which carry `query`/`params`, not `searchParams`/`pathParams`).
 type MatchedRouteProps = {
   path: string;
@@ -42,14 +42,14 @@ type MatchedRouteProps = {
   params: Record<string, string>;
 };
 
-const asRouteHook = (p: MatchedRouteProps): RouteHook => ({
+const asRouteLocation = (p: MatchedRouteProps): RouteLocation => ({
   path: p.path,
   searchParams: p.query,
   pathParams: p.params,
 });
 
 function NavOnce({ to }: { to: string }) {
-  const { route } = useLocation();
+  const route = useRouterNavigate();
   useEffect(() => {
     const id = setTimeout(() => {
       setNavDirectionForTesting('push');
@@ -75,13 +75,13 @@ describe('guarded route hold-alive', () => {
     const A = (p: MatchedRouteProps) =>
       h(PageMiddlewareHost, {
         use: [fastMw],
-        location: asRouteHook(p),
+        location: asRouteLocation(p),
         children: h('div', { 'data-testid': 'route-A' }, 'route-A'),
       });
     const B = (p: MatchedRouteProps) =>
       h(PageMiddlewareHost, {
         use: [gatedMw],
-        location: asRouteHook(p),
+        location: asRouteLocation(p),
         children: h('div', { 'data-testid': 'route-B' }, 'route-B'),
       });
     const onLoadStart = vi.fn();
@@ -138,13 +138,13 @@ describe('guarded route hold-alive', () => {
     const A = (p: MatchedRouteProps) =>
       h(PageMiddlewareHost, {
         use: [],
-        location: asRouteHook(p),
+        location: asRouteLocation(p),
         children: h('div', { 'data-testid': 'route-A' }, 'route-A'),
       });
     const B = (p: MatchedRouteProps) =>
       h(PageMiddlewareHost, {
         use: [gatedMw],
-        location: asRouteHook(p),
+        location: asRouteLocation(p),
         children: h('div', { 'data-testid': 'route-B' }, 'route-B'),
       });
 

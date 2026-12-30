@@ -1,6 +1,6 @@
 import { type ComponentType, h } from 'preact';
 import { isBrowser } from '../is-browser.js';
-import { lazy, type ViewProps } from './router.js';
+import { lazy, type RouteLocation } from './router.js';
 
 type Load = () => Promise<{ default: ComponentType<any> }>;
 
@@ -23,7 +23,7 @@ function documentUrl(): string | undefined {
  * that no longer exist, and only a new document knows the current ones.
  */
 export function lazyRouteModule(load: Load): {
-  component: ComponentType<ViewProps>;
+  component: ComponentType<RouteLocation>;
   preload: () => Promise<unknown>;
 } {
   let pending: ReturnType<Load> | undefined;

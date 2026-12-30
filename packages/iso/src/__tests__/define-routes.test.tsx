@@ -10,7 +10,7 @@ import {
   Routes,
   type LayoutProps,
   type ServerRoute,
-  type ViewProps,
+  type RouteLocation,
 } from '../define-routes.js';
 import { RouteManifestContext } from '../internal/route-manifest.js';
 import * as routeChange from '../internal/route-change.js';
@@ -679,9 +679,9 @@ describe('layout integration: state survives intra-group navigation', () => {
       );
     };
 
-    const IndexView: ComponentType<ViewProps> = () =>
+    const IndexView: ComponentType<RouteLocation> = () =>
       h('a', { href: '/movies/123', 'data-testid': 'to-detail' }, 'detail');
-    const DetailView: ComponentType<ViewProps> = () =>
+    const DetailView: ComponentType<RouteLocation> = () =>
       h('a', { href: '/movies', 'data-testid': 'to-index' }, 'back');
 
     const manifest = defineRoutes([
@@ -732,7 +732,7 @@ describe('layout integration: state survives intra-group navigation', () => {
 describe('bare leaf view dev-warning', () => {
   it('warns once when a leaf view resolves without the definePage marker', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const Bare: ComponentType<ViewProps> = () =>
+    const Bare: ComponentType<RouteLocation> = () =>
       h('p', null, 'bare') as unknown as VNode;
     Bare.displayName = 'BareLeaf';
     const view = () => Promise.resolve({ default: Bare });
@@ -782,7 +782,7 @@ describe('bare leaf view dev-warning', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const Layout: ComponentType<LayoutProps> = ({ children }) =>
       h('div', null, children as never);
-    const Index: ComponentType<ViewProps> = () =>
+    const Index: ComponentType<RouteLocation> = () =>
       h('p', null, 'index') as unknown as VNode;
 
     const manifest = defineRoutes([
@@ -818,7 +818,9 @@ describe('bare leaf view dev-warning', () => {
     // A view module that forgot `export default`: `view()` resolves without
     // a `default` key, the shape SSR/DEV also sees in production.
     const view = () =>
-      Promise.resolve({} as unknown as { default: ComponentType<ViewProps> });
+      Promise.resolve(
+        {} as unknown as { default: ComponentType<RouteLocation> }
+      );
     const manifest = defineRoutes([{ path: '/no-default', view }]);
 
     history.replaceState(null, '', '/no-default');

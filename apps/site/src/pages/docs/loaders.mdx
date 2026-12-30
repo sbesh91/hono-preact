@@ -514,12 +514,12 @@ In dev, binding the exact path while the index child's own `use` widens the chai
 
 A route-bound loader (`serverRoute(r).loader(fn)`) receives:
 
-| Field      | Type                   | Description                                                                                                                                               |
-| ---------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `c`        | `Context`              | The request's Hono Context. Use for cookies, headers, `Bindings`, the request URL, etc.                                                                   |
-| `location` | `RouteHook`            | The matched route's navigation info: typed `pathParams`, `searchParams`, path, and metadata. The same shape as `useLocation()` accessed from a component. |
-| `signal`   | `AbortSignal`          | Aborts when the user navigates away mid-load. Forward to `fetch` and cancellable work.                                                                    |
-| `call`     | `ServerCaller['call']` | Invoke another loader or action server-side without an HTTP round-trip.                                                                                   |
+| Field      | Type                   | Description                                                                                                                         |
+| ---------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `c`        | `Context`              | The request's Hono Context. Use for cookies, headers, `Bindings`, the request URL, etc.                                             |
+| `location` | `RouteLocation`        | The location the route matched: `path`, `searchParams`, and typed `pathParams`. A component reads the same shape from `useRoute()`. |
+| `signal`   | `AbortSignal`          | Aborts when the user navigates away mid-load. Forward to `fetch` and cancellable work.                                              |
+| `call`     | `ServerCaller['call']` | Invoke another loader or action server-side without an HTTP round-trip.                                                             |
 
 A route-independent loader (`defineLoader(fn)`) receives the same fields except `location`.
 

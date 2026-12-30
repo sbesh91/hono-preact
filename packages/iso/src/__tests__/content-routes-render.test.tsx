@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, afterEach } from 'vitest';
 import { Fragment, h, type ComponentChildren } from 'preact';
-import { useLocation } from '@hono-preact/iso/internal/router';
+import { useRouterNavigate } from '@hono-preact/iso/internal/router';
 import { act, render, cleanup } from '@testing-library/preact';
 import { LocationProvider } from '@hono-preact/iso/internal/router';
 import { defineRoutes, Routes } from '../define-routes.js';
@@ -68,7 +68,7 @@ describe('contentRoutes integration', () => {
   it('keeps the docs layout mounted across docs-to-docs navigation', async () => {
     let route!: (path: string) => void;
     const Grab = () => {
-      route = useLocation().route;
+      route = useRouterNavigate();
       return null;
     };
     history.replaceState(null, '', '/docs');

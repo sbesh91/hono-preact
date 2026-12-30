@@ -7,7 +7,7 @@
 // streaming union, i.e. a hydration mismatch rather than a visible failure.
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, cleanup, waitFor } from '@testing-library/preact';
-import type { RouteHook } from '@hono-preact/iso/internal/router';
+import type { RouteLocation } from '@hono-preact/iso/internal/router';
 import { LocationProvider } from '@hono-preact/iso/internal/router';
 import prerender from 'preact-iso/prerender';
 import { defineLoader, makeLoaderRef } from '../define-loader.js';
@@ -19,7 +19,7 @@ const LOC = {
   path: '/',
   pathParams: {},
   searchParams: {},
-} as unknown as RouteHook;
+} as unknown as RouteLocation;
 const originalEnv = env.current;
 
 const accumulate = {

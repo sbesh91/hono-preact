@@ -51,7 +51,7 @@ The destination renders the value immediately and refetches in the background, l
 
 ## Why pass `url` and `route`?
 
-Loaders receive a `RouteHook` location (`{ path, searchParams, pathParams }`). When your loader reads `location.pathParams.id` or `location.searchParams.q`, prefetching with no location would crash or return the wrong data. Pass the URL the user is about to navigate to, plus the route pattern, and `prefetch` derives a complete `RouteHook` for you:
+Loaders receive a `RouteLocation` (`{ path, searchParams, pathParams }`). When your loader reads `location.pathParams.id` or `location.searchParams.q`, prefetching with no location would crash or return the wrong data. Pass the URL the user is about to navigate to, plus the route pattern, and `prefetch` derives a complete `RouteLocation` for you:
 
 - `url` populates `path` (trailing slash stripped, root preserved) and `searchParams`.
 - `route` is the matching route pattern (e.g. `/movies/:id`); when present, `pathParams` is derived by matching `url` against it.
@@ -60,12 +60,12 @@ If you don't read any of those fields, omit both arguments and `prefetch(loader)
 
 ## Options
 
-| Option     | Type           | Description                                                                      |
-| ---------- | -------------- | -------------------------------------------------------------------------------- |
-| `url`      | `string`       | Target URL or path. Drives `path` and `searchParams`.                            |
-| `route`    | `string`       | Route pattern (e.g. `/movies/:id`). Combined with `url` to derive `pathParams`.  |
-| `location` | `RouteHook`    | Escape hatch: pass a fully-formed `RouteHook` directly. Overrides `url`/`route`. |
-| `data`     | `Serialize<T>` | A value to store for the location in place of a request.                         |
+| Option     | Type            | Description                                                                          |
+| ---------- | --------------- | ------------------------------------------------------------------------------------ |
+| `url`      | `string`        | Target URL or path. Drives `path` and `searchParams`.                                |
+| `route`    | `string`        | Route pattern (e.g. `/movies/:id`). Combined with `url` to derive `pathParams`.      |
+| `location` | `RouteLocation` | Escape hatch: pass a fully-formed `RouteLocation` directly. Overrides `url`/`route`. |
+| `data`     | `Serialize<T>`  | A value to store for the location in place of a request.                             |
 
 ## See also
 

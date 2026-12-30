@@ -28,7 +28,7 @@ const INTENTIONALLY_UNDOCUMENTED = new Set<string>([
   'ActionResultContext', // low-level SSR context; useActionResult() is the documented API
   'isTimeout', // advanced predicate for inspecting timeout outcomes in custom handler code; timeouts themselves are documented via timeoutMs
   'timeoutOutcome', // advanced constructor for timeout outcomes in custom handler code; timeouts themselves are documented via timeoutMs
-  'useRoute', // raw preact-iso re-export; useParams() is the documented route-params API
+  'useRoute', // untyped params; useParams() is the documented route-params API
 ]);
 
 // Public `hono-preact-ui` exports that are intentionally undocumented. Same

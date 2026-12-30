@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, act, cleanup, waitFor } from '@testing-library/preact';
-import type { RouteHook } from '@hono-preact/iso/internal/router';
+import type { RouteLocation } from '@hono-preact/iso/internal/router';
 import { makeLoaderRef } from '../../define-loader.js';
 import { useLoaderRunner } from '../use-loader-runner.js';
 import { resolveLoaderMode, type AccumulateOptions } from '../loader-mode.js';
@@ -20,14 +20,14 @@ const loc = {
   url: 'http://localhost/x',
   searchParams: {},
   pathParams: {},
-} as unknown as RouteHook;
+} as unknown as RouteLocation;
 
 const loc2 = {
   path: '/y',
   url: 'http://localhost/y',
   searchParams: {},
   pathParams: {},
-} as unknown as RouteHook;
+} as unknown as RouteLocation;
 
 type Data = { ok: boolean };
 type Captured = ReturnType<typeof useLoaderRunner<Data>>;
@@ -41,7 +41,7 @@ function Harness({
   accumulate,
 }: {
   loaderRef: Parameters<typeof useLoaderRunner<Data>>[0];
-  location: RouteHook;
+  location: RouteLocation;
   accumulate?: AccumulateOptions;
 }) {
   // Resolve through the real `resolveLoaderMode` (with `isStreaming: false`, the

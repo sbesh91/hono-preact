@@ -84,7 +84,12 @@ describe('router adapter', () => {
     );
     expect(locations).toHaveLength(2);
     expect(locations[0]).toBe(locations[1]);
-    expect(locations[0]).toMatchObject({ searchParams: { sort: 'year' } });
+    // Exact: the installed router's own fields must not reach an app.
+    expect(locations[0]).toEqual({
+      url: '/movies/7?sort=year',
+      path: '/movies/7',
+      searchParams: { sort: 'year' },
+    });
 
     cleanup();
     routes.length = 0;

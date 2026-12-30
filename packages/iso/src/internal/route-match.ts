@@ -1,4 +1,4 @@
-import { exec, type RouteHook, type RouterProps } from './router.js';
+import { exec, type RouteLocation, type RouterProps } from './router.js';
 import {
   composeUse,
   deriveLayoutLocation,
@@ -19,11 +19,11 @@ export type MatchedNode = {
   /** The page-layer `use` the node's page-middleware host dispatches. */
   use: PageUse;
   /** The location that host dispatches against. */
-  guardLocation: RouteHook;
+  guardLocation: RouteLocation;
   /** The node's `.server` module, when it has one. */
   server: LazyServerImport | undefined;
   /** The location the node's loaders run against. */
-  loaderLocation: RouteHook;
+  loaderLocation: RouteLocation;
 };
 
 type LevelEntry = {

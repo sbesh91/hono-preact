@@ -149,7 +149,7 @@ describe('streaming loader: client-driven', () => {
       { initial: 0, reduce: (_acc, chunk) => chunk.count }
     );
 
-    // Structurally a preact-iso RouteHook; assignable with no cast.
+    // Structurally a RouteLocation; assignable with no cast.
     const LOC = { path: '/', pathParams: {}, searchParams: {} };
 
     render(

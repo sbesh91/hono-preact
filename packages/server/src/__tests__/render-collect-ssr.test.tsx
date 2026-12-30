@@ -24,7 +24,7 @@ import {
   LoaderDataContext,
 } from '@hono-preact/iso/internal';
 import { useContext } from 'preact/hooks';
-import type { RouteHook } from '@hono-preact/iso/internal/router';
+import type { RouteLocation } from '@hono-preact/iso/internal/router';
 
 async function readBody(res: Response): Promise<string> {
   if (!res.body) return await res.text();
@@ -44,7 +44,7 @@ const loc = {
   path: '/',
   pathParams: {},
   searchParams: {},
-} as unknown as RouteHook;
+} as unknown as RouteLocation;
 
 /** The mode `loader.Boundary` resolves for a streaming loader. Derived, not a
  * literal, so this test cannot drift from what the public API produces. */

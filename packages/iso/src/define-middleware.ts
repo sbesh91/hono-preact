@@ -1,5 +1,5 @@
 import type { Context } from 'hono';
-import type { RouteHook } from './internal/router.js';
+import type { RouteLocation } from './internal/router.js';
 import type { DenyOutcome, Outcome } from './outcomes.js';
 
 export type Scope = 'page' | 'loader' | 'action';
@@ -11,12 +11,12 @@ export type ServerBaseCtx = {
 
 export type ServerPageCtx = ServerBaseCtx & {
   scope: 'page';
-  location: RouteHook;
+  location: RouteLocation;
 };
 
 export type ServerLoaderCtx = ServerBaseCtx & {
   scope: 'loader';
-  location: RouteHook;
+  location: RouteLocation;
   module: string;
   loader: string;
 };
@@ -34,7 +34,7 @@ export type ServerActionCtx = ServerBaseCtx & {
    * Absent for a bare `defineAction` (route-independent, runs no route-node page
    * tier) and for the in-process `call()` path (runs no route-node middleware).
    */
-  location?: RouteHook;
+  location?: RouteLocation;
 };
 
 /**
@@ -62,7 +62,7 @@ export type ServerCtx<S extends Scope = Scope> = {
 
 export type ClientPageCtx = {
   scope: 'page';
-  location: RouteHook;
+  location: RouteLocation;
 };
 
 /**
