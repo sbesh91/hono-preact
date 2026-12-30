@@ -16,7 +16,7 @@ the two publish commands, which need the user's npm login in a terminal.
 | 2. Bump, write notes, verify notes against source | agent |
 | 3. Release PR, review, green CI with `run-smoke` | agent |
 | 4. Merge, sync `main`, dry runs, auth check | agent |
-| 5. `pnpm release` and `pnpm release:ui` | **user** |
+| 5. `pnpm release:ui` and `pnpm release` | **user** |
 | 6. GitHub releases | agent |
 | 7. Verify registry, deploys, site | agent |
 | 8. Final report | agent |
@@ -49,18 +49,17 @@ Files for a minor:
 
 1. `packages/hono-preact/package.json`
 2. `packages/create-hono-preact/package.json`
-3. `packages/create-hono-preact/templates/base/package.json`: `"hono-preact": "^X.Y.0"`
-4. `README.md` Status line
-5. `docs/superpowers/specs/<date>-vX.Y-release-notes.md`
+3. `README.md` Status line
+4. `docs/superpowers/specs/<date>-vX.Y-release-notes.md`
 
-A patch changes 1, 2 and 4, and names its notes `<date>-vX.Y.Z-release-notes.md`.
+A patch changes 1, 2 and 3, and names its notes `<date>-vX.Y.Z-release-notes.md`.
 
 When the ui is released, also:
 
-6. `packages/ui/package.json`
-7. `docs/superpowers/specs/<date>-ui-vX.Y-release-notes.md` for a minor,
+5. `packages/ui/package.json`
+6. `docs/superpowers/specs/<date>-ui-vX.Y-release-notes.md` for a minor,
    `<date>-ui-vX.Y.Z-release-notes.md` for a patch
-8. `packages/create-hono-preact/templates/feature/ui/package.json`:
+7. `packages/create-hono-preact/templates/feature/ui/package.json`:
    `"hono-preact-ui": "^X.Y.0"`, on a ui minor only
 
 Notes rules:
@@ -92,7 +91,8 @@ Notes rules:
    (`--delete-branch` fails from a worktree).
 2. `git fetch origin && git switch main && git merge --ff-only origin/main`.
 3. `pnpm release:dry`, and `pnpm release:ui:dry` when the ui ships. Both must
-   print the expected versions.
+   print the expected versions. `release:dry` notes that the new ui is not on
+   npm yet when the ui ships; that is expected here.
 4. Check that the stored npm token is live, without printing it:
 
    ```sh
@@ -109,8 +109,8 @@ Give the user exactly this, with the lines that do not apply removed:
 
 ```sh
 pnpm login          # only if the auth check was not 200
+pnpm release:ui     # only if the ui ships; must come first
 pnpm release
-pnpm release:ui     # only if the ui ships
 ```
 
 Run from `main` at the merge commit, on Node `^22.18.0 || >=24.11.0`. npm asks

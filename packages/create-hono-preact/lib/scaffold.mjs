@@ -3,6 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import {
   copyTreeExcept,
   composePackageJson,
+  deepMerge,
   renameDotfiles,
   substituteName,
   copyAgentGuidance,
@@ -15,7 +16,8 @@ import {
  * template.json, which describes the overlay to the CLI.
  *
  * @param {string} targetDir absolute destination
- * @param {{ adapter: string, features: string[] }} options
+ * @param {{ adapter: string, features: string[], version: string }} options
+ *   `version` is the CLI's own; `hono-preact` always releases with the same one
  * @param {string} templatesRoot absolute path to templates/
  */
 export async function scaffold(targetDir, options, templatesRoot) {
@@ -32,14 +34,17 @@ export async function scaffold(targetDir, options, templatesRoot) {
   }
 
   const name = basename(targetDir);
-  const pkg = await composePackageJson(
-    overlayDirs.map((dir) => join(dir, 'package.json'))
-  );
+  const [major, minor] = options.version.split('.');
   // Set the package name STRUCTURALLY (not via the later textual {{name}}
   // substitution) so JSON.stringify escapes it. This is defense-in-depth behind
   // the slug validation in resolve.mjs: even a name that slipped the validator
   // cannot break out of the JSON string to inject a sibling `scripts` key.
-  pkg.name = name;
+  const pkg = deepMerge(
+    await composePackageJson(
+      overlayDirs.map((dir) => join(dir, 'package.json'))
+    ),
+    { name, dependencies: { 'hono-preact': `^${major}.${minor}.0` } }
+  );
   await writeFile(
     join(targetDir, 'package.json'),
     JSON.stringify(pkg, null, 2) + '\n'

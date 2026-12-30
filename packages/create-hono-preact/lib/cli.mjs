@@ -18,6 +18,9 @@ import { clackPrompts, brandBanner } from './prompts.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const templatesRoot = resolve(here, '..', 'templates');
+const { version } = JSON.parse(
+  readFileSync(resolve(here, '..', 'package.json'), 'utf8')
+);
 const layers = {
   adapters: listLayers(join(templatesRoot, 'adapter')),
   features: listLayers(join(templatesRoot, 'feature')),
@@ -55,9 +58,6 @@ export async function run({
     return 0;
   }
   if (parsed.kind === 'version') {
-    const { version } = JSON.parse(
-      readFileSync(resolve(here, '..', 'package.json'), 'utf8')
-    );
     console.log(`create-hono-preact ${version}`);
     return 0;
   }
@@ -144,7 +144,7 @@ export async function run({
 
   const spin = interactive ? prompts.spinner() : null;
   spin?.start('Scaffolding project...');
-  await scaffold(targetPath, { adapter, features }, templatesRoot);
+  await scaffold(targetPath, { adapter, features, version }, templatesRoot);
   spin?.stop('Project scaffolded');
 
   const pm = detectPackageManager(env);

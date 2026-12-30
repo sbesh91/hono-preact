@@ -4,8 +4,9 @@
 // ui is a standalone library that versions on its own line (it is NOT part of
 // the hono-preact umbrella and does not track the framework version), so it has
 // its own one-shot driver and its own tag namespace (`hono-preact-ui@x.y.z`).
-// Run this alongside `pnpm release` when both ship in the same cycle; keeping it
-// a separate command is deliberate, so the two version lines never re-couple.
+// Run this before `pnpm release` when both ship in the same cycle:
+// create-hono-preact pins the ui, so it has to be on npm first. Keeping it a
+// separate command is deliberate, so the two version lines never re-couple.
 //
 // Usage:
 //   node scripts/release-ui.mjs --dry-run    # preview, no upload, no tag
@@ -65,21 +66,6 @@ if (pkg.private) {
 }
 
 const [major, minor] = version.split('.');
-
-// The scaffolder's `ui` feature pins hono-preact-ui; gate the release so a ui
-// version bump cannot ship while the template still points at the old pin.
-const expectedPin = `^${major}.${minor}.0`;
-const tplUi = readPkg(
-  'packages/create-hono-preact/templates/feature/ui/package.json'
-);
-const uiPin = tplUi.dependencies?.['hono-preact-ui'];
-if (uiPin !== expectedPin) {
-  console.error(
-    `Release blocked: templates/feature/ui hono-preact-ui pin ${uiPin} != ${expectedPin}. ` +
-      `Update packages/create-hono-preact/templates/feature/ui/package.json.`
-  );
-  process.exit(1);
-}
 
 console.log(`Releasing ${name}@${version}${dryRun ? ' (dry-run)' : ''}`);
 

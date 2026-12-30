@@ -26,6 +26,9 @@
   "bin": {
     "create-hono-preact": "./bin/index.mjs"
   },
+  "exports": {
+    "./package.json": "./package.json"
+  },
   "files": [
     "bin",
     "lib",

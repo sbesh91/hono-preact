@@ -114,7 +114,7 @@ jobs:
   # The install resolves against a LOCAL registry holding this commit's own
   # packages, not the public one (see the smoke step for why). That is what lets
   # the job cover the framework under review, and what lets a release PR (whose
-  # template pin names a not-yet-published version) run at all.
+  # scaffold pins a not-yet-published version) run at all.
   scaffold-smoke:
     name: Scaffold smoke (${{ matrix.os }})
     needs: test
@@ -149,11 +149,10 @@ jobs:
       # `hono-preact` pin. Resolving it from the PUBLIC registry is wrong twice
       # over: it installs whatever was last published rather than THIS commit's
       # framework (so the smoke never covered the code under review), and a
-      # release PR bumps that pin to a version that does not exist yet (the
-      # lockstep policy in CLAUDE.md requires the bump in the same commit as the
-      # version bump), which cannot install at all. So: run a local registry,
-      # publish the workspace's own packages into it, and point npm there.
-      # Everything else proxies through to npmjs via the uplink.
+      # release PR pins a version that does not exist yet (the scaffolder pins
+      # its own version, which that PR bumps), which cannot install at all. So:
+      # run a local registry, publish the workspace's own packages into it, and
+      # point npm there. Everything else proxies through to npmjs via the uplink.
       #
       # Start + publish + scaffold live in ONE step deliberately: the registry
       # is a background process, and keeping it inside a single step means it is

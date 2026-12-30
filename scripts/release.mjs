@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // One-shot release driver. Reads version from packages/hono-preact/package.json,
-// sanity-checks that create-hono-preact and the template pins agree, then
-// publishes hono-preact first, create-hono-preact second, and tags.
+// checks that create-hono-preact agrees and that the hono-preact-ui it pins is
+// on npm (so run `pnpm release:ui` first when both ship), then publishes
+// hono-preact first, create-hono-preact second, and tags.
 //
 // Usage:
 //   node scripts/release.mjs --dry-run    # preview, no upload, no tag
@@ -54,22 +55,14 @@ const readPkg = (rel) =>
 
 const framework = readPkg('packages/hono-preact/package.json');
 const cli = readPkg('packages/create-hono-preact/package.json');
-// The hono-preact pin lives once in the base template fragment; the adapter
-// and feature overlays do not carry it. (The scaffolder deep-merges fragments.)
-const tplBase = readPkg(
-  'packages/create-hono-preact/templates/base/package.json'
-);
+const ui = readPkg('packages/ui/package.json');
 
 const version = framework.version;
 const [major, minor] = version.split('.');
-const expectedPin = `^${major}.${minor}.0`;
 
 const errors = [];
 if (cli.version !== version) {
   errors.push(`create-hono-preact version ${cli.version} != hono-preact ${version}`);
-}
-if (tplBase.dependencies['hono-preact'] !== expectedPin) {
-  errors.push(`templates/base hono-preact pin ${tplBase.dependencies['hono-preact']} != ${expectedPin}`);
 }
 if (errors.length) {
   console.error('Release blocked — fix version mismatches first:');
@@ -135,6 +128,22 @@ const publish = (name, pkgDir) => {
     process.exit(result.status ?? 1);
   }
 };
+
+// create-hono-preact pins this ui, so publishing the CLI first would break every
+// app that adds the ui until the ui is up. A dry run comes before any publish.
+const uiVerdict = probeRegistry(ui.name, ui.version);
+if (uiVerdict !== 'published') {
+  const reason =
+    uiVerdict === 'absent'
+      ? `${ui.name}@${ui.version} is not on npm. Run \`pnpm release:ui\` first.`
+      : `could not reach npm to check ${ui.name}@${ui.version}.`;
+  if (dryRun) {
+    console.log(`  note: ${reason}`);
+  } else {
+    console.error(`Release blocked: ${reason}`);
+    process.exit(1);
+  }
+}
 
 publish('hono-preact', 'packages/hono-preact');
 publish('create-hono-preact', 'packages/create-hono-preact');
