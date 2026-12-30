@@ -43,7 +43,7 @@ export default defineRoutes([
 ]);
 ```
 
-`view` is a deferred dynamic import. The framework wraps it with `lazy` for code-splitting.
+`view` is a deferred dynamic import. The framework loads it on demand, so each page is its own chunk.
 
 For pages that need data, import `serverLoaders` from the sibling `.server.ts` and use `.View()` to create the component:
 

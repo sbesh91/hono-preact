@@ -13,7 +13,7 @@
 //      "must be called inside a `loader.Boundary` host" throw
 //
 // A regression in any of those left render-stream, render-preload,
-// render-speculation and render-loader-deny all green.
+// render-loader-deny all green.
 import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
 import { renderPage } from '../render.js';

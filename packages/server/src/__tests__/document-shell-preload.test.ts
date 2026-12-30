@@ -169,60 +169,16 @@ describe('assembleDocument: route stylesheets', () => {
   });
 });
 
-describe('assembleDocument: font preloads', () => {
-  it('injects a crossorigin font <link rel=preload> with an inferred type for each AppConfig font', () => {
-    const out = assembleDocument({
-      html: shell,
-      head: {},
-      appConfig: { fonts: ['/static/regular-abc.woff2'] },
-    });
-    expect(out).toContain(
-      '<link rel="preload" as="font" type="font/woff2" href="/static/regular-abc.woff2" crossorigin="" />'
-    );
-  });
-
-  it('places font preloads before the low-priority modulepreload hints', () => {
-    const out = assembleDocument({
-      html: shell,
-      head: {},
-      preloadModules: ['/static/a.js'],
-      appConfig: { fonts: ['/static/regular-abc.woff2'] },
-    });
-    expect(out.indexOf('/static/regular-abc.woff2')).toBeLessThan(
-      out.indexOf('/static/a.js')
-    );
-  });
-
-  it('injects nothing when there are no fonts', () => {
-    const out = assembleDocument({ html: shell, head: {}, appConfig: {} });
-    expect(out).not.toContain('as="font"');
-  });
-
-  it('does NOT warn about a missing </head> when only font preloads would be dropped', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    assembleDocument({
-      html: noHeadShell,
-      head: {},
-      appConfig: { fonts: ['/static/regular-abc.woff2'] },
-    });
-    expect(warn).not.toHaveBeenCalled();
-  });
-});
-
 describe('assembleDocument: full head ordering', () => {
-  it('orders the five injected segments: font preload, modulepreload, user head tag, global stylesheet, route stylesheet', () => {
+  it('orders the four injected segments: modulepreload, user head tag, global stylesheet, route stylesheet', () => {
     const out = assembleDocument({
       html: shell,
       head: { metas: [{ name: 'description', content: 'A page' }] },
-      appConfig: { fonts: ['/static/regular-abc.woff2'] },
       preloadModules: ['/static/a.js'],
       globalStyleSheets: ['/static/global-a.css'],
       routeStyleSheets: ['/static/home-b.css'],
     });
 
-    const fontIdx = out.indexOf(
-      '<link rel="preload" as="font" type="font/woff2" href="/static/regular-abc.woff2" crossorigin="" />'
-    );
     const preloadIdx = out.indexOf(
       '<link rel="modulepreload" href="/static/a.js" fetchpriority="low" />'
     );
@@ -234,8 +190,7 @@ describe('assembleDocument: full head ordering', () => {
       '<link rel="stylesheet" href="/static/home-b.css" />'
     );
 
-    expect(fontIdx).toBeGreaterThan(-1);
-    expect(preloadIdx).toBeGreaterThan(fontIdx);
+    expect(preloadIdx).toBeGreaterThan(-1);
     expect(metaIdx).toBeGreaterThan(preloadIdx);
     expect(globalIdx).toBeGreaterThan(metaIdx);
     expect(routeIdx).toBeGreaterThan(globalIdx);

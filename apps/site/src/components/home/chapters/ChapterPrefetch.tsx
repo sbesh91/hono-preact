@@ -3,9 +3,12 @@ import { ScrollStage, useStageValue } from '../scroll/stage.js';
 import { BrowserFrame } from '../scroll/primitives.js';
 import { Code } from '../scroll/code.js';
 
-const SNIPPET = `// one line in your app config
-export default defineApp({ speculation: true });
-// or bind a specific link's loader to any intent (hover, focus, touch):
+const SNIPPET = `// speculation rules in your layout's <Head>, for every link:
+<script
+  type="speculationrules"
+  dangerouslySetInnerHTML={{ __html: rules }}
+/>
+// or bind one link's loader to any intent:
 const prefetchIssue = usePrefetch(href, serverLoaders.issue);`;
 
 // The Invoices route's resources, each warming at a slightly different point so

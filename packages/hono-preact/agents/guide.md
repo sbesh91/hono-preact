@@ -52,9 +52,10 @@ Import from these subpaths of the `hono-preact` package:
   `Head`, `ClientScript`, `Form`, `useActionResult`, `redirect`, `deny`, ...).
 - `hono-preact/page` - page-scope outcome helpers: `render` (available only
   here) plus re-exports of `redirect` and `deny` for a single import line.
-- `hono-preact/server` - the page render entry point and Hono context access
-  (`renderPage`, `useHonoContext`, `HonoContext`). The request handlers are
-  internal; the generated server entry wires them for you.
+- `hono-preact/server` - the page render entry point, response link headers,
+  and Hono context access (`renderPage`, `setLink`, `useHonoContext`,
+  `HonoContext`). The request handlers are internal; the generated server entry
+  wires them for you.
 - `hono-preact/vite` - the `honoPreact` Vite plugin. It requires an adapter:
   `honoPreact({ adapter: cloudflareAdapter() })`.
 - `hono-preact/adapter-cloudflare` - `cloudflareAdapter` for Cloudflare Workers.

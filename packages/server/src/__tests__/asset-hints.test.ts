@@ -90,20 +90,19 @@ describe('resolveAssetHints', () => {
     expect(hints.globalStyleSheets).toEqual(['/src/global.css']);
   });
 
-  it('puts fonts ahead of the closure in the Link header', async () => {
+  it('leaves room in the Link header budget for links already set', async () => {
     installPreloadModules(() => ({
-      closure: ['/static/a.js'],
+      closure: ['/static/a.js', '/static/b.js'],
       routes: {},
     }));
+    const one = '</static/a.js>; rel=modulepreload';
 
     const hints = await resolveAssetHints({
       requestUrl: 'https://example.test/',
-      fonts: ['/fonts/inter.woff2'],
+      existingLinkHeader: 'x'.repeat(12_000 - one.length - 2),
     });
 
-    expect(hints.linkHeader.indexOf('/fonts/inter.woff2')).toBeLessThan(
-      hints.linkHeader.indexOf('/static/a.js')
-    );
+    expect(hints.linkHeader).toBe(one);
   });
 
   it('returns an empty Link header when there is nothing to hint', async () => {

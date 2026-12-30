@@ -290,8 +290,8 @@ export async function renderPage(
   }
 
   // Asset hints (modulepreload closure, route chunks, render-critical CSS,
-  // and the `Link` header) are a function of the request path and the app's
-  // font config alone. See `asset-hints.ts`.
+  // and the `Link` header) are a function of the request path and the
+  // `Link` header set so far. See `asset-hints.ts`.
   const {
     preloadModules,
     routePreloadModules,
@@ -300,7 +300,7 @@ export async function renderPage(
     linkHeader,
   } = await resolveAssetHints({
     requestUrl: c.req.url,
-    fonts: options?.appConfig?.fonts,
+    existingLinkHeader: c.res.headers.get('Link'),
   });
 
   // Append rather than set: a user's middleware may already have written a
@@ -312,7 +312,6 @@ export async function renderPage(
     html,
     head: headCollector.collect(),
     defaultTitle: options?.defaultTitle,
-    appConfig: options?.appConfig,
     preloadModules,
     routePreloadModules,
     routeStyleSheets,

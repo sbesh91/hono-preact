@@ -48,6 +48,32 @@ useLink({ rel: 'canonical', href: 'https://example.com/movies' });
 - **Tags you render yourself.** The hooks change only the `<meta>` and `<link>` tags they created. To give every page a description that a page can override, call `useMeta` in the layout instead of rendering a `<meta>` tag in `<Head>`.
 - **One tag per link.** Each `useLink` call adds its own tag, so a layout and a page that both set a canonical URL produce two.
 
+## Tags on every page
+
+Put a tag that never changes in `<Head>` in `src/Layout.tsx`: icons, a web app manifest, [speculation rules](/docs/link-prefetch), an inline theme script. The root layout renders only on the server, so these tags add nothing to the client bundle.
+
+## Links in the response header
+
+`setLink` from `hono-preact/server` adds a link to the `Link` response header. The browser reads the header before it parses any HTML, and a CDN that supports 103 Early Hints can send it while the page is still rendering. Use it for a font or image the first paint needs, or to connect early to another origin.
+
+It takes the Hono context and the options `useLink` takes, with `href` required. Call it from [middleware](/docs/middleware), on the whole app or on one route:
+
+```ts
+import { defineServerMiddleware } from 'hono-preact';
+import { setLink } from 'hono-preact/server';
+
+export const preloadHero = defineServerMiddleware(async (ctx, next) => {
+  if (ctx.scope === 'page') {
+    setLink(ctx.c, { rel: 'preload', as: 'image', href: '/hero.avif' });
+  }
+  await next();
+});
+```
+
+The same middleware runs for the route's loader and action requests; the `scope` check skips them. Each call adds one link. [Preload critical fonts](/docs/styling#preload-critical-fonts) shows the app-wide form.
+
+A CDN can store these headers and replay them to other visitors. Do not pass a URL that belongs to one user, such as an avatar or a signed link.
+
 ## The head ships with the first bytes
 
 The head is part of the document shell: the server finishes it before it sends anything, and [streaming](/docs/streaming) only adds loader data after it. That is what lets a crawler, a link preview, or the browser's preload scanner read your title, social tags, and preloads without running a script.
@@ -82,6 +108,8 @@ export default function Layout({ children }) {
 | `useLink`          | `(options: LinkOptions) => void`              | Renders a `<link>` tag. `LinkOptions` carries `rel` (required), `href`, `as`, `media`, `sizes`, `crossorigin`, `type`, and `hreflang`.                                                                  |
 | `useLang`          | `(language: string) => void`                  | Sets the `lang` attribute on `<html>`.                                                                                                                                                                  |
 | `useScript`        | `(options: ScriptOptions) => void`            | Adds a `<script>` tag in the browser. Calls with the same `id` or `src` share one tag. `ScriptOptions` carries `src`, `id`, `text`, `type`, `async`, `defer`, `module`, `crossorigin`, and `integrity`. |
+
+`setLink(c: Context, link: LinkOptions & { href: string }) => void`, from `hono-preact/server`, appends one link to the `Link` response header.
 
 The option types (`MetaOptions`, `LinkOptions`, `ScriptOptions`) are exported from `hono-preact`.
 

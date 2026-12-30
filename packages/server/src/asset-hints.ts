@@ -1,6 +1,4 @@
-import type { AppConfig } from '@hono-preact/iso';
 import { getDevGlobalCss } from './dev-global-css.js';
-import { fontPreloadLinkHeader } from './font-preload.js';
 import {
   resolvePreloadManifest,
   preloadLinkHeader,
@@ -11,7 +9,7 @@ import { selectRoutePreload } from './route-preload-match.js';
  * The asset hints for one document render: what goes in the head as
  * `modulepreload`/stylesheet tags, and what goes in the `Link` response header.
  *
- * These are derived from the request URL, the app's font config, and the
+ * These are derived from the request URL, the `Link` header already set, and the
  * process-global build artifacts installed at boot (the preload manifest and,
  * under `vite dev`, the dev global CSS seam). Nothing here depends on the
  * rendered HTML, the channel snapshot, or a loader's deny record, which is why
@@ -30,7 +28,7 @@ export interface AssetHints {
   /** Render-critical stylesheets that every route carries. */
   globalStyleSheets: string[];
   /**
-   * The composed `Link` header value, or `''` when there is nothing to hint.
+   * The closure's `Link` header value, or `''` when there is nothing to hint.
    * The caller appends it rather than setting it: a user's middleware may
    * already have written a `Link` header, and multiple `Link` headers are
    * valid (RFC 8288) and merged by the browser.
@@ -56,7 +54,8 @@ function decodeRoutePath(requestUrl: string): string {
 
 export async function resolveAssetHints(options: {
   requestUrl: string;
-  fonts?: AppConfig['fonts'];
+  /** The `Link` header the app set, whose length counts toward the budget. */
+  existingLinkHeader?: string | null;
 }): Promise<AssetHints> {
   // The client entry's static-import closure plus the matched route's own
   // chunks, hinted as `modulepreload` in the document head. Resolving is
@@ -90,17 +89,10 @@ export async function resolveAssetHints(options: {
   // `fetchpriority="low"`. The closure is the small, universal boot runtime
   // (worth the earliest hint); the route chunks are hinted low-priority via
   // the head tags only.
-  // Fonts first (render-critical, higher-priority hint), then the boot
-  // closure's modulepreload entries. The closure's truncation budget is
-  // reduced by the font part's byte length so the two parts combined, not each
-  // independently, stay within the header-size cap (the font part is never
-  // truncated itself: fonts are few and small enough that it isn't worth the
-  // complexity).
-  const fontHeader = fontPreloadLinkHeader(options.fonts ?? []);
-  const usedBytes = fontHeader ? fontHeader.length + 2 : 0;
-  const linkHeader = [fontHeader, preloadLinkHeader(closure, usedBytes)]
-    .filter(Boolean)
-    .join(', ');
+  // Joined to the links already set with `, `, which is the 2 bytes.
+  const existing = options.existingLinkHeader;
+  const linkHeader =
+    preloadLinkHeader(closure, existing ? existing.length + 2 : 0) ?? '';
 
   return {
     preloadModules: closure,
