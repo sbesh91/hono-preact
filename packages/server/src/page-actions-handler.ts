@@ -65,12 +65,11 @@ export interface PageActionsHandlerOptions {
    * resolver would silently drop its route-level gates. The handler validates
    * this at construction.
    *
-   * A BARE action (`defineAction`, no `routeId`) is route-independent and
-   * receives NO page tier, mirroring bare loaders (see loadersHandler's
+   * A ROUTELESS action (`serverRoute().action`, no `routeId`) belongs to no
+   * page and receives NO page tier, mirroring routeless loaders (see loadersHandler's
    * EMPTY_PAGE_USE). It never fuzzy-matches the POST URL: doing so would let the
    * client pick which route's guards apply by choosing where to POST (a sibling
-   * route with weaker gates). Guard a bare action at the unit level
-   * (`defineAction({ use })`) or bind it with `serverRoute(r).action`.
+   * route with weaker gates). Guard a routeless action with its own `use`.
    */
   resolvePageUseByPattern: (
     pattern: string
@@ -113,8 +112,8 @@ export interface PageActionsHandlerOptions {
   ) => void;
 }
 
-// The page tier for a bare (route-independent) action: no route-node `use`.
-// Mirrors loadersHandler's constant of the same name so bare actions and bare
+// The page tier for a routeless action: no route-node `use`.
+// Mirrors loadersHandler's constant of the same name so routeless actions and
 // loaders share one contract (guard at the unit level, not the page).
 const EMPTY_PAGE_USE = (): ReadonlyArray<unknown> => [];
 
@@ -168,7 +167,7 @@ function warnMissingInputSchema(
     `hono-preact: action '${key}' received a payload but declares no ` +
       `input schema, so the payload reaches the handler unvalidated ` +
       `(payload type generics are compile-time only). Pass a Standard ` +
-      `Schema via defineAction(fn, { input: schema }) to validate and type ` +
+      `Schema via .action(fn, { input: schema }) to validate and type ` +
       `it at runtime.`
   );
 }
@@ -280,7 +279,7 @@ export function pageActionsHandler(
     }
     const { fn, use: actionUse, routeId } = entry;
     // Chain order is app (outermost) -> page (route-node `use`) -> action
-    // (defineAction's `use`); composeServerChain owns the ordering, the
+    // (the action's own `use`); composeServerChain owns the ordering, the
     // deadline, partitioning, and the structural-read cast (shared with the
     // loader handler).
     //
@@ -290,14 +289,13 @@ export function pageActionsHandler(
     // pattern resolver throws fails closed (500) rather than running through a
     // guard-less chain (auth-gate bypass).
     //
-    // Bare actions (`defineAction`, no `routeId`) are route-independent and
-    // receive NO page tier -- identical to bare loaders (loadersHandler's
+    // Routeless actions (`serverRoute().action`, no `routeId`) belong to no page
+    // and receive NO page tier -- identical to routeless loaders (loadersHandler's
     // EMPTY_PAGE_USE). Resolving the page tier by the request URL would let the
-    // client select which route's guards run by choosing where to POST, so a
-    // bare action colocated under a guarded route could be invoked from a weaker
-    // sibling. There is no route-level guard to honor for a bare unit; the app
-    // guards it at the unit level (`defineAction({ use })`) or binds it with
-    // `serverRoute(r).action`. `actionUse` (below) is always composed either way.
+    // client select which route's guards run by choosing where to POST. The boot
+    // binding guard rejects a routeless action in a page's server file, so one
+    // that reaches here lives in `src/server`. `actionUse` (below) is always
+    // composed either way.
     //
     // The resolver, its lookup key, and the fail-closed flag are derived from ONE
     // `typeof routeId` check so they cannot desync. The guard narrows `routeId`
@@ -339,7 +337,7 @@ export function pageActionsHandler(
     // pathParams, so a route-node guard can gate action scope by
     // `ctx.location.pathParams`. Non-exact so an action bound to a shallower
     // pattern still resolves params when POSTed from a descendant page URL.
-    // Bare actions get no location (they run no route-node page tier). A
+    // Routeless actions get no location (they run no route-node page tier). A
     // route-bound action whose URL does not match its pattern fails closed
     // (defensive: byPath resolution normally guarantees a match).
     let location: ServerActionCtx['location'];

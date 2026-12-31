@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { defineLoader, toInternalLoaderRef } from '../define-loader.js';
+import { toInternalLoaderRef } from '../define-loader.js';
 import { serverRoute } from '../server-route.js';
 
 describe('__routeId assignment', () => {
-  it('bare defineLoader gives ref.__routeId === undefined', () => {
+  it('serverRoute().loader gives ref.__routeId === undefined', () => {
     const fn = async () => ({ ok: true });
-    const ref = defineLoader(fn);
+    const ref = serverRoute().loader(fn);
     expect(toInternalLoaderRef(ref).__routeId).toBeUndefined();
   });
 
@@ -24,9 +24,9 @@ describe('__routeId assignment', () => {
     expect(toInternalLoaderRef(ref).__routeId).toBe('/things/:id');
   });
 
-  it('bare defineLoader still supports fn-first form with opts', () => {
+  it('serverRoute().loader still supports fn-first form with opts', () => {
     const fn = async () => ({ ok: true });
-    const ref = defineLoader(fn, { live: false });
+    const ref = serverRoute().loader(fn, { live: false });
     expect(toInternalLoaderRef(ref).fn).toBe(fn);
     expect(toInternalLoaderRef(ref).live).toBe(false);
     expect(toInternalLoaderRef(ref).__routeId).toBeUndefined();

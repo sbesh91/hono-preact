@@ -5,7 +5,7 @@ import { Code } from '../scroll/code.js';
 
 // Rendered literally in a <pre>. Inner backticks and ${...} are escaped so the
 // template literal reproduces the framework snippet verbatim.
-const CODE = `const chat = defineSocket({
+const CODE = `const chat = serverRoute('/chat').socket({
   data: (c) => ({ name: c.get('user').name }),
   message: (s, m) => s.send({ text: \`\${s.data.name}: \${m.text}\` }),
 });

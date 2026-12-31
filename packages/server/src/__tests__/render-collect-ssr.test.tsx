@@ -17,7 +17,7 @@
 import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
 import { renderPage } from '../render.js';
-import { defineLoader, defineStreamObserver } from '@hono-preact/iso';
+import { defineStreamObserver, serverRoute } from '@hono-preact/iso';
 import {
   Loader,
   resolveLoaderMode,
@@ -51,7 +51,7 @@ const loc = {
 const COLLECT = resolveLoaderMode(undefined, true);
 
 function streamingLoader() {
-  return defineLoader<{ count: number }>(async function* () {
+  return serverRoute().loader<{ count: number }>(async function* () {
     yield { count: 1 };
     yield { count: 2 };
   });
@@ -94,7 +94,7 @@ describe('renderPage: collect-mode SSR', () => {
   ] as const) {
     it(`${name}: runs the loader to its first value, then closes it without pumping`, async () => {
       const events: string[] = [];
-      const loader = defineLoader<{ count: number }>(
+      const loader = serverRoute().loader<{ count: number }>(
         async function* () {
           try {
             events.push('start');

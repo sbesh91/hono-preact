@@ -8,17 +8,13 @@ export type ParsedActionEntry = {
 };
 
 /**
- * Whether a call expression produces an action inside `serverActions`. Matches
- * both `defineAction(...)` and the `serverRoute(...).action(...)` /
- * `route.action(...)` factory form (a non-computed `.action` member call). The
+ * Whether a call expression produces an action inside `serverActions`: a
+ * non-computed `.action(...)` member call on a `serverRoute(...)` binder. The
  * `serverActions` contract guarantees its values are `ActionRef`s, and only
- * these two forms produce them, so matching `.action(...)` here is safe.
+ * this form produces them, so matching the member name alone is safe.
  */
 export function isActionCall(call: CallExpression): boolean {
   const callee = call.callee;
-  if (callee.type === 'Identifier' && callee.name === 'defineAction') {
-    return true;
-  }
   return (
     callee.type === 'MemberExpression' &&
     !callee.computed &&
@@ -28,8 +24,8 @@ export function isActionCall(call: CallExpression): boolean {
 }
 
 /**
- * Walk a parsed program for `export const serverActions = { name: defineAction(fn, opts?), ... }`.
- * Returns one entry per object property whose value is a defineAction(...) call.
+ * Walk a parsed program for `export const serverActions = { name: route.action(fn, opts?), ... }`.
+ * Returns one entry per object property whose value is an `.action(...)` call.
  * The property key may be a bare identifier (`login:`) or a string literal
  * (`'sign-up':`); both yield the action name threaded into the SSR `<Form>`
  * hidden inputs. Non-matching properties (spread elements, computed/other-typed

@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { serverRoute } from '../../server-route.js';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, act, cleanup, waitFor } from '@testing-library/preact';
 import { useState } from 'preact/hooks';
@@ -6,11 +7,7 @@ import {
   LocationProvider,
   type RouteLocation,
 } from '@hono-preact/iso/internal/router';
-import {
-  defineLoader,
-  _defineRouteLoader,
-  type LoaderCtx,
-} from '../../define-loader.js';
+import { _defineRouteLoader, type LoaderCtx } from '../../define-loader.js';
 import { Loader } from '../loader.js';
 import { useReload } from '../../reload-context.js';
 import { LoaderDataContext, LoaderIdContext } from '../contexts.js';
@@ -70,7 +67,7 @@ describe('state-based <Loader>: pending/resolved render model', () => {
           resolve = r;
         })
     );
-    const ref = defineLoader<{ msg: string }>(fn);
+    const ref = serverRoute().loader<{ msg: string }>(fn);
 
     function Capture() {
       captured = useContext(LoaderDataContext)?.value ?? null;
@@ -108,7 +105,7 @@ describe('state-based <Loader>: pending/resolved render model', () => {
 
   it('renders a defined-but-falsy resolved value (no undefined-precedence ambiguity)', async () => {
     // A loader resolving to 0 must render 0, not be mistaken for "no data".
-    const ref = defineLoader<number>(async () => 0);
+    const ref = serverRoute().loader<number>(async () => 0);
     let observed: unknown = 'unset';
     function Capture() {
       const ctx = useContext(LoaderDataContext)?.value ?? null;
@@ -135,7 +132,7 @@ describe('v3 <Loader> stability', () => {
       callCount++;
       return Promise.resolve({ msg: `call ${callCount}` });
     });
-    const ref = defineLoader<{ msg: string }>(fn);
+    const ref = serverRoute().loader<{ msg: string }>(fn);
 
     function Child() {
       const s = ref.useData().value;
@@ -185,7 +182,7 @@ describe('v3 <Loader> stability', () => {
             resolveReload = r;
           })
       );
-    const ref = defineLoader<{ msg: string }>(fn);
+    const ref = serverRoute().loader<{ msg: string }>(fn);
 
     function Child() {
       const s = ref.useData().value;
@@ -259,7 +256,7 @@ describe('v3 <Loader> stability', () => {
           resolve = r;
         })
     );
-    const ref = defineLoader<{ msg: string }>(fn);
+    const ref = serverRoute().loader<{ msg: string }>(fn);
 
     function Child() {
       const s = ref.useData().value;
@@ -321,7 +318,7 @@ describe('v3 <Loader> stability', () => {
             resolveReload = r;
           })
       );
-    const ref = defineLoader<{ msg: string }>(fn);
+    const ref = serverRoute().loader<{ msg: string }>(fn);
 
     // The children render eagerly during the pending window (no fallback
     // subtree). A useReload() consumer mounted directly in the children can fire
@@ -481,7 +478,7 @@ describe('Loader: parametric loader cache should key on location', () => {
 
 describe('Loader: no-location error message', () => {
   it('throws for a route-bound loader with no location (guards depend on the route)', () => {
-    const ref = defineLoader(async () => ({ msg: 'hi' }));
+    const ref = serverRoute().loader(async () => ({ msg: 'hi' }));
     // Simulate a route-bound loader. The guard reads `__routeBound` (set on both
     // the server ref and the client stub); `serverRoute().loader` derives it from
     // `__routeId`, so set both to mirror a real route-bound ref.
@@ -504,7 +501,7 @@ describe('Loader: no-location error message', () => {
   });
 
   it('does NOT throw for a route-independent loader (no __routeId) with no location', () => {
-    const ref = defineLoader(async () => ({ msg: 'hi' }));
+    const ref = serverRoute().loader(async () => ({ msg: 'hi' }));
     // __routeId is absent (undefined) by default for route-independent loaders.
     expect(() => {
       render(
@@ -521,7 +518,7 @@ describe('Loader: no-location error message', () => {
 
 describe('Loader: useError() on successful static load', () => {
   it('returns null while data is rendered', async () => {
-    const ref = defineLoader(async () => ({ msg: 'hi' }));
+    const ref = serverRoute().loader(async () => ({ msg: 'hi' }));
     let observed: Error | null | undefined = undefined;
     let observedMsg: string | undefined = undefined;
     function Child() {
@@ -545,7 +542,7 @@ describe('Loader: useError() on successful static load', () => {
 
 describe('LoaderRef.useData(): discriminated LoaderState (review #1,#2)', () => {
   it('returns { status: "success", data } once the loader resolves', async () => {
-    const ref = defineLoader<{ title: string }>(async () => ({
+    const ref = serverRoute().loader<{ title: string }>(async () => ({
       title: 'Dune',
     }));
     let seenUseData: unknown = null;
@@ -586,7 +583,7 @@ describe('loader-state end-to-end regressions (review #1,#2,#3,#7)', () => {
           resolve = r;
         })
     );
-    const ref = defineLoader<string | undefined>(fn);
+    const ref = serverRoute().loader<string | undefined>(fn);
 
     function Child() {
       const s = ref.useData().value;
@@ -631,7 +628,7 @@ describe('loader-state end-to-end regressions (review #1,#2,#3,#7)', () => {
           resolveReload = r;
         })
     );
-    const ref = defineLoader<{ n: number }>(fn);
+    const ref = serverRoute().loader<{ n: number }>(fn);
 
     function Child() {
       const s = ref.useData().value;
@@ -694,7 +691,7 @@ describe('loader-state end-to-end regressions (review #1,#2,#3,#7)', () => {
           resolveReload = r;
         })
     );
-    const ref = defineLoader<{ n: number } | undefined>(fn);
+    const ref = serverRoute().loader<{ n: number } | undefined>(fn);
 
     function Child() {
       const s = ref.useData().value;
@@ -745,7 +742,7 @@ describe('loader-state end-to-end regressions (review #1,#2,#3,#7)', () => {
   // not see a "new" value every render. The old `useData()` rebuilt a fresh
   // union object on every call.
   it('useData() is referentially stable across re-renders with unchanged state', async () => {
-    const ref = defineLoader<{ v: number }>(async () => ({ v: 1 }));
+    const ref = serverRoute().loader<{ v: number }>(async () => ({ v: 1 }));
     const seen: unknown[] = [];
     function Child() {
       const s = ref.useData().value;
@@ -807,7 +804,7 @@ describe('stale-while-error for preloaded loaders on stream error (R1R2 review)'
     // and only subscribes to the live channel. If it were called the test would
     // be exercising a cold fetch, not the preload-stream path.
     const fn = vi.fn(() => Promise.resolve({ n: 1 }));
-    const ref = defineLoader<{ n: number }>(fn);
+    const ref = serverRoute().loader<{ n: number }>(fn);
 
     let capturedId: string | null = null;
     function Child() {
@@ -887,7 +884,7 @@ describe('undefined/null loader values (re-review #192 deep fix)', () => {
             rejectReload = rej;
           })
       );
-    const ref = defineLoader<string | undefined>(fn);
+    const ref = serverRoute().loader<string | undefined>(fn);
 
     function Child() {
       const s = ref.useData().value;
@@ -958,7 +955,7 @@ describe('undefined/null loader values (re-review #192 deep fix)', () => {
           })
       )
       .mockImplementationOnce(() => new Promise<string | undefined>(() => {}));
-    const ref = defineLoader<string | undefined>(fn);
+    const ref = serverRoute().loader<string | undefined>(fn);
 
     function Child() {
       const s = ref.useData().value;
@@ -1013,7 +1010,7 @@ describe('undefined/null loader values (re-review #192 deep fix)', () => {
       value: null,
     });
     const fn = vi.fn(() => Promise.resolve('fetched'));
-    const ref = defineLoader<string | null>(fn);
+    const ref = serverRoute().loader<string | null>(fn);
 
     function Child() {
       const s = ref.useData().value;

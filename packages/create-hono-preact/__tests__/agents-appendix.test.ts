@@ -45,7 +45,7 @@ const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 
 // Parse the "Public entry points" section into (subpath, cited export names).
 // Contract: in that section each subpath bullet cites its exports as bare
-// identifier code spans (`defineLoader`). The subpath spans themselves carry a
+// identifier code spans (`serverRoute`). The subpath spans themselves carry a
 // hyphen/slash and usage examples carry punctuation, so neither matches
 // IDENTIFIER; only genuine export citations are collected. Names cited as bare
 // identifiers here MUST be real runtime exports of that subpath's barrel.

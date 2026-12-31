@@ -31,10 +31,6 @@ describe('realtime channel exports', () => {
 });
 
 describe('duplex WebSocket exports', () => {
-  it('exports defineSocket', () => {
-    expect(typeof iso.defineSocket).toBe('function');
-  });
-
   it('exports useSocket', () => {
     expect(typeof iso.useSocket).toBe('function');
   });
@@ -45,10 +41,6 @@ describe('duplex WebSocket exports', () => {
 });
 
 describe('rooms and presence exports', () => {
-  it('exports defineRoom', () => {
-    expect(typeof iso.defineRoom).toBe('function');
-  });
-
   it('exports useRoom', () => {
     expect(typeof iso.useRoom).toBe('function');
   });

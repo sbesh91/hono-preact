@@ -12,8 +12,6 @@ import { renderPage } from './render.js';
 import {
   routeServerModules,
   makePageUseResolver,
-  makeSocketRoutePathResolver,
-  makeGuardedRouteMatcher,
 } from './route-server-modules.js';
 import {
   assertRouteBindingsMatchMount,
@@ -21,12 +19,10 @@ import {
   warnAliasedLayoutBinding,
   warnRoomParamBinding,
   warnRoomParamExemption,
-  warnColocatedSocketParams,
   type RouteBindingCheckContext,
   type AliasedBindingInfo,
   type RoomParamBindingInfo,
   type RoomParamExemptionInfo,
-  type ColocatedSocketParamAdvisoryInfo,
 } from './route-binding-guard.js';
 import { makePageActionResolvers } from './page-action-resolvers.js';
 // Type-only: the realtime modules must not be static runtime edges of this
@@ -118,28 +114,13 @@ export function createServerEntry(opts: CreateServerEntryOptions): Hono {
   const roomRegistryPromise = () =>
     dev ? buildRooms() : (cachedRoomRegistryPromise ??= buildRooms());
 
-  // Build the moduleKey -> route path resolver for sockets. Cached for the
-  // same reasons as the socket registry (one async walk at boot; per-request
-  // in dev for hot-reload parity). Used by socketsHandler to derive the owning
-  // route path server-side so resolvePageUse receives the correct path for
-  // route-node use inheritance.
-  let cachedSocketRoutePathResolverPromise: ReturnType<
-    typeof makeSocketRoutePathResolver
-  > | null = null;
-  const socketRoutePathResolverPromise = () =>
-    dev
-      ? makeSocketRoutePathResolver(routes.serverRoutes)
-      : (cachedSocketRoutePathResolverPromise ??= makeSocketRoutePathResolver(
-          routes.serverRoutes
-        ));
-
-  // Boot-time guard: every route-bound unit (loader/action/socket/room) must
-  // declare the route its module is mounted on (`route.path`), so a route-bound
-  // unit can never resolve its page-use (auth) chain from the wrong route.
-  // Awaited before the three route-bound dispatch surfaces (the loaders RPC,
-  // the action POST, and the /__sockets upgrade); a mismatch fails the request
-  // closed (500) rather than running through a wrong/empty gate chain. Cached
-  // like the socket registries: one walk at boot, per-request in dev for
+  // Boot-time guard: every unit in a page's server file must declare the route
+  // that file is mounted on (`route.path`), so a unit can never run without its
+  // page's guards or resolve them from the wrong route. Awaited before the
+  // three unit dispatch surfaces (the loaders RPC, the action POST, and the
+  // /__sockets upgrade); a mismatch fails the request closed (500). In dev the
+  // page GET awaits it too, so the message shows on the first page opened.
+  // Cached like the socket registries: one walk at boot, per-request in dev for
   // hot-reload parity.
   //
   // The registry check rides along: a `serverRoute(...)`-bound unit in a
@@ -149,13 +130,12 @@ export function createServerEntry(opts: CreateServerEntryOptions): Hono {
   // may bind either an exact route or a childful route's subtree. A
   // stale/typo'd pattern fails the boot closed rather than running the unit
   // under no gates.
-  // Dedup stores for the advisories (two dev-only, two wired in prod too;
+  // Dedup stores for the advisories (two dev-only, one wired in prod too;
   // see bindingCheckContext below): one per binding for the life of this
   // entry (boot checks re-run per request in dev).
   const warnedAliasedBindings = new Set<string>();
   const warnedRoomParamBindings = new Set<string>();
   const warnedRoomParamExemptions = new Set<string>();
-  const warnedColocatedSocketParams = new Set<string>();
   const bindingCheckContext: RouteBindingCheckContext = {
     routeUseByPattern: new Map(routes.routeUse.map((r) => [r.path, r.use])),
     // The outermost tier composeServerChain composes ([...appConfig.use,
@@ -179,25 +159,11 @@ export function createServerEntry(opts: CreateServerEntryOptions): Hono {
             warnRoomParamBinding(warnedRoomParamBindings, info),
         }
       : {}),
-    // Hazard diagnostics: both describe a guard chain that reads (or would
-    // read) an unbound route param as `undefined`. Neither can fail the boot
-    // for a colocated unit (that is the whole point: colocation predates the
-    // route-bound param wire, so a throw here would break every released
-    // colocated-socket/room app), so a loud warning is the ONLY signal an
-    // author gets. Wired UNCONDITIONALLY (dev AND prod): a dev-only warning
-    // would leave production silently running an auth hole.
-    //
-    // A room's route/channel param mismatch that did not fail the boot
-    // (colocated, or bound with all three guard tiers empty today): a guard
-    // on the route reads the missing param as `undefined`, live now or
-    // added later.
+    // Hazard diagnostic, wired in dev AND prod: a room's route/channel param
+    // mismatch passes while all three guard tiers are empty, but a guard added
+    // later would read the missing param as `undefined`.
     onRoomParamExemption: (info: RoomParamExemptionInfo) =>
       warnRoomParamExemption(warnedRoomParamExemptions, info),
-    // A colocated socket (no __routeId) sits on a param-bearing, guarded
-    // route: it resolves no param wire, so a guard on its chain reads those
-    // route params as `undefined` forever.
-    onColocatedSocketParams: (info: ColocatedSocketParamAdvisoryInfo) =>
-      warnColocatedSocketParams(warnedColocatedSocketParams, info),
   };
   const runBootChecks = () =>
     Promise.all([
@@ -228,9 +194,6 @@ export function createServerEntry(opts: CreateServerEntryOptions): Hono {
     // pattern (`ref.__routeId`), so it needs the exact pattern lookup, not the
     // URL fuzzy-matcher: `byPath` could collide `/a/:x` with `/a/:y`.
     resolvePageUse: pageUseResolver.byPattern,
-    // Dev diagnostic only: warns when a bare loader serves a request whose
-    // matched route carries `use`. Observational, never feeds a guard chain.
-    findGuardedRoute: makeGuardedRouteMatcher(routes.routeUse),
   });
   const actions = pageActionsHandler({
     dev,
@@ -241,9 +204,9 @@ export function createServerEntry(opts: CreateServerEntryOptions): Hono {
     resolverByModuleKey: pageActionResolvers.byModuleKey,
     // Route-bound actions (serverRoute(r).action) resolve their page-use chain
     // from their declared pattern, mirroring the loaders RPC. Same resolver,
-    // exact-pattern lookup: byPath could collide `/a/:x`/`/a/:y`. Bare actions
-    // are route-independent and receive no page tier (EMPTY_PAGE_USE inside the
-    // handler), matching bare loaders.
+    // exact-pattern lookup: byPath could collide `/a/:x`/`/a/:y`. Routeless
+    // actions receive no page tier (EMPTY_PAGE_USE inside the handler), matching
+    // routeless loaders.
     resolvePageUseByPattern: pageUseResolver.byPattern,
     renderPage,
     resolvePageNode: pageTree,
@@ -268,10 +231,7 @@ export function createServerEntry(opts: CreateServerEntryOptions): Hono {
     })
     // The WebSocket upgrade endpoint must be registered before the SSR GET *
     // catch-all so it is not swallowed. The handler resolves the socket
-    // registry and the moduleKey -> route path resolver lazily per request
-    // (same caching policy as loadersHandler). resolvePageUse and
-    // resolveRoutePath together give socketsHandler the route-node use chain
-    // for the socket's owning route, which is where auth gates live.
+    // registry lazily per request (same caching policy as loadersHandler).
     .get(SOCKETS_RPC_PATH, async (c, next) => {
       // Sockets are the third route-bound dispatch surface: a misbound
       // socket/room must fail the handshake closed (500, no upgrade) rather
@@ -285,17 +245,12 @@ export function createServerEntry(opts: CreateServerEntryOptions): Hono {
           500
         );
       }
-      const [
-        { socketsHandler, assertNoSocketRoomCollision },
-        registry,
-        rooms,
-        routePathResolver,
-      ] = await Promise.all([
-        socketsModule(),
-        socketRegistryPromise(),
-        roomRegistryPromise(),
-        socketRoutePathResolverPromise(),
-      ]);
+      const [{ socketsHandler, assertNoSocketRoomCollision }, registry, rooms] =
+        await Promise.all([
+          socketsModule(),
+          socketRegistryPromise(),
+          roomRegistryPromise(),
+        ]);
       // Fail loudly if a socket and a room share a `moduleKey::name` key (the
       // socket would otherwise silently shadow the room). Both registries are
       // available together here; in production they are cached so this is a
@@ -307,11 +262,10 @@ export function createServerEntry(opts: CreateServerEntryOptions): Hono {
         appConfig,
         dev,
         // The socket-upgrade guard chain resolves page-use from the socket's
-        // OWN owning-route pattern (via resolveRoutePath), so it needs the exact
+        // OWN declared route pattern, so it needs the exact
         // pattern lookup, not the URL fuzzy-matcher: `byPath` could collide
         // `/a/:x` with `/a/:y` and apply the wrong route's auth gates.
         resolvePageUse: pageUseResolver.byPattern,
-        resolveRoutePath: routePathResolver.byModuleKey,
       })(c, next);
     })
     .post('*', async (c, next) => {
@@ -328,7 +282,17 @@ export function createServerEntry(opts: CreateServerEntryOptions): Hono {
       }
       return actions(c, next);
     })
-    .get('*', (c) => renderPage(c, pageTree(), { appConfig, dev }));
+    .get('*', async (c) => {
+      // Dev only: pages dispatch no units, so prod serves them regardless.
+      if (dev) {
+        try {
+          await routeBindingCheck();
+        } catch (err) {
+          return c.text(err instanceof Error ? err.message : String(err), 500);
+        }
+      }
+      return renderPage(c, pageTree(), { appConfig, dev });
+    });
 
   return app;
 }

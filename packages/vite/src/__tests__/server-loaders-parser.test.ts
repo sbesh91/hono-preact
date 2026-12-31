@@ -16,11 +16,11 @@ function parseProgram(code: string): Program {
 }
 
 describe('parseServerLoaders', () => {
-  it('happy path: returns one entry per defineLoader property', () => {
+  it('happy path: returns one entry per loader property', () => {
     const program = parseProgram(`
       export const serverLoaders = {
-        summary: defineLoader(async () => ({})),
-        cast: defineLoader(async () => [], { cacheKeyParams: '*' }),
+        summary: serverRoute().loader(async () => ({})),
+        cast: serverRoute().loader(async () => [], { cacheKeyParams: '*' }),
       };
     `);
     const entries = parseServerLoaders(program);
@@ -35,7 +35,7 @@ describe('parseServerLoaders', () => {
 
   it('returns [] when serverLoaders is absent', () => {
     const program = parseProgram(`
-      export const loader = defineLoader(async () => ({}));
+      export const loader = serverRoute().loader(async () => ({}));
     `);
     expect(parseServerLoaders(program)).toEqual([]);
   });
@@ -51,7 +51,7 @@ describe('parseServerLoaders', () => {
     const program = parseProgram(`
       export const serverLoaders = {
         ...extra,
-        valid: defineLoader(async () => ({})),
+        valid: serverRoute().loader(async () => ({})),
       };
     `);
     const entries = parseServerLoaders(program);
@@ -62,8 +62,8 @@ describe('parseServerLoaders', () => {
   it('accepts string-literal (hyphenated) keys, mirroring serverActions', () => {
     const program = parseProgram(`
       export const serverLoaders = {
-        "string-key": defineLoader(async () => ({})),
-        valid: defineLoader(async () => ({})),
+        "string-key": serverRoute().loader(async () => ({})),
+        valid: serverRoute().loader(async () => ({})),
       };
     `);
     const entries = parseServerLoaders(program);
@@ -75,8 +75,8 @@ describe('parseServerLoaders', () => {
   it('skips properties with non-Identifier, non-string-literal keys (numeric)', () => {
     const program = parseProgram(`
       export const serverLoaders = {
-        1: defineLoader(async () => ({})),
-        valid: defineLoader(async () => ({})),
+        1: serverRoute().loader(async () => ({})),
+        valid: serverRoute().loader(async () => ({})),
       };
     `);
     const entries = parseServerLoaders(program);
@@ -88,7 +88,7 @@ describe('parseServerLoaders', () => {
     const program = parseProgram(`
       export const serverLoaders = {
         notACall: someValue,
-        valid: defineLoader(async () => ({})),
+        valid: serverRoute().loader(async () => ({})),
       };
     `);
     const entries = parseServerLoaders(program);
@@ -96,11 +96,11 @@ describe('parseServerLoaders', () => {
     expect(entries[0].name).toBe('valid');
   });
 
-  it('skips call expressions that are not defineLoader', () => {
+  it('skips call expressions that are not a .loader(...) member call', () => {
     const program = parseProgram(`
       export const serverLoaders = {
         wrong: otherFn(async () => ({})),
-        valid: defineLoader(async () => ({})),
+        valid: serverRoute().loader(async () => ({})),
       };
     `);
     const entries = parseServerLoaders(program);
@@ -108,20 +108,20 @@ describe('parseServerLoaders', () => {
     expect(entries[0].name).toBe('valid');
   });
 
-  it('defineLoader with no opts has optsArg === null', () => {
+  it('a loader with no opts has optsArg === null', () => {
     const program = parseProgram(`
       export const serverLoaders = {
-        x: defineLoader(async () => ({})),
+        x: serverRoute().loader(async () => ({})),
       };
     `);
     const [entry] = parseServerLoaders(program);
     expect(entry.optsArg).toBeNull();
   });
 
-  it('defineLoader with non-ObjectExpression second arg has optsArg === null', () => {
+  it('a loader with non-ObjectExpression second arg has optsArg === null', () => {
     const program = parseProgram(`
       export const serverLoaders = {
-        x: defineLoader(async () => ({}), someVar),
+        x: serverRoute().loader(async () => ({}), someVar),
       };
     `);
     const [entry] = parseServerLoaders(program);
@@ -144,11 +144,29 @@ describe('parseServerLoaders', () => {
     expect(entries[1].optsArg?.type).toBe('ObjectExpression');
   });
 
+  // `routeBound` makes the client refuse a loader consumed with no location, so
+  // it must be false exactly when `serverRoute` received no pattern.
+  it.each([
+    ["serverRoute('/x').loader(fn)", true],
+    ['serverRoute().loader(fn)', false],
+    ['bound.loader(fn)', true],
+    ['routeless.loader(fn)', false],
+    ['imported.loader(fn)', true],
+  ])('routeBound of %s is %s', (call, expected) => {
+    const program = parseProgram(`
+      import { imported } from './binder';
+      const bound = serverRoute('/x');
+      const routeless = serverRoute();
+      export const serverLoaders = { x: ${call} };
+    `);
+    expect(parseServerLoaders(program)[0].routeBound).toBe(expected);
+  });
+
   it('ignores a sibling loaderUse export', () => {
     const program = parseProgram(`
       export const loaderUse = [];
       export const serverLoaders = {
-        x: defineLoader(async () => ({})),
+        x: serverRoute().loader(async () => ({})),
       };
     `);
     const entries = parseServerLoaders(program);
@@ -160,7 +178,7 @@ describe('parseServerLoaders', () => {
 describe('readCacheKeyParamsOption', () => {
   function optsFrom(code: string) {
     const program = parseProgram(`
-      export const serverLoaders = { x: defineLoader(fn, ${code}) };
+      export const serverLoaders = { x: serverRoute().loader(fn, ${code}) };
     `);
     const [entry] = parseServerLoaders(program);
     return entry.optsArg!;

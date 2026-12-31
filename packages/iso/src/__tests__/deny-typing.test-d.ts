@@ -1,3 +1,4 @@
+import { serverRoute } from '../server-route.js';
 import { describe, it, expectTypeOf } from 'vitest';
 import { deny } from '../outcomes.js';
 import type { DenyOutcome, Outcome } from '../outcomes.js';
@@ -8,7 +9,7 @@ import type {
   ServerActionCtx,
 } from '../define-middleware.js';
 import type { StreamObserver } from '../define-stream-observer.js';
-import { defineAction } from '../action.js';
+
 import { timeout } from '../timeout.js';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 import type { MutateResult } from '../action.js';
@@ -133,7 +134,7 @@ describe('scope variance survives the TDeny parameter (#359 / #362)', () => {
   });
 });
 
-describe('defineAction deny inference', () => {
+describe('serverRoute().action deny inference', () => {
   const authGuard = defineServerMiddleware('action', async () =>
     deny({ status: 401, message: 'auth', data: { loginUrl: '/login' } })
   );
@@ -142,7 +143,7 @@ describe('defineAction deny inference', () => {
   );
 
   it('G1: unions the deny types across an inline use array', () => {
-    const ref = defineAction(async (_ctx, _p: { title: string }) => 1, {
+    const ref = serverRoute().action(async (_ctx, _p: { title: string }) => 1, {
       use: [authGuard, quotaGuard],
     });
     expectTypeOf(ref.useAction().mutate).returns.resolves.toEqualTypeOf<
@@ -154,7 +155,7 @@ describe('defineAction deny inference', () => {
     const passthrough = defineServerMiddleware('action', async (_ctx, next) => {
       await next();
     });
-    const ref = defineAction(async (_ctx, _p: { title: string }) => 1, {
+    const ref = serverRoute().action(async (_ctx, _p: { title: string }) => 1, {
       use: [authGuard, passthrough, timeout(1_000)],
     });
     expectTypeOf(ref.useAction().mutate).returns.resolves.toEqualTypeOf<
@@ -164,7 +165,7 @@ describe('defineAction deny inference', () => {
 
   it('G2: a pre-typed, erased use array is still accepted and degrades to unknown', () => {
     const existingUse: ReadonlyArray<ServerMiddleware<'action'>> = [authGuard];
-    const ref = defineAction(async (_ctx, _p: { title: string }) => 1, {
+    const ref = serverRoute().action(async (_ctx, _p: { title: string }) => 1, {
       use: existingUse,
     });
     expectTypeOf(ref.useAction().mutate).returns.resolves.toEqualTypeOf<
@@ -173,7 +174,7 @@ describe('defineAction deny inference', () => {
   });
 
   it('G2b: an action with no `use` at all degrades to unknown, never `never`', () => {
-    const ref = defineAction(async (_ctx, _p: { title: string }) => 1);
+    const ref = serverRoute().action(async (_ctx, _p: { title: string }) => 1);
     expectTypeOf(ref.useAction().mutate).returns.resolves.toEqualTypeOf<
       MutateResult<number, unknown>
     >();
@@ -181,10 +182,13 @@ describe('defineAction deny inference', () => {
 
   it('G3: the schema overload resolves with the const use parameter', () => {
     const schema = {} as StandardSchemaV1<unknown, { id: string }>;
-    const ref = defineAction(async (_ctx, payload) => payload.id.length, {
-      input: schema,
-      use: [authGuard],
-    });
+    const ref = serverRoute().action(
+      async (_ctx, payload) => payload.id.length,
+      {
+        input: schema,
+        use: [authGuard],
+      }
+    );
     expectTypeOf(ref.useAction().mutate).returns.resolves.toEqualTypeOf<
       MutateResult<number, { loginUrl: string }>
     >();
@@ -192,7 +196,7 @@ describe('defineAction deny inference', () => {
 
   it('G4: a stream observer in the use array drops out of the deny union', () => {
     const observer = {} as StreamObserver<string, number>;
-    const ref = defineAction(
+    const ref = serverRoute().action(
       async function* (_ctx, _p: { title: string }) {
         yield 'chunk';
         return 1;
@@ -212,7 +216,7 @@ describe('defineAction deny inference', () => {
     const sloppyGuard = defineServerMiddleware('action', async () =>
       deny({ status: 403, message: 'no', data: {} as any })
     );
-    const ref = defineAction(async (_ctx, _p: { title: string }) => 1, {
+    const ref = serverRoute().action(async (_ctx, _p: { title: string }) => 1, {
       use: [sloppyGuard],
     });
     expectTypeOf(ref.useAction().mutate).returns.resolves.toEqualTypeOf<
@@ -221,7 +225,7 @@ describe('defineAction deny inference', () => {
   });
 
   it('G5: the narrow deny data is readable off the deny arm', async () => {
-    const ref = defineAction(async (_ctx, _p: { title: string }) => 1, {
+    const ref = serverRoute().action(async (_ctx, _p: { title: string }) => 1, {
       use: [authGuard],
     });
     const outcome = await ref.useAction().mutate({ title: 'Dune' });

@@ -46,7 +46,7 @@ describe('loadersHandler: route-marker chain composition', () => {
     const unitMw = mw('unit', calls);
     const pageMw = mw('page', calls);
 
-    // bare defineLoader has no __routeId
+    // serverRoute().loader has no __routeId
     const loader = makeLoaderRef<string>(
       async () => {
         calls.push('inner');

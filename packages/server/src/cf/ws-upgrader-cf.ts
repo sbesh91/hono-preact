@@ -15,7 +15,7 @@ import type { WebSocketUpgrader } from '@hono-preact/iso/internal/runtime';
  * Installed into the WebSocket-upgrader seam by the Cloudflare adapter's
  * generated worker entry, symmetric to how the Node adapter installs
  * `createNodeWebSocket({ app }).upgradeWebSocket`. Independent of the realtime
- * connector: `/__sockets` (defineSocket / rooms) routes through the connector
+ * connector: `/__sockets` (sockets / rooms) routes through the connector
  * and never reaches this upgrader.
  */
 

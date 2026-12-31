@@ -51,7 +51,7 @@ type LoaderEntry = {
   searchSchema?: StandardSchemaV1;
   paramsSchema?: StandardSchemaV1;
   /** Route pattern this loader is bound to (from `ref.__routeId`). `undefined`
-   * for route-independent loaders created with bare `defineLoader(fn)`. */
+   * for loaders created with `serverRoute().loader(fn)`. */
   routeId?: string;
 };
 
@@ -72,7 +72,7 @@ async function buildLoadersMap(
       for (const [name, val] of Object.entries(sl)) {
         // Two accepted shapes:
         //   1. a raw loader function `(ctx) => ...` (used by unit-test fixtures)
-        //   2. a `LoaderRef` returned by `defineLoader(fn)`, whose `.fn`
+        //   2. a `LoaderRef` returned by `serverRoute(...).loader(fn)`, whose `.fn`
         //      property carries the original loader and `.use` carries any
         //      attached middleware/observers.
         if (typeof val === 'function') {
@@ -201,47 +201,12 @@ export interface LoadersHandlerOptions {
   resolvePageUse: (
     path: string
   ) => ReadonlyArray<unknown> | Promise<ReadonlyArray<unknown>>;
-  /**
-   * Dev-only diagnostic matcher: given a concrete request URL path, return
-   * the best-matching route pattern when that route carries page-level
-   * `use`, else null. Used to warn when a bare (route-independent) loader
-   * serves a request under a guarded route, since the bare loader RPC runs
-   * none of that route's guards. Never used for guard resolution (the URL
-   * is client-sent). Optional: absent skips the warning. The generated
-   * server entry passes makeGuardedRouteMatcher(routes.routeUse).
-   */
-  findGuardedRoute?: (urlPath: string) => string | null;
 }
 
-// Route-independent (bare) loaders have no page tier. Hoisted so the loader RPC
-// hot path does not mint a throwaway empty resolver per bare-loader request; the
+// Routeless loaders have no page tier. Hoisted so the loader RPC
+// hot path does not mint a throwaway empty resolver per routeless request; the
 // result is only ever spread into the chain, never mutated.
 const EMPTY_PAGE_USE = (): ReadonlyArray<unknown> => [];
-
-// Dev-only warning for a bare (route-independent) loader serving a request
-// whose matched route carries page-level `use`. The bare loader's RPC
-// composes no page tier, so those guards never ran; that is by design (see
-// EMPTY_PAGE_USE) but easy to miss when the loader module is colocated
-// under a gated subtree. Fires once per loader key via the handler-instance
-// Set the caller owns. The matched pattern derives from the client-sent
-// location path, which is fine for a console hint but must never feed guard
-// resolution.
-function warnBareLoaderOnGuardedRoute(
-  warned: Set<string>,
-  info: { module: string; loader: string; path: string; pattern: string }
-): void {
-  const key = `${info.module}::${info.loader}`;
-  if (warned.has(key)) return;
-  warned.add(key);
-  console.warn(
-    `hono-preact: bare loader '${key}' served a request for '${info.path}', ` +
-      `and that path's matched route '${info.pattern}' declares page-level ` +
-      `'use'. A bare defineLoader is route-independent, so those guards did ` +
-      `NOT run on this RPC. If the loader should be gated, bind it with ` +
-      `serverRoute('${info.pattern}').loader(fn) or give it a unit-level ` +
-      `use: defineLoader(fn, { use: [...] }).`
-  );
-}
 
 export function loadersHandler(
   glob: LazyGlob | EagerGlob | LazyArray,
@@ -252,17 +217,8 @@ export function loadersHandler(
     option: 'opts.resolvePageUse',
     surface: 'loader RPC path',
   });
-  const {
-    dev = false,
-    onError,
-    appConfig,
-    resolvePageUse,
-    findGuardedRoute,
-  } = opts;
+  const { dev = false, onError, appConfig, resolvePageUse } = opts;
   let cachedMapPromise: Promise<Record<string, LoaderEntry>> | null = null;
-  // Dedup store for warnBareLoaderOnGuardedRoute: one warning per bare
-  // loader key for the life of this handler instance.
-  const warnedBareGuarded = new Set<string>();
 
   return async (c) => {
     const loadersMapPromise = dev
@@ -322,8 +278,8 @@ export function loadersHandler(
 
     // Chain ordering is app (outermost) -> page -> per-loader (`use`).
     // Route-bound loaders (ref.__routeId set) resolve guards from their OWN
-    // declared route, not the client-sent path; route-independent loaders
-    // (bare defineLoader) receive no page tier. A route-bound loader whose
+    // declared route, not the client-sent path; routeless loaders
+    // (`serverRoute().loader`) receive no page tier. A route-bound loader whose
     // declared route the resolver cannot handle is rejected immediately (500)
     // rather than being run guard-less, which would silently drop auth gates.
     // Resolver, guard key and the route-bound flag are derived from ONE
@@ -333,17 +289,6 @@ export function loadersHandler(
       typeof entry.routeId === 'string'
         ? { resolve: resolvePageUse, key: entry.routeId, routeBound: true }
         : { resolve: EMPTY_PAGE_USE, key: '', routeBound: false };
-    if (dev && !pageTier.routeBound && findGuardedRoute) {
-      const guarded = findGuardedRoute(validatedLocation.path);
-      if (guarded !== null) {
-        warnBareLoaderOnGuardedRoute(warnedBareGuarded, {
-          module,
-          loader: loaderName,
-          path: validatedLocation.path,
-          pattern: guarded,
-        });
-      }
-    }
     const composed = await composeServerChainOrFailClosed<'loader'>({
       requestSignal: c.req.raw.signal,
       appConfig,

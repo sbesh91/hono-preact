@@ -104,8 +104,7 @@ export type InternalActionOptions<
   /** The action name the client-side `useAction` hook will reference. */
   __action?: string;
   /**
-   * Set by `serverRoute(r).action(fn)` via `_defineRouteAction`. Threads the
-   * action's owning route pattern so the page-actions handler resolves its
+   * Set by `serverRoute(r).action(fn)`. Threads the action's owning route pattern so the page-actions handler resolves its
    * page-level `use` chain by that EXACT pattern rather than fuzzy-matching the
    * request URL. Read server-side off the function in `extractActions`
    * (`packages/server/src/page-action-resolvers.ts`).
@@ -123,39 +122,9 @@ export class TimeoutError extends Error {
   }
 }
 
-// `const U` on each overload is what makes the deny inference reach the caller:
-// it captures the `use` array as a literal TUPLE, so each guard keeps its own
-// `TDeny` instead of widening to the array's element type before `DenyOf` can
-// read it. `U`'s default is the erased array shape, so an action with no `use`
-// (or one holding a pre-typed array) degrades to `unknown` rather than `never`.
-export function defineAction<
-  TInput extends StandardSchemaV1,
-  TResult,
-  TChunk = never,
-  const U extends ActionUseElements = ActionUseElements,
->(
-  fn: ActionFn<StandardSchemaV1.InferOutput<TInput>, TResult, TChunk>,
-  opts: DefineActionOptions<TChunk, TResult, U> & { input: TInput }
-): ActionRef<StandardSchemaV1.InferOutput<TInput>, TResult, TChunk, DenyOf<U>>;
-export function defineAction<
-  TPayload,
-  TResult,
-  TChunk = never,
-  const U extends ActionUseElements = ActionUseElements,
->(
-  fn: ActionFn<TPayload, TResult, TChunk>,
-  opts?: DefineActionOptions<TChunk, TResult, U>
-): ActionRef<TPayload, TResult, TChunk, DenyOf<U>>;
-export function defineAction(
-  fn: ActionFn<unknown, unknown, unknown>,
-  opts?: InternalActionOptions<unknown, unknown>
-): ActionRef<unknown, unknown, unknown> {
-  return makeActionRef(fn, opts);
-}
-
 /**
- * Builds every action ref. Overloads mirror `defineAction`, over the options
- * the framework may set. Tests use it to build a stub with a module and name.
+ * Builds every action ref. Overloads mirror `RoutelessBinder.action`, over
+ * the options the framework may set. Tests use it to build a stub with a module and name.
  */
 export function makeActionRef<
   TInput extends StandardSchemaV1,
@@ -183,7 +152,7 @@ export function makeActionRef(
 ): ActionRef<unknown, unknown, unknown> {
   // SHAPE NOTE: `InternalActionRef` describes the CLIENT-side shape produced by the
   // Vite plugin (`packages/vite/src/server-only.ts`) — an object with
-  // `__module`, `__action`, and a `useAction` method. `defineAction` runs on
+  // `__module`, `__action`, and a `useAction` method. This runs on
   // the SERVER side and returns the raw function with metadata attached via
   // `Object.defineProperty`. These are two different runtime shapes unified
   // under one type so consumers can import a server action and use it
@@ -214,26 +183,6 @@ export function makeActionRef(
   if (opts?.__action !== undefined) attach(FORM_ACTION_FIELD, opts.__action);
   if (opts?.__routeId !== undefined) attach('__routeId', opts.__routeId);
   return fn as unknown as ActionRef<unknown, unknown, unknown>;
-}
-
-/**
- * Internal route-binding helper used by `serverRoute(r).action(fn, opts)`.
- * Threads `__routeId` into the action metadata. NOT exported from `index.ts`;
- * imported directly from `action.js` by `server-route.ts` and tests only.
- *
- * A single signature (no public overloads) by design: unlike `_defineRouteLoader`
- * (whose overloads thread `LoaderCtx<...>` param typing inferred from the route),
- * an action's `ActionCtx` exposes no route params, so the route id is purely a
- * server-side page-use binding with nothing to infer. The caller-facing payload /
- * result / `input` typing lives on `RouteBinder.action`'s overloads
- * (`server-route.ts`); this helper only forwards `fn` and the extra `__routeId`.
- */
-export function _defineRouteAction(
-  routeId: string,
-  fn: ActionFn<unknown, unknown, unknown>,
-  opts?: DefineActionOptions<unknown, unknown>
-): ActionRef<unknown, unknown, unknown> {
-  return makeActionRef(fn, { ...opts, __routeId: routeId });
 }
 
 export type UseActionOptions<

@@ -77,19 +77,20 @@ export default function CounterPage() {
 }
 ```
 
-**`counter.action.ts`** (server action that mutates and publishes):
+**`counter.server.ts`** (server action that mutates and publishes):
 
 ```ts
-import { defineAction } from 'hono-preact';
-import { publish } from 'hono-preact';
+import { publish, serverRoute } from 'hono-preact';
 import { counterChannel } from './counter-channel.js';
 import { incrementCount } from './counter-db.js';
 
-export const increment = defineAction(async () => {
-  await incrementCount();
-  // Signal channel: no message argument.
-  publish(counterChannel.key());
-});
+export const serverActions = {
+  increment: serverRoute('/counter').action(async () => {
+    await incrementCount();
+    // Signal channel: no message argument.
+    publish(counterChannel.key());
+  }),
+};
 ```
 
 Every client with the counter page open receives the new count within milliseconds of the action completing, without polling.
@@ -185,7 +186,7 @@ publish(counterChannel.key()); // signal channel
 
 ### `liveStream({ topic, load })`
 
-A generator helper for channel-driven live loaders. Yields `load(ctx)` once on connect, then re-runs and pushes the result on every publish to `topic(ctx)`. Because `liveStream` produces an inherently unbounded subscription, liveness is implied: compose it directly as `route.loader(liveStream({ topic, load }))` or `defineLoader(liveStream({ topic, load }))` without any `{ live: true }` flag.
+A generator helper for channel-driven live loaders. Yields `load(ctx)` once on connect, then re-runs and pushes the result on every publish to `topic(ctx)`. Because `liveStream` produces an inherently unbounded subscription, liveness is implied: compose it directly as `route.loader(liveStream({ topic, load }))` without any `{ live: true }` flag.
 
 | Option  | Type                                 | Description                                                                          |
 | ------- | ------------------------------------ | ------------------------------------------------------------------------------------ |
@@ -199,12 +200,12 @@ The composed loader returns a `LoaderRef<T, true>`. Consume it with the accumula
 Subscribe to a topic as an async generator of its published payloads. Where `liveStream` re-runs a `load` snapshot on every publish (and discards the message), `eventStream` delivers each published payload itself, in order: the right shape for feeds and tickers where the event is the data.
 
 ```ts
-import { defineChannel, defineLoader, eventStream } from 'hono-preact';
+import { defineChannel, serverRoute, eventStream } from 'hono-preact';
 
 const activityChannel = defineChannel('activity')<ActivityEvent>();
 
 export const serverLoaders = {
-  activity: defineLoader(
+  activity: serverRoute('/activity').loader(
     async function* ({ signal }) {
       for await (const e of eventStream(activityChannel.key(), signal)) {
         yield e;
@@ -234,5 +235,5 @@ import type { StreamStatus } from 'hono-preact';
 ## See also
 
 - [Live Loaders](/docs/live-loaders): the persistent-layout streaming pattern, `.View` accumulating form, and `StreamStatus` reference.
-- [Server Loaders](/docs/loaders): non-live loaders and the full `defineLoader` option table.
+- [Server Loaders](/docs/loaders): non-live loaders and the full loader option table.
 - [Server Actions](/docs/actions): where `publish` is typically called.

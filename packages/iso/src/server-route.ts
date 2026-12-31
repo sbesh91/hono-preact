@@ -1,6 +1,6 @@
 import {
-  _defineRouteLoader,
   LIVE_STREAM_MARKER,
+  makeLoaderRef,
   type DefineLoaderOptions,
   type Loader,
   type LoaderCtx,
@@ -14,21 +14,17 @@ import type {
   RegisteredSubtrees,
   RouteParams,
 } from './internal/typed-routes.js';
-import type { Topic } from './define-channel.js';
+import type { ActionUseElements, DenyOf } from './internal/use-types.js';
+import type { Channel, Topic } from './define-channel.js';
 import { subscribeTopic } from './internal/subscribe-topic.js';
 import {
-  _defineRouteSocket,
+  makeSocketRef,
   type SocketHandler,
   type SocketRef,
 } from './define-socket.js';
+import { makeRoomRef, type RoomHandler, type RoomRef } from './define-room.js';
 import {
-  _defineRouteRoom,
-  type RoomHandler,
-  type RoomRef,
-} from './define-room.js';
-import type { Channel } from './define-channel.js';
-import {
-  _defineRouteAction,
+  makeActionRef,
   type ActionFn,
   type ActionRef,
   type DefineActionOptions,
@@ -39,7 +35,7 @@ import type { StandardSchemaV1 } from '@standard-schema/spec';
 /**
  * A pure generator helper for channel-driven live loaders. Yields `load(ctx)`
  * once on connect, then re-runs and yields again on every `publish` to
- * `topic(ctx)`. Compose it with `defineLoader` or `route.loader`:
+ * `topic(ctx)`. Compose it with `route.loader`:
  *
  * ```ts
  * route.loader(liveStream({ topic, load }))
@@ -50,9 +46,8 @@ import type { StandardSchemaV1 } from '@standard-schema/spec';
  * generator is an `AsyncGenerator<T>`, driving the `LoaderRef<T, true>` type
  * discriminant.
  *
- * `topic` and `load` are contextually typed from the `route.loader(...)` /
- * `defineLoader(...)` call they are passed to, so writing them INLINE needs no
- * annotation and `ctx.location.pathParams` is typed from the route's pattern:
+ * `topic` and `load` are contextually typed from the `route.loader(...)` call
+ * they are passed to, so writing them INLINE needs no annotation and `ctx.location.pathParams` is typed from the route's pattern:
  *
  * ```ts
  * serverRoute('/board/:boardId').loader(
@@ -98,12 +93,127 @@ export function liveStream<T, C extends { signal: AbortSignal }>(opts: {
   // `LIVE_STREAM_MARKER in fn`) can detect it in makeLoaderRef. Object.assign
   // mutates gen and returns the typed intersection, but the declared return
   // type is the plain function type to preserve TypeScript's contextual
-  // inference of C at call sites (route.loader / defineLoader).
+  // inference of C at call sites (route.loader).
   Object.assign(gen, { [LIVE_STREAM_MARKER]: true as const });
   return gen;
 }
 
-export interface RouteBinder<RouteId extends string> {
+/** The `ctx` of a route-bound loader, retyped by the schemas in its options. */
+type BoundLoaderCtx<
+  RouteId extends string,
+  O extends LoaderSchemaOptions,
+> = LoaderCtx<ParamsFromOptions<O, RouteParams<RouteId>>, SearchFromOptions<O>>;
+
+/** Options for a route-bound loader. `O` captures the schemas; a key that is not
+ * an option is typed `never`, since inferring `O` would otherwise accept it. */
+type BoundLoaderOptions<T, O> = DefineLoaderOptions<T> &
+  O & { [K in Exclude<keyof O, keyof DefineLoaderOptions<unknown>>]: never };
+
+/** Options for a routeless loader: there is no location to validate or key on. */
+type RoutelessLoaderOptions<T> = Omit<
+  DefineLoaderOptions<T>,
+  'paramsSchema' | 'searchSchema' | 'cacheKeyParams'
+>;
+
+/**
+ * What `serverRoute()` returns: constructors for server units that belong to no
+ * page. They run behind `defineApp({ use })` and their own `use`, never behind a
+ * page's.
+ */
+export interface RoutelessBinder {
+  /**
+   * Define a streaming loader that belongs to no page: the fn returns an
+   * `AsyncGenerator<T>`. Its `ctx` has no `location`.
+   */
+  loader<T>(
+    fn: (ctx: LoaderCtx) => AsyncGenerator<T, void, unknown>,
+    opts?: RoutelessLoaderOptions<T>
+  ): LoaderRef<T, true>;
+  /**
+   * Define a single-value loader that belongs to no page: the fn returns a
+   * `Promise<T>`. Its `ctx` has no `location`.
+   */
+  loader<T>(
+    fn: (ctx: LoaderCtx) => Promise<T>,
+    opts?: RoutelessLoaderOptions<T>
+  ): LoaderRef<T, false>;
+
+  /**
+   * Define a server action. Consume it with `useAction(serverActions.x)`, or
+   * give it to a `<Form>`. The body reads its data from `payload`: pass
+   * `{ input }` to validate it and infer its type. A guard's `deny` data in
+   * `use` types the failure the caller receives.
+   *
+   * On a route-bound binder the page's `use` chain (auth gates) runs first, with
+   * a `location` matched against this route's pattern.
+   */
+  // `const U` captures the `use` array as a tuple, so each guard keeps its own
+  // deny type. Its default is the erased array, so an action without `use`
+  // reports `unknown` deny data.
+  action<
+    TInput extends StandardSchemaV1,
+    TResult,
+    TChunk = never,
+    const U extends ActionUseElements = ActionUseElements,
+  >(
+    fn: ActionFn<StandardSchemaV1.InferOutput<TInput>, TResult, TChunk>,
+    opts: DefineActionOptions<TChunk, TResult, U> & { input: TInput }
+  ): ActionRef<
+    StandardSchemaV1.InferOutput<TInput>,
+    TResult,
+    TChunk,
+    DenyOf<U>
+  >;
+  action<
+    TPayload,
+    TResult,
+    TChunk = never,
+    const U extends ActionUseElements = ActionUseElements,
+  >(
+    fn: ActionFn<TPayload, TResult, TChunk>,
+    opts?: DefineActionOptions<TChunk, TResult, U>
+  ): ActionRef<TPayload, TResult, TChunk, DenyOf<U>>;
+
+  /**
+   * Define a duplex WebSocket. Consume it with `useSocket(serverSockets.x)`.
+   * The handler only ever touches its own connection (`socket`); per-connection
+   * state lives on `socket.data`. `open` may return a teardown fn.
+   */
+  socket<Incoming, Outgoing, Data = undefined>(
+    handler: SocketHandler<Incoming, Outgoing, Data>
+  ): SocketRef<Incoming, Outgoing>;
+
+  /**
+   * Define a broadcasting room addressed by a `Channel`. Consume it with the
+   * rooms client hook. `ctx.params` in `onJoin` is typed from the CHANNEL name
+   * pattern (e.g. `defineChannel('room/:roomId')`): the room key rides the wire,
+   * so the channel is the only param source at runtime. The handler can
+   * `broadcast` to other members and publish `presence` state; `presence` seeds
+   * the joining member's initial state. `onJoin` may return a teardown fn.
+   *
+   * On a route-bound binder the page's `use` chain guards the upgrade. A guard
+   * reads `ctx.location.pathParams` under the route's param names, and those
+   * values come from the channel key, so every `:param` of the route must also be
+   * a `:param` of the channel. Startup fails when one is missing and any guard
+   * (app, page, or the room's own `use`) could read it; with no guard at all it
+   * warns instead.
+   */
+  room<Name extends string, Payload, State = void, Data = undefined>(
+    channel: Channel<Name, Payload>,
+    handler: RoomHandler<Payload, Payload, State, Data, RouteParams<Name>>
+  ): RoomRef<Payload, Payload, State, RouteParams<Name>>;
+}
+
+/**
+ * What `serverRoute(route)` returns: constructors for the server units of one
+ * page, behind that page's `use` chain.
+ */
+export interface RouteBinder<RouteId extends string> extends Pick<
+  RoutelessBinder,
+  'action' | 'room'
+> {
+  // The overloads split by argument count: with no options there is no `O` left
+  // to infer, so a nested `liveStream({...})` gets this route's `ctx`.
   /**
    * Define a streaming loader bound to this route. `ctx.location.pathParams` is
    * typed from the route's pattern. The fn returns an `AsyncGenerator<T>`, which
@@ -112,16 +222,11 @@ export interface RouteBinder<RouteId extends string> {
    * runs during `renderToStringAsync`). When composing with `liveStream`, the
    * flag is inferred automatically; no explicit `{ live: true }` is needed.
    */
-  loader<T, O extends LoaderSchemaOptions = {}>(
+  loader<T>(
     fn: (
-      ctx: LoaderCtx<
-        ParamsFromOptions<O, RouteParams<RouteId>>,
-        SearchFromOptions<O>
-      >
-    ) => AsyncGenerator<T, void, unknown>,
-    opts?: DefineLoaderOptions<T> & O
+      ctx: LoaderCtx<RouteParams<RouteId>>
+    ) => AsyncGenerator<T, void, unknown>
   ): LoaderRef<T, true>;
-
   /**
    * Define a single-value loader bound to this route. `ctx.location.pathParams`
    * is typed from the route's pattern, so no per-loader route id or
@@ -129,38 +234,19 @@ export interface RouteBinder<RouteId extends string> {
    * drives the `LoaderRef<T, false>` type discriminant (single-value `.View`,
    * `Boundary`, and `useData`). Pass `{ live: true }` to opt out of SSR.
    */
-  loader<T, O extends LoaderSchemaOptions = {}>(
-    fn: (
-      ctx: LoaderCtx<
-        ParamsFromOptions<O, RouteParams<RouteId>>,
-        SearchFromOptions<O>
-      >
-    ) => Promise<T>,
-    opts?: DefineLoaderOptions<T> & O
+  loader<T>(
+    fn: (ctx: LoaderCtx<RouteParams<RouteId>>) => Promise<T>
   ): LoaderRef<T, false>;
-
-  /**
-   * Define a server action bound to this route. Consume with
-   * `useAction(serverActions.x)`. Binding the route lets the page-actions
-   * handler resolve this action's page-level `use` chain (auth gates) from this
-   * EXACT route pattern rather than fuzzy-matching the POST URL, closing the
-   * `/a/:x` vs `/a/:y` collision window that a bare `defineAction` is subject to.
-   *
-   * The guard chain resolved for this action runs with a route-authoritative
-   * `location` (path and search params matched against this route's pattern),
-   * the same as `.loader`. The action body itself still receives only `c`,
-   * `signal`, and `call` on `ActionCtx`, reading its data from the validated
-   * `payload`; the overloads therefore mirror `defineAction`: pass `{ input }`
-   * to validate and infer the payload type.
-   */
-  action<TInput extends StandardSchemaV1, TResult, TChunk = never>(
-    fn: ActionFn<StandardSchemaV1.InferOutput<TInput>, TResult, TChunk>,
-    opts: DefineActionOptions<TChunk, TResult> & { input: TInput }
-  ): ActionRef<StandardSchemaV1.InferOutput<TInput>, TResult, TChunk>;
-  action<TPayload, TResult, TChunk = never>(
-    fn: ActionFn<TPayload, TResult, TChunk>,
-    opts?: DefineActionOptions<TChunk, TResult>
-  ): ActionRef<TPayload, TResult, TChunk>;
+  /** A streaming loader with options. `paramsSchema` and `searchSchema` retype `ctx.location`. */
+  loader<T, O extends LoaderSchemaOptions = {}>(
+    fn: (ctx: BoundLoaderCtx<RouteId, O>) => AsyncGenerator<T, void, unknown>,
+    opts: BoundLoaderOptions<T, O>
+  ): LoaderRef<T, true>;
+  /** A single-value loader with options. `paramsSchema` and `searchSchema` retype `ctx.location`. */
+  loader<T, O extends LoaderSchemaOptions = {}>(
+    fn: (ctx: BoundLoaderCtx<RouteId, O>) => Promise<T>,
+    opts: BoundLoaderOptions<T, O>
+  ): LoaderRef<T, false>;
 
   /**
    * Define a duplex WebSocket bound to this route. Consume with
@@ -180,41 +266,10 @@ export interface RouteBinder<RouteId extends string> {
   socket<Incoming, Outgoing, Data = undefined>(
     handler: SocketHandler<Incoming, Outgoing, Data, RouteParams<RouteId>>
   ): SocketRef<Incoming, Outgoing, RouteParams<RouteId>>;
-
-  /**
-   * Define a broadcasting room bound to this route, addressed by a `Channel`.
-   * Consume it with the rooms client hook. `ctx.params` in `onJoin` is typed
-   * from the CHANNEL name pattern (e.g. `defineChannel('room/:roomId')`), not
-   * the route's pattern: the room key rides the wire (the `&r=channel.key(...)`
-   * query param), so the channel is the only param source available at runtime
-   * on the flat socket endpoint. Binding the route wires the room's page-level
-   * `use` inheritance: the declared pattern is stamped on the def, validated
-   * fail-closed at boot (the same non-conforming-`:param` rejection `.socket`
-   * documents above), and takes precedence over the module-mount derivation
-   * when the upgrade guard chain is resolved.
-   *
-   * Boot ALSO enforces route/channel param congruence whenever at least one of
-   * the three guard tiers the upgrade composes is non-empty: app-use
-   * (`defineApp({ use })`), page-use (this route's own composed chain), or the
-   * room's own `use`. Every one of the route's own `:param` names must also be
-   * a `:param` of the CHANNEL (the channel may be finer-grained, never
-   * coarser), because a guard in ANY of those three tiers can read
-   * `ctx.location.pathParams` under the route's param names, and those values
-   * come from the channel key, not the route. Only a room where ALL THREE
-   * tiers are empty is exempt (there is no guard anywhere for a name mismatch
-   * to fool); binding such a room to a channel that does not carry the
-   * route's resource identity is still a correctness hazard, so a dev-only
-   * advisory names the mismatch even when boot does not fail closed. Keep the
-   * names aligned regardless.
-   */
-  room<Name extends string, Payload, State = void, Data = undefined>(
-    channel: Channel<Name, Payload>,
-    handler: RoomHandler<Payload, Payload, State, Data, RouteParams<Name>>
-  ): RoomRef<Payload, Payload, State, RouteParams<Name>>;
 }
 
 /**
- * Bind a server module to its route once. `route.loader(fn)` then infers
+ * Define the server units of one page. `route.loader(fn)` infers
  * `ctx.location.pathParams` from the route's pattern; the route id
  * autocompletes and validates against your registered routes. For a
  * channel-driven live subscription that re-pushes on publish, compose with
@@ -228,10 +283,14 @@ export interface RouteBinder<RouteId extends string> {
  * };
  * ```
  *
- * The route string is forwarded to `_defineRouteLoader` as its `__routeId`,
- * which the server dispatcher uses to match route-bound loaders. The Vite
- * module-key plugin recognizes `route.loader(...)` calls in `serverLoaders`
- * and threads the module key just as it does for `defineLoader`.
+ * The route also selects the `use` chain that runs before each unit, so a unit
+ * in a page's server file must name that page's route.
+ *
+ * Call it with no argument for units that belong to no page, in `src/server`:
+ *
+ * ```ts
+ * export const serverActions = { logout: serverRoute().action(logout) };
+ * ```
  *
  * A layout or grouping node's SUBTREE binds with the wildcard spelling,
  * `serverRoute('/movies/*')`: the returned binder resolves the `use` chain
@@ -241,9 +300,21 @@ export interface RouteBinder<RouteId extends string> {
  * composed chain. `RouteParams` of a wildcard pattern are the prefix params
  * only, matching the derived layout location the loader receives.
  */
+export function serverRoute(): RoutelessBinder;
 export function serverRoute<
   const RouteId extends RegisteredPaths | RegisteredSubtrees,
->(route: RouteId): RouteBinder<RouteId> {
+>(route: RouteId): RouteBinder<RouteId>;
+export function serverRoute(...args: [route?: string]): RouteBinder<string> {
+  const [route] = args;
+  // An argument that is present but not a string is a route that failed to
+  // resolve. Treating it as routeless would drop the page's guards.
+  if (args.length > 0 && typeof route !== 'string') {
+    throw new Error(
+      `serverRoute(${String(route)}) needs a route pattern. Pass the page's ` +
+        `route, or call serverRoute() with no argument for a unit that ` +
+        `belongs to no page.`
+    );
+  }
   // Reject a reserved param name at DEFINITION, the same convergent check
   // `defineRoutes` runs on the route tree (`reservedParamNamesIn`). A
   // registered route with such a param is already rejected there, but a
@@ -252,7 +323,7 @@ export function serverRoute<
   // that surface too: with no route-bound unit able to DECLARE a reserved
   // param name, no guard on ANY tier can read one, so the params objects the
   // guard sees stay ordinary objects (no null-prototype needed).
-  const reserved = reservedParamNamesIn(route);
+  const reserved = route === undefined ? [] : reservedParamNamesIn(route);
   if (reserved.length > 0) {
     throw new Error(
       `serverRoute('${route}'): the param ':${reserved[0]}' is reserved -- ` +
@@ -267,12 +338,13 @@ export function serverRoute<
     loader: (
       fn: Loader<unknown>,
       opts?: DefineLoaderOptions<unknown>
-    ): LoaderRef<unknown, boolean> => _defineRouteLoader(route, fn, opts),
+    ): LoaderRef<unknown, boolean> =>
+      makeLoaderRef(fn, { ...opts, __routeId: route }),
     action: (
       fn: ActionFn<unknown, unknown, unknown>,
       opts?: DefineActionOptions<unknown, unknown>
-    ) => _defineRouteAction(route, fn, opts),
-    socket: (handler) => _defineRouteSocket(route, handler),
-    room: (channel, handler) => _defineRouteRoom(route, channel, handler),
+    ) => makeActionRef(fn, { ...opts, __routeId: route }),
+    socket: (handler) => makeSocketRef(handler, route),
+    room: (channel, handler) => makeRoomRef(channel, handler, route),
   };
 }

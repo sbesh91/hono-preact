@@ -41,7 +41,7 @@ export type CallLoaderOptions = { location?: CallLoaderLocation };
 export type CallStreamOptions = CallLoaderOptions & { signal?: AbortSignal };
 
 // Overload order is load-bearing. The streaming loader overload is listed
-// FIRST (mirroring defineLoader); a LoaderRef<T, false> cannot match it
+// FIRST (mirroring makeLoaderRef); a LoaderRef<T, false> cannot match it
 // because its useData is a function, never assignable to `never`. The
 // non-streaming action overload precedes the streaming one: an
 // ActionRef<P, R, never> would otherwise match the generic streaming overload
@@ -77,7 +77,7 @@ export interface ServerCaller {
   ): Promise<CallResult<AsyncGenerator<TChunk, TResult, unknown>>>;
 }
 
-// Server-side action metadata is attached to the raw function by defineAction
+// Server-side action metadata is attached to the raw function by makeActionRef
 // (non-enumerable `use` / `input`). The public ActionRef type does not declare
 // these (they are server-only), so reading them off the imported value is the
 // sanctioned structural-read boundary for a user-defined module export.

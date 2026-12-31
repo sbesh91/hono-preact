@@ -20,7 +20,7 @@ let harnessCounter = 0;
  * The loader's own `fn` is an async generator that is never actually invoked:
  * a `__moduleKey`-bound loader running in the browser always takes the fetch
  * path (`loader-runner.ts`'s `useFetchPath` branch), never the direct-fn path.
- * Declaring it as an async generator is what makes `defineLoader` infer
+ * Declaring it as an async generator is what makes `serverRoute().loader` infer
  * `LoaderRef<T, true>` (the streaming overload) with no cast.
  */
 export function makeLiveLoaderHarness<T>() {
@@ -57,7 +57,7 @@ export function makeLiveLoaderHarness<T>() {
   vi.stubGlobal('fetch', fetchMock);
 
   // Never invoked (see the doc comment above); its shape only exists to make
-  // `defineLoader` infer the streaming (`Live=true`) overload.
+  // `serverRoute().loader` infer the streaming (`Live=true`) overload.
   async function* neverInvoked(): AsyncGenerator<T, void, unknown> {
     /* the harness always takes the client fetch path */
   }

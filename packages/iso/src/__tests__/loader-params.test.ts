@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { makeLoaderRef, toInternalLoaderRef } from '../define-loader.js';
 import { serverRoute } from '../server-route.js';
 
-describe('defineLoader: cacheKeyParams opt', () => {
+describe('serverRoute().loader: cacheKeyParams opt', () => {
   it('defaults cacheKeyParams to []', () => {
     const ref = makeLoaderRef(async () => ({}));
     expect(ref.cacheKeyParams).toEqual([]);
@@ -23,7 +23,7 @@ describe('defineLoader: cacheKeyParams opt', () => {
   });
 });
 
-describe('defineLoader: __loaderName opt', () => {
+describe('serverRoute().loader: __loaderName opt', () => {
   it('defaults __loaderName to undefined when not provided', () => {
     const ref = makeLoaderRef(async () => ({}));
     expect(ref.__loaderName).toBeUndefined();

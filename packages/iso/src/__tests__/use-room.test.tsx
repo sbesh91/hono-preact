@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
+import { serverRoute } from '../server-route.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, cleanup, act } from '@testing-library/preact';
 import { useRoom } from '../use-room.js';
-import { defineRoom } from '../define-room.js';
+
 import type { RoomRef } from '../define-room.js';
 import { defineChannel } from '../define-channel.js';
 import {
@@ -672,22 +673,22 @@ describe('useRoom', () => {
 // SSR ref-method: the deployed `/demo/cursors` 500 regression.
 //
 // On a hard load, SSR imports the REAL `.server` module (the `.server`->stub
-// transform is skipped for SSR), so `serverRooms.x` is the `defineRoom()` def,
+// transform is skipped for SSR), so `serverRooms.x` is the `serverRoute().room()` def,
 // NOT the client stub. The cursors component calls the `.useRoom()` ref-method
 // form during render. The `.useRoom` method used to be attached ONLY by the
 // client stub, so server-rendering the real def threw "useRoom is not a
 // function" and the worker returned a bare 500. Soft client-nav never hit it
-// because the client bundle IS stubbed. `defineRoom` now attaches `.useRoom` to
+// because the client bundle IS stubbed. `serverRoute().room` now attaches `.useRoom` to
 // the def itself; the def carries no module/room key, so the hook stays
 // disconnected during SSR (opening no socket) and the markup matches the
 // client's first hydration render.
 // ---------------------------------------------------------------------------
 
-describe('defineRoom server def (SSR ref-method)', () => {
+describe('serverRoute().room server def (SSR ref-method)', () => {
   it('renders the disconnected state during SSR without throwing and opens no socket', () => {
     env.current = 'server';
     const cursors = defineChannel('cursors/:room')<{ x: number; y: number }>();
-    const room = defineRoom(cursors, {
+    const room = serverRoute().room(cursors, {
       presence: () => ({ x: 0, y: 0 }),
       onMessage(conn, msg) {
         conn.broadcast(msg);

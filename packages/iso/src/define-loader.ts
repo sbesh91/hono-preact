@@ -72,16 +72,16 @@ type LoaderCtxLocation<TParams, TSearch> = {
 /**
  * The single loader ctx type. One surface, two shapes selected by its generic:
  *
- * - `LoaderCtx` (no generic) is STANDALONE: the shape a bare `defineLoader(fn)`
- *   loader receives. No `location`, because a standalone loader is
- *   route-independent.
+ * - `LoaderCtx` (no generic) is STANDALONE: the shape a
+ *   `serverRoute().loader(fn)` loader receives. No `location`, because the
+ *   loader belongs to no page.
  * - `LoaderCtx<TParams, TSearch>` is ROUTE-BOUND: it adds a typed `location`
  *   (path/search params). `serverRoute(r).loader(fn)` supplies this generic
  *   automatically from the route pattern (and any param/search schema); write
  *   it explicitly as `LoaderCtx<RouteParams<'/r/:id'>>` only when annotating a
  *   callback TypeScript cannot contextually type (e.g. inside `liveStream`).
  *
- * The standalone-vs-route choice falls out of which constructor you call, so a
+ * The standalone-vs-route choice falls out of `serverRoute`'s argument, so a
  * loader author names just `LoaderCtx`; the generic is inferred for them.
  */
 export type LoaderCtx<
@@ -99,10 +99,10 @@ export type LoaderCtx<
  * constructor contextually types its ctx.
  *
  * Its generics mirror `LoaderRef`'s and `LoaderCtx`'s, so a `LoaderFn<T, Live>`
- * is exactly what `defineLoader` takes to return a `LoaderRef<T, Live>`:
+ * is exactly what `.loader(...)` takes to return a `LoaderRef<T, Live>`:
  *
  * - `LoaderFn<T>` is the STANDALONE single-value form, `(ctx) => Promise<T>`
- *   over a ctx with no `location`: what a bare `defineLoader(fn)` accepts.
+ *   over a ctx with no `location`: what `serverRoute().loader(fn)` accepts.
  * - `LoaderFn<T, true>` is the STANDALONE streaming form,
  *   `(ctx) => AsyncGenerator<T, void, unknown>`.
  * - `LoaderFn<T, Live, TParams, TSearch>` is the ROUTE-BOUND form: the ctx
@@ -307,11 +307,11 @@ export interface InternalLoaderRef<
   readonly __moduleKey?: string;
   readonly __loaderName?: string;
   /** The route pattern this loader is bound to (e.g. `/movies/:id`), set by
-   * `serverRoute(r).loader(fn)`. `undefined` for route-independent loaders
-   * created with bare `defineLoader(fn)`. Consumed by the server dispatcher
+   * `serverRoute(r).loader(fn)`. `undefined` for a loader created with
+   * `serverRoute().loader(fn)`. Consumed by the server dispatcher
    * to select the route-matched loader set. */
   readonly __routeId?: string;
-  /** Whether this loader is bound to a route (created via `serverRoute().loader`).
+  /** Whether this loader is bound to a route (created via `serverRoute(r).loader`).
    * Derived from `__routeId` on the server ref; threaded explicitly onto the
    * client stub by the Vite plugin (which has no route string to set
    * `__routeId`). `LoaderHost` reads it to refuse a route-bound loader consumed
@@ -330,7 +330,7 @@ export interface InternalLoaderRef<
   readonly live: boolean;
   /**
    * Per-loader middleware and (for streaming loaders) stream observers,
-   * exactly as authored on `defineLoader({ use })`. The handler-side
+   * exactly as authored in the loader's `use` option. The handler-side
    * dispatcher calls `partitionUse(ref.use)` to split middleware from
    * observers; both partitions flow through the SSR/RPC streaming pump.
    * Typed as the union the partitioner accepts so the contract is
@@ -380,9 +380,8 @@ export type SearchFromOptions<O> = O extends {
   : Record<string, string>;
 
 /**
- * The options a loader author can set. Route-specific fields (`paramsSchema`,
- * `searchSchema`, `cacheKeyParams`) are present here but absent from
- * `StandaloneOpts` (which is derived via `Omit`).
+ * The options a loader author can set. `paramsSchema`, `searchSchema` and
+ * `cacheKeyParams` need a location, so a routeless loader does not take them.
  */
 export type DefineLoaderOptions<T> = {
   /**
@@ -414,33 +413,23 @@ export type DefineLoaderOptions<T> = {
 
 /**
  * `DefineLoaderOptions` plus the fields the framework sets: the Vite plugin
- * injects them into `defineLoader(...)` and `route.loader(...)` calls after
- * typechecking, and `_defineRouteLoader` adds the route.
+ * injects them into `.loader(...)` calls after typechecking, and `serverRoute`
+ * adds the route.
  */
 export type InternalLoaderOptions<T> = DefineLoaderOptions<T> & {
   /** Set by the module-key Vite plugin. */
   __moduleKey?: string;
   __loaderName?: string;
-  /** Set by `_defineRouteLoader`. */
+  /** Set by `serverRoute(r).loader`. */
   __routeId?: string;
   /** Set by the Vite plugin's client loader stub to mark a route-bound loader
    * when no `__routeId` string is available client-side. */
   __routeBound?: boolean;
 };
 
-/**
- * Opts shape for a bare `defineLoader(fn, opts?)` call: `DefineLoaderOptions`
- * minus the route-only fields. Derived so there is a single source of truth.
- * Internal only; caller code relies on inference rather than naming this type.
- */
-type StandaloneOpts<T> = Omit<
-  DefineLoaderOptions<T>,
-  'paramsSchema' | 'searchSchema' | 'cacheKeyParams'
->;
-
 // Stash a shared cache map on globalThis so duplicate copies of
 // @hono-preact/iso (workspace hoisting quirks) still see the same map.
-// The module-key plugin threads `{ __moduleKey }` into every `defineLoader`
+// The module-key plugin threads `{ __moduleKey }` into every `.loader(...)`
 // call at EVERY importer of a `.server.*` module, so without this dedup each
 // importer would get its own private LoaderCache and `ref.invalidate()`
 // would only clear the calling importer's copy. That breaks cross-route
@@ -562,36 +551,10 @@ function isAsyncGeneratorFn(fn: unknown): boolean {
 // LoaderRef<T, true> (accumulating .View only); Promise fn -> LoaderRef<T, false>
 // (single-value .View + Boundary + useData).
 
-// `defineLoader` infers the STANDALONE ctx: a bare `LoaderCtx` (no route
-// generic), which has no `location`. A standalone loader is route-independent;
-// reach for `serverRoute(r).loader` when path/search params are needed.
-
-/** Streaming / accumulating loader: fn returns an AsyncGenerator. */
-export function defineLoader<T>(
-  fn: (ctx: LoaderCtx) => AsyncGenerator<T, void, unknown>,
-  opts?: StandaloneOpts<T>
-): LoaderRef<T, true>;
-/** Single-value loader: fn returns a Promise. */
-export function defineLoader<T>(
-  fn: (ctx: LoaderCtx) => Promise<T>,
-  opts?: StandaloneOpts<T>
-): LoaderRef<T, false>;
-export function defineLoader(
-  fn: Loader<unknown>,
-  opts?: InternalLoaderOptions<unknown>
-): LoaderRef<unknown, boolean> {
-  return makeLoaderRef(fn, opts);
-}
-
 /**
- * Internal route-binding helper used by `serverRoute(r).loader(fn, opts)`.
- * Passes `__routeId` in opts so the ref knows which route it is bound to.
- * NOT exported from `index.ts`; import directly from `define-loader.js` in
- * server-route.ts and tests only.
- *
- * Overload ordering mirrors `defineLoader`: streaming (AsyncGenerator) first so
- * loosely-typed fns resolve to the streaming ref. The third overload accepts the
- * `Loader<unknown>` union used internally by `serverRoute`'s dispatch shim.
+ * Builds a route-bound loader with the options the framework sets, for tests
+ * that need a module key as well as a route. Overload order mirrors `RouteBinder.loader`:
+ * streaming (AsyncGenerator) first.
  */
 /** Streaming route-bound loader: fn returns an AsyncGenerator. The ctx is the
  * route-bound `LoaderCtx<Record<string, string>>` (has `location`); the precise
@@ -609,12 +572,6 @@ export function _defineRouteLoader<T>(
   fn: (ctx: LoaderCtx<Record<string, string>>) => Promise<T>,
   opts?: InternalLoaderOptions<T>
 ): InternalLoaderRef<T, false>;
-/** Internal shim: accepts the `Loader<unknown>` union forwarded by `serverRoute`. */
-export function _defineRouteLoader(
-  routeId: string,
-  fn: Loader<unknown>,
-  opts?: InternalLoaderOptions<unknown>
-): InternalLoaderRef<unknown, boolean>;
 export function _defineRouteLoader(
   routeId: string,
   fn: Loader<unknown>,
@@ -624,8 +581,7 @@ export function _defineRouteLoader(
 }
 
 /**
- * Internal constructor for the Vite plugin's client loader stub. Unlike public
- * `defineLoader` (which infers the STANDALONE ctx, no `location`), the fn here
+ * Internal constructor for the Vite plugin's client loader stub. The fn
  * receives the route-bound ctx, so the stub reads `ctx.location` to forward it
  * to the loader RPC with NO cast. NOT exported from `index.ts`; imported
  * directly by `internal/loader-stub.ts`.
@@ -642,9 +598,8 @@ export function _defineLoaderStub(
 }
 
 /**
- * Builds every loader ref. Overloads mirror `defineLoader`, over the options
- * the framework may set; the third takes the `Loader<unknown>` union the
- * constructors above forward. Tests use it to build a keyed or route-bound
+ * Builds every loader ref. Streaming (AsyncGenerator) is listed first, and
+ * the third overload takes the `Loader<unknown>` union `serverRoute` forwards. Tests use it to build a keyed or route-bound
  * loader by hand.
  */
 export function makeLoaderRef<T>(
@@ -688,7 +643,7 @@ export function makeLoaderRef(
 
   // Keyed loaders: dedupe the cache by __id so every importer of the same
   // .server module shares one LoaderCache. Unkeyed loaders only happen when
-  // consumers call defineLoader(fn) directly without the plugin transform
+  // a loader is built directly without the plugin transform
   // (i.e. in tests); each call gets a fresh cache.
   const shared = opts?.__moduleKey ? getSharedCaches() : undefined;
   const cache = shared?.get(__id) ?? createCache<unknown>();
@@ -759,7 +714,7 @@ export function makeLoaderRef(
   // call site: single-value loaders get the no-arg form, live loaders get
   // `(initial, reduce)`). ONE runtime implementation has to serve both static
   // shapes, so it is declared here with real overload signatures (matching
-  // `defineLoader`'s own overload style) and referenced below, rather than
+  // `makeLoaderRef`'s own overload style) and referenced below, rather than
   // written inline as an object-literal method: an inline method's inferred
   // return type would be the UNION of both branches' return types, which is
   // not assignable back to either narrow field type.

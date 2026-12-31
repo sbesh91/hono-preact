@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
+import { serverRoute } from '../../server-route.js';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, act, cleanup, waitFor } from '@testing-library/preact';
 import { useComputed } from '@preact/signals';
 import type { JSX } from 'preact';
-import { defineLoader } from '../../define-loader.js';
+
 import { Loader } from '../loader.js';
 import { useReload } from '../../reload-context.js';
 import type { RouteLocation } from '@hono-preact/iso/internal/router';
@@ -24,7 +25,7 @@ describe('loader field granularity through <Loader> (signal mode)', () => {
   it('a field change re-renders only the bound field node, not a sibling field', async () => {
     // A loader whose value changes across reloads.
     let n = 1;
-    const loader = defineLoader<{ a: number; b: number }>(async () => ({
+    const loader = serverRoute().loader<{ a: number; b: number }>(async () => ({
       a: n,
       b: 100,
     }));

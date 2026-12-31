@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
+import { serverRoute } from '../../server-route.js';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, act, cleanup, waitFor } from '@testing-library/preact';
 import type { RouteLocation } from '@hono-preact/iso/internal/router';
 import {
-  defineLoader,
   type LoaderRef,
   toInternalLoaderRef,
   makeLoaderRef,
@@ -109,7 +109,7 @@ describe('useLoaderRunner exposes data/loading state without throwing', () => {
           resolve = r;
         })
     );
-    const ref = defineLoader<Data>(fn);
+    const ref = serverRoute().loader<Data>(fn);
 
     render(<Probe loaderRef={ref} />);
 
@@ -148,7 +148,7 @@ describe('useLoaderRunner exposes data/loading state without throwing', () => {
             resolveReload = r;
           })
       );
-    const ref = defineLoader<Data>(fn);
+    const ref = serverRoute().loader<Data>(fn);
 
     render(<Probe loaderRef={ref} />);
 
@@ -180,7 +180,7 @@ describe('useLoaderRunner exposes data/loading state without throwing', () => {
       value: { msg: 'preloaded' },
     });
     const fn = vi.fn(() => Promise.resolve({ msg: 'fetched' }));
-    const ref = defineLoader<Data>(fn);
+    const ref = serverRoute().loader<Data>(fn);
 
     render(<Probe loaderRef={ref} />);
 
@@ -209,7 +209,7 @@ describe('useLoaderRunner exposes data/loading state without throwing', () => {
 
   it('data given to prefetch renders at once, then is revalidated', async () => {
     const fn = vi.fn(() => Promise.resolve({ msg: 'fetched' }));
-    const ref = defineLoader<Data>(fn);
+    const ref = serverRoute().loader<Data>(fn);
     void prefetch(ref, { url: '/state', data: { msg: 'from the list' } });
 
     render(<Probe loaderRef={ref} />);
@@ -234,7 +234,7 @@ describe('useLoaderRunner exposes data/loading state without throwing', () => {
       .mockResolvedValueOnce({ msg: 'one' })
       .mockResolvedValueOnce({ msg: 'two' })
       .mockResolvedValueOnce({ msg: 'one, refreshed' });
-    const ref = defineLoader<Data>(fn);
+    const ref = serverRoute().loader<Data>(fn);
 
     const view = render(<Probe loaderRef={ref} location={loc('1')} />);
     await waitFor(() => expect(viewData(captured)).toEqual({ msg: 'one' }));
@@ -312,7 +312,7 @@ describe('useLoaderRunner exposes data/loading state without throwing', () => {
             resolvers.push(r);
           })
       );
-      return { fn, resolvers, ref: defineLoader<Data>(fn) };
+      return { fn, resolvers, ref: serverRoute().loader<Data>(fn) };
     }
 
     it('leaves reload() usable once the new location settles', async () => {
@@ -391,7 +391,7 @@ describe('useLoaderRunner exposes data/loading state without throwing', () => {
           resolve = r;
         })
     );
-    const ref = defineLoader<Data | undefined>(fn);
+    const ref = serverRoute().loader<Data | undefined>(fn);
     render(<Probe loaderRef={ref} />);
     await waitFor(() => expect(fn).toHaveBeenCalledTimes(1));
     await act(async () => {
@@ -420,7 +420,7 @@ describe('useLoaderRunner exposes data/loading state without throwing', () => {
             resolveReload = r;
           })
       );
-    const ref = defineLoader<Data>(fn);
+    const ref = serverRoute().loader<Data>(fn);
     render(<Probe loaderRef={ref} />);
     // Cold load in flight: loading true, reloading false.
     expect(viewLoading(captured)).toBe(true);
@@ -461,7 +461,7 @@ describe('useLoaderRunner exposes data/loading state without throwing', () => {
       .fn<() => Promise<Data>>()
       .mockResolvedValueOnce({ msg: 'A' })
       .mockResolvedValueOnce({ msg: 'B' });
-    const ref = defineLoader<Data>(fn);
+    const ref = serverRoute().loader<Data>(fn);
 
     const locA = {
       ...stateLoc,

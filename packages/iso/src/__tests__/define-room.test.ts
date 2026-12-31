@@ -1,19 +1,19 @@
+import { serverRoute } from '../server-route.js';
 import { describe, it, expect } from 'vitest';
-import { defineRoom, _defineRouteRoom, type RoomDef } from '../define-room.js';
+import { type RoomDef } from '../define-room.js';
 import { defineChannel, type Channel } from '../define-channel.js';
-import { defineSocket } from '../define-socket.js';
 
 type ChatMsg = { kind: 'chat'; text: string };
 type ChatState = { name: string };
 
-describe('defineRoom (runtime def)', () => {
+describe('serverRoute().room (runtime def)', () => {
   it('returns a def carrying the channel and the handler callbacks', () => {
     const channel = defineChannel('room/:roomId')<ChatMsg>();
     const onJoin = () => {};
     const onMessage = () => {};
     const presence = (): ChatState => ({ name: 'anon' });
 
-    const ref = defineRoom(channel, { onJoin, onMessage, presence });
+    const ref = serverRoute().room(channel, { onJoin, onMessage, presence });
 
     // The def doubles as the client ref at the type level, but at runtime it is
     // the RoomDef the server (Task 4) reads. Read it back through that type.
@@ -34,8 +34,8 @@ describe('defineRoom (runtime def)', () => {
 
   it('is distinguishable from a plain socket def via the `channel` discriminator', () => {
     const channel = defineChannel('room/:roomId')<ChatMsg>();
-    const roomRef = defineRoom(channel, {});
-    const socketRef = defineSocket<ChatMsg, ChatMsg>({});
+    const roomRef = serverRoute().room(channel, {});
+    const socketRef = serverRoute().socket<ChatMsg, ChatMsg>({});
 
     // A RoomDef carries `channel`; a SocketDef never does. The server registry
     // (Task 4/5) branches socket-vs-room on the presence of this field.
@@ -58,13 +58,13 @@ describe('defineRoom (runtime def)', () => {
       name: 'board:boardId',
       key: () => 'board:boardId' as never,
     };
-    expect(() => defineRoom(badChannel, {})).toThrow(/board:boardId/);
-    expect(() => defineRoom(badChannel, {})).toThrow(
+    expect(() => serverRoute().room(badChannel, {})).toThrow(/board:boardId/);
+    expect(() => serverRoute().room(badChannel, {})).toThrow(
       /RouteParams still reads 'boardId'/
     );
   });
 
-  it("names 'defineRoom' (not 'defineChannel') in the thrown message for a hand-rolled channel", () => {
+  it("names 'serverRoute(...).room' (not 'defineChannel') in the thrown message for a hand-rolled channel", () => {
     // The channel never went through defineChannel, so blaming
     // 'defineChannel(...)' in the message would point the author at a call
     // they never made. The message must name the constructor they actually
@@ -73,18 +73,8 @@ describe('defineRoom (runtime def)', () => {
       name: 'board:boardId',
       key: () => 'board:boardId' as never,
     };
-    expect(() => defineRoom(badChannel, {})).toThrow(
-      /^defineRoom\('board:boardId'\):/
-    );
-  });
-
-  it("names 'serverRoute(r).room' in the thrown message when the hand-rolled channel reaches the route-bound constructor", () => {
-    const badChannel: Channel<'board:boardId', unknown> = {
-      name: 'board:boardId',
-      key: () => 'board:boardId' as never,
-    };
-    expect(() => _defineRouteRoom('/board', badChannel, {})).toThrow(
-      /^serverRoute\(r\)\.room\('board:boardId'\):/
+    expect(() => serverRoute().room(badChannel, {})).toThrow(
+      /^serverRoute\(\.\.\.\)\.room\('board:boardId'\):/
     );
   });
 
@@ -95,17 +85,19 @@ describe('defineRoom (runtime def)', () => {
       name: 'room/:a?/:b?',
       key: () => 'room' as never,
     };
-    expect(() => defineRoom(badChannel, {})).toThrow(/unambiguous topic/);
+    expect(() => serverRoute().room(badChannel, {})).toThrow(
+      /unambiguous topic/
+    );
   });
 
   it('throws for a hand-rolled channel with a param named after an Object.prototype member', () => {
     // Same re-validation as the F2 check above, for the prototype-chain fix:
     // a hand-rolled Channel that bypassed defineChannel must not slip a
-    // reserved param name past defineRoom either.
+    // reserved param name past serverRoute().room either.
     const badChannel: Channel<'x/:constructor', unknown> = {
       name: 'x/:constructor',
       key: () => 'x' as never,
     };
-    expect(() => defineRoom(badChannel, {})).toThrow(/reserved/);
+    expect(() => serverRoute().room(badChannel, {})).toThrow(/reserved/);
   });
 });

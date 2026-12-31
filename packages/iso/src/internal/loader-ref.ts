@@ -23,7 +23,7 @@ export function toInternalLoaderRef<T, Live extends boolean>(
 ): InternalLoaderRef<T, Live> {
   if (!isInternalLoaderRef(ref)) {
     throw new Error(
-      'hono-preact: expected a loader created by defineLoader() or ' +
+      'hono-preact: expected a loader created by ' +
         'serverRoute().loader(), but got a value that is not a loader.'
     );
   }

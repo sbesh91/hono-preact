@@ -1,5 +1,5 @@
-// Type-level assertions for the new defineLoader surface (Task 6):
-// - bare ctx has NO location; route-form overload is gone
+// Type-level assertions for the `serverRoute().loader` surface:
+// - a routeless ctx has NO location
 // - generator fn drives the accumulating LoaderRef<T, true> discriminant
 // - serverRoute supplies typed location.pathParams
 // - existing .View/.Boundary/.useData contract (from prior test) stays
@@ -8,7 +8,6 @@
 import { expectTypeOf } from 'vitest';
 import { h } from 'preact';
 import {
-  defineLoader,
   prefetch,
   serverRoute,
   type LoaderRef,
@@ -37,9 +36,9 @@ function _unifiedLoaderCtxSurface() {
   >().toEqualTypeOf<{ id: string }>();
 }
 
-// 1. Bare defineLoader infers the standalone `LoaderCtx`: ctx has NO location.
+// 1. serverRoute().loader infers the standalone `LoaderCtx`: ctx has NO location.
 function _standaloneCtxHasNoLocation() {
-  defineLoader(async (ctx) => {
+  serverRoute().loader(async (ctx) => {
     expectTypeOf(ctx).not.toHaveProperty('location');
     expectTypeOf(ctx).toHaveProperty('c');
     expectTypeOf(ctx).toHaveProperty('signal');
@@ -49,7 +48,7 @@ function _standaloneCtxHasNoLocation() {
 
 // 2. Generator body drives the accumulating (live-capable) ref.
 function _generatorBodyDrivesStreamingRef() {
-  const s = defineLoader(async function* () {
+  const s = serverRoute().loader(async function* () {
     yield 1;
   });
   expectTypeOf(s.View).toBeFunction();
@@ -60,10 +59,10 @@ function _generatorBodyDrivesStreamingRef() {
   expectTypeOf(s.Boundary).not.toBeNever();
 }
 
-// 3. Route-form on defineLoader is GONE.
+// 3. The route is an argument of serverRoute, not of loader.
 function _routeFormIsGone() {
-  // @ts-expect-error defineLoader no longer takes a route string as first arg
-  defineLoader('/movies/:id', async () => 1);
+  // @ts-expect-error loader takes no route string
+  serverRoute().loader('/movies/:id', async () => 1);
 }
 
 // 4. serverRoute supplies typed params via location.
@@ -76,7 +75,7 @@ function _serverRouteTypedParams() {
 
 // 5. SingleValueView render arg is the discriminated `LoaderState<Serialize<T>>`.
 function _singleValueRenderArg() {
-  const loader = defineLoader(async () => ({ n: 1 }));
+  const loader = serverRoute().loader(async () => ({ n: 1 }));
   loader.View((s) => {
     expectTypeOf(s.status).toEqualTypeOf<
       'loading' | 'success' | 'revalidating' | 'error'
@@ -93,7 +92,7 @@ function _singleValueRenderArg() {
 
 // 6. SingleValueView opts does NOT accept `fallback`.
 function _singleValueNoFallback() {
-  const loader = defineLoader(async () => ({ n: 1 }));
+  const loader = serverRoute().loader(async () => ({ n: 1 }));
   loader.View(
     () => null,
     // @ts-expect-error `fallback` is not accepted in single-value .View() opts
@@ -106,7 +105,7 @@ async function* gen(): AsyncGenerator<number, void, unknown> {
   yield 1;
 }
 function _accumulatingNoFallback() {
-  const live = defineLoader(gen, { live: true });
+  const live = serverRoute().loader(gen, { live: true });
   live.View(
     () => null,
     // @ts-expect-error `fallback` is not accepted in accumulating .View() opts
@@ -116,7 +115,7 @@ function _accumulatingNoFallback() {
 
 // 8. Boundary does NOT accept `fallback` (state-based model removed it).
 function _boundaryNoFallback() {
-  const loader = defineLoader(async () => ({ n: 1 }));
+  const loader = serverRoute().loader(async () => ({ n: 1 }));
   const Boundary = loader.Boundary;
   // @ts-expect-error `fallback` is not accepted on loader.Boundary
   h(Boundary, { fallback: 'loading', children: null });
@@ -136,15 +135,15 @@ function _noFallbackDelayOnRef() {
   >().toEqualTypeOf<false>();
 }
 
-// 11. defineLoader does NOT accept `fallbackDelay` at the call site.
+// 11. serverRoute().loader does NOT accept `fallbackDelay` at the call site.
 function _noFallbackDelayAtCallSite() {
-  // @ts-expect-error `fallbackDelay` is not accepted by defineLoader
-  defineLoader(async () => 1, { fallbackDelay: 100 });
+  // @ts-expect-error `fallbackDelay` is not accepted by serverRoute().loader
+  serverRoute().loader(async () => 1, { fallbackDelay: 100 });
 }
 
 // 12. The exported `LoaderFn` COMPOSES with the exported constructor: a loader
 // typed with the framework's own type is accepted by the framework's own
-// `defineLoader`, and the resulting ref keeps the single-value discriminant.
+// `loader`, and the resulting ref keeps the single-value discriminant.
 // Regression guard: `LoaderFn` used to alias the internal `Loader` union, whose
 // ctx was route-bound, so this call failed overload resolution and the result
 // degraded to `LoaderRef<T, true>` (making `useData` a `never` that "has no
@@ -153,18 +152,20 @@ type Movie = { id: string; title: string };
 
 function _loaderFnComposesWithDefineLoader() {
   const fn: LoaderFn<Movie> = async () => ({ id: '1', title: 'Heat' });
-  const ref = defineLoader<Movie>(fn);
+  const ref = serverRoute().loader<Movie>(fn);
   expectTypeOf(ref).toEqualTypeOf<LoaderRef<Movie, false>>();
   expectTypeOf(ref.useData).toBeFunction();
   // `T` also infers from the annotation, which is the spelling the docs show.
-  expectTypeOf(defineLoader(fn)).toEqualTypeOf<LoaderRef<Movie, false>>();
+  expectTypeOf(serverRoute().loader(fn)).toEqualTypeOf<
+    LoaderRef<Movie, false>
+  >();
 }
 
 // 13. The same, with the annotation arriving UNNARROWED (a parameter, or a
 // `const` imported from another module). Narrowing-by-assignment hid the union
 // half of the defect in the single-module spelling above.
 function _loaderFnComposesUnnarrowed(fn: LoaderFn<Movie>) {
-  expectTypeOf(defineLoader<Movie>(fn)).toEqualTypeOf<
+  expectTypeOf(serverRoute().loader<Movie>(fn)).toEqualTypeOf<
     LoaderRef<Movie, false>
   >();
 }
@@ -172,7 +173,9 @@ function _loaderFnComposesUnnarrowed(fn: LoaderFn<Movie>) {
 // 14. `LoaderFn<T, Live>` in, `LoaderRef<T, Live>` out: the streaming form
 // composes too and keeps the accumulating discriminant.
 function _streamingLoaderFnComposes(fn: LoaderFn<Movie, true>) {
-  expectTypeOf(defineLoader<Movie>(fn)).toEqualTypeOf<LoaderRef<Movie, true>>();
+  expectTypeOf(serverRoute().loader<Movie>(fn)).toEqualTypeOf<
+    LoaderRef<Movie, true>
+  >();
 }
 
 // 15. The ctx shapes follow `LoaderCtx`: standalone by default, route-bound
@@ -209,10 +212,10 @@ function _loaderFnComposesWithServerRoute(
 // type stays inferable as authored (a `Date`, not its wire string).
 function _publicSurfaceHasNoPrivateFields() {
   type Row = { at: Date; n: number };
-  const single = defineLoader(
+  const single = serverRoute().loader(
     async (): Promise<Row> => ({ at: new Date(), n: 1 })
   );
-  const stream = defineLoader(async function* (): AsyncGenerator<
+  const stream = serverRoute().loader(async function* (): AsyncGenerator<
     Row,
     void,
     unknown
@@ -257,7 +260,10 @@ void _loaderFnComposesWithServerRoute;
 // `prefetch({ data })` takes the wire shape `useData()` reads, inferred from the
 // loader alone.
 function _prefetchDataIsTheWireShape() {
-  const movie = defineLoader(async () => ({ id: 1, released: new Date() }));
+  const movie = serverRoute().loader(async () => ({
+    id: 1,
+    released: new Date(),
+  }));
   prefetch(movie, {
     url: '/movies/1',
     data: { id: 1, released: '2026-01-01' },

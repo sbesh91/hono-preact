@@ -43,7 +43,7 @@ export interface SocketHandler<Incoming, Outgoing, Data, Params = {}> {
    *
    * The second argument is the route's params, validated at the upgrade:
    * `RouteParams<RouteId>` when bound via `serverRoute(r).socket`, or `{}` for
-   * a bare `defineSocket`.
+   * `serverRoute().socket`.
    *
    * `socket.data` is the connect-time seed and is read-only: each event reads
    * the original factory value (on Cloudflare the DO is hibernatable and does
@@ -93,9 +93,8 @@ export interface SocketDef<
    * The declared route pattern when constructed via `serverRoute(r).socket`.
    * Read by the boot binding guard (fail-closed validation against the module
    * mount, or the route table for src/server registry modules) and by
-   * connection resolution, where it takes precedence over the module-mount
-   * derivation for the page-use (auth) chain. Absent on bare `defineSocket`
-   * defs, which stay route-independent.
+   * connection resolution, where it selects the page-use (auth) chain. Absent
+   * on `serverRoute().socket` defs, which belong to no page.
    */
   readonly __routeId?: string;
 }
@@ -130,7 +129,7 @@ export interface SocketRef<Incoming, Outgoing, Params = {}> {
   /**
    * The declared route pattern's params when constructed via
    * `serverRoute(r).socket`, so `useSocket(ref, { params })` is typed and
-   * required for a param-bearing binding. `{}` for a bare `defineSocket`.
+   * required for a param-bearing binding. `{}` for `serverRoute().socket`.
    */
   readonly __params?: Params;
   /**
@@ -148,7 +147,8 @@ export interface SocketRef<Incoming, Outgoing, Params = {}> {
   ): UseSocketResult<SocketRef<Incoming, Outgoing, Params>>;
 }
 
-function makeSocketRef<Incoming, Outgoing, Data, Params>(
+/** Builds every socket ref. `routeId` selects the page `use` chain that guards it. */
+export function makeSocketRef<Incoming, Outgoing, Data, Params>(
   handler: SocketHandler<Incoming, Outgoing, Data, Params>,
   routeId?: string
 ): SocketRef<Incoming, Outgoing, Params> {
@@ -156,7 +156,7 @@ function makeSocketRef<Incoming, Outgoing, Data, Params>(
   // as a client SocketRef. The build strips the body on the client and replaces
   // it with the descriptor stub, so this object only runs server-side.
   // Single sanctioned cast: the def-doubles-as-client-ref pattern, identical
-  // to how defineAction returns a server fn typed as ActionRef (action.ts
+  // to how makeActionRef returns a server fn typed as ActionRef (action.ts
   // uses `return fn as unknown as ActionRef<...>`). The cast is bounded to
   // this one return site.
   const ref = {
@@ -164,43 +164,11 @@ function makeSocketRef<Incoming, Outgoing, Data, Params>(
     ...(routeId !== undefined ? { __routeId: routeId } : {}),
   } as unknown as SocketRef<Incoming, Outgoing, Params>;
   // Attach the `.useSocket` ref-method to the def itself, for the same reason
-  // `defineRoom` attaches `.useRoom`: SSR skips the `.server`->stub transform,
+  // `makeRoomRef` attaches `.useRoom`: SSR skips the `.server`->stub transform,
   // so a server-rendered component calling `serverSockets.x.useSocket(...)` runs
   // against this real def and would otherwise throw "useSocket is not a
   // function" (a bare 500). Without a module/socket key the hook stays
   // disconnected during SSR, matching the client's first hydration render.
   ref.useSocket = (...args) => useSocket(ref, ...args);
   return ref;
-}
-
-/**
- * Define a typed duplex WebSocket. Place it in a `serverSockets` map in a
- * `.server` module; consume it with `useSocket(serverSockets.x)`.
- *
- * The handler only ever touches its own connection (`socket`); per-connection
- * state lives on `socket.data`. `open` may return a teardown fn.
- */
-export function defineSocket<Incoming, Outgoing, Data = undefined>(
-  handler: SocketHandler<Incoming, Outgoing, Data>
-): SocketRef<Incoming, Outgoing> {
-  return makeSocketRef(handler);
-}
-
-/**
- * Internal constructor behind `serverRoute(r).socket`: a `defineSocket` that
- * stamps the declared route pattern as `__routeId`, so the boot binding guard
- * validates the binding fail-closed and connection resolution resolves the
- * route's page-use (auth) chain from it. Framework-private; not part of the
- * public API.
- */
-export function _defineRouteSocket<
-  Incoming,
-  Outgoing,
-  Data = undefined,
-  Params = {},
->(
-  routeId: string,
-  handler: SocketHandler<Incoming, Outgoing, Data, Params>
-): SocketRef<Incoming, Outgoing, Params> {
-  return makeSocketRef(handler, routeId);
 }

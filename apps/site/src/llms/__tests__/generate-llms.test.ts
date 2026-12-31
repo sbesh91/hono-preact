@@ -50,7 +50,7 @@ describe('mdxToMarkdown', () => {
       'Lead.',
       '',
       '```tsx',
-      "import { defineLoader } from 'hono-preact';",
+      "import { serverRoute } from 'hono-preact';",
       '',
       'export const x = 1;',
       '<AddMovieForm />',
@@ -58,7 +58,7 @@ describe('mdxToMarkdown', () => {
       '',
     ].join('\n');
     const out = mdxToMarkdown(src);
-    expect(out).toContain("import { defineLoader } from 'hono-preact';");
+    expect(out).toContain("import { serverRoute } from 'hono-preact';");
     expect(out).toContain('<AddMovieForm />');
   });
 

@@ -1,10 +1,10 @@
-import { defineAction, deny, redirect } from 'hono-preact';
+import { deny, redirect, serverRoute } from 'hono-preact';
 import { upsertUser } from '../../demo/data.js';
 import { signIn } from '../../demo/session.js';
 import { LoginSchema } from './login-schema.js';
 
 export const serverActions = {
-  login: defineAction(
+  login: serverRoute('/demo/login').action(
     async (ctx, input) => {
       // The schema already trimmed and lowercased; this is the business
       // check, thrown as deny so the form receives a 400 with a message it

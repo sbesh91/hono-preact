@@ -33,8 +33,6 @@ const ALLOWLIST: Record<string, string> = {
   ClientScript: 'document plumbing emitted by the framework layout',
   Head: 'document plumbing used by the site root Layout.tsx, not demo code',
   Routes: 'consumed by the generated entries, not app code',
-  defineSocket:
-    'route-independent socket variant; the demo covers serverRoute(r).socket',
   useSocket:
     'free-function form; the demo uses the ref-method serverSockets.x.useSocket',
   useRoom:
@@ -48,8 +46,6 @@ const ALLOWLIST: Record<string, string> = {
   LoaderDenyError:
     'thrown internally by the framework when a loader or its guard denies; the demo relies on the framework surfacing the status and never catches or constructs it directly',
   Page: 'manual escape-hatch component; every demo page uses definePage() instead',
-  defineRoom:
-    'route-independent room variant; the demo covers serverRoute(r).room (cursors-demo.server.ts)',
   getValidationIssues:
     'low-level issue reader; the demo uses the useFieldErrors hook built on top (NewTaskDialog.tsx)',
   isDeny: 'exercised by the demo server tests, not shipped demo code',

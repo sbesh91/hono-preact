@@ -78,10 +78,10 @@ Open `http://localhost:5173/movies`. You should see "Movies".
 
 ## 2. Add a server loader
 
-Create `src/pages/movies.server.ts`. Loaders are exported in a `serverLoaders` container so the view never needs to import `defineLoader` itself:
+Create `src/pages/movies.server.ts`. Loaders are exported in a `serverLoaders` container and `serverRoute('/movies')` names the page they belong to:
 
 ```ts
-import { defineLoader } from 'hono-preact';
+import { serverRoute } from 'hono-preact';
 
 export type Movie = { id: string; title: string };
 
@@ -93,7 +93,7 @@ const store: Movie[] = [
 const getMovies = () => store;
 
 export const serverLoaders = {
-  default: defineLoader(async () => ({
+  default: serverRoute('/movies').loader(async () => ({
     movies: getMovies(),
   })),
 };
@@ -137,14 +137,14 @@ Register the route in `src/routes.ts`; the colocated `movies.server.ts` is wired
 
 Reload `http://localhost:5173/movies`. The list renders server-side on first load, with the data preloaded into the HTML. On client-side navigation away and back, the framework calls the loader over RPC. Same function, no manual wiring.
 
-`defineLoader(fn)` returns a typed `LoaderRef<T>`. At build time `honoPreact()` gives the loader a stable identity from its file path and name, which drives RPC routing (`/__loaders`) and HMR. `.View(render)` returns a Preact component pre-wrapped in the loader's error boundary, data context, and reload context. The render function receives a `LoaderState` discriminated union as its first argument and the component's own props as its second, on every render; switch on `status` (`loading | success | revalidating | error`) to render each state, and read `reload` from `useReload()`. `loader.useData()`, called inside a `.View()` render function or a `loader.Boundary`, is argument-free and returns a `ReadonlySignal<LoaderState>`; read `.value` to get the current state.
+`.loader(fn)` returns a typed `LoaderRef<T>`. At build time `honoPreact()` gives the loader a stable identity from its file path and name, which drives RPC routing (`/__loaders`) and HMR. `.View(render)` returns a Preact component pre-wrapped in the loader's error boundary, data context, and reload context. The render function receives a `LoaderState` discriminated union as its first argument and the component's own props as its second, on every render; switch on `status` (`loading | success | revalidating | error`) to render each state, and read `reload` from `useReload()`. `loader.useData()`, called inside a `.View()` render function or a `loader.Boundary`, is argument-free and returns a `ReadonlySignal<LoaderState>`; read `.value` to get the current state.
 
 ## 3. Add a server action
 
 Add `serverActions` to `src/pages/movies.server.ts`:
 
 ```ts
-import { defineAction, defineLoader } from 'hono-preact';
+import { serverRoute } from 'hono-preact';
 
 export type Movie = { id: string; title: string };
 
@@ -158,13 +158,13 @@ const addMovieToStore = (title: string) =>
   store.push({ id: String(store.length + 1), title });
 
 export const serverLoaders = {
-  default: defineLoader(async () => ({
+  default: serverRoute('/movies').loader(async () => ({
     movies: getMovies(),
   })),
 };
 
 export const serverActions = {
-  addMovie: defineAction<{ title: string }, { ok: boolean }>(
+  addMovie: serverRoute('/movies').action<{ title: string }, { ok: boolean }>(
     async (_ctx, { title }) => {
       addMovieToStore(title);
       return { ok: true };

@@ -56,7 +56,7 @@ export type RedirectOutcome = {
 /**
  * `TData` is the shape a guard attached to `data`. `deny()` infers it from the
  * call, so `defineServerMiddleware` can carry it on `ServerMiddleware<S, TDeny>`
- * and `defineAction` can union it across a `use` array into the typed deny arm
+ * and `.action(...)` can union it across a `use` array into the typed deny arm
  * `mutate` resolves with. It defaults to `unknown`, which is what every
  * type-erased channel (the `Outcome` union, the wire envelope, the loader RPC)
  * sees; a data-free `deny()` infers `never`, so a middleware that does not

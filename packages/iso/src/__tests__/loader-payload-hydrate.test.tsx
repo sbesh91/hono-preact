@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
+import { serverRoute } from '../server-route.js';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { hydrate } from 'preact';
 import { act } from '@testing-library/preact';
 import { LocationProvider } from '@hono-preact/iso/internal/router';
 import { renderToStringAsync } from 'preact-render-to-string';
-import { defineLoader } from '../define-loader.js';
+
 import { env } from '../is-browser.js';
 
 const originalEnv = env.current;
@@ -20,7 +21,7 @@ describe('loader payload: server render to hydration', () => {
   it('adopts a payload containing quotes and a closing script tag', async () => {
     const hostile = 'say "hi" </script><script>window.__pwned = true</script>';
     const fn = vi.fn(async () => ({ msg: hostile }));
-    const ref = defineLoader<{ msg: string }>(fn);
+    const ref = serverRoute().loader<{ msg: string }>(fn);
     const View = ref.View(({ data }) => <p class="msg">{data?.msg}</p>);
     const App = () => (
       <LocationProvider>

@@ -1,16 +1,16 @@
 // Type-contract test for the room definition surface. Run under
-// `pnpm test:types`. A room is a `defineSocket`-shaped handler BOUND TO a typed
+// `pnpm test:types`. A room is a `serverRoute().socket`-shaped handler BOUND TO a typed
 // `Channel` whose name pattern carries the room-key params. These probes pin:
 //   - `onMessage(conn, msg)` infers `msg: Incoming`,
 //   - `conn.send` / `conn.broadcast` accept the server->client `Outgoing` type,
 //   - `conn.setPresence` accepts the `State` type,
 //   - `ctx.params` in `onJoin` is the CHANNEL name's params (not the route's;
 //     the room key rides the wire, so the channel is the only param source),
-//   - and the same inference holds for bare `defineRoom(channel, handler)` and
+//   - and the same inference holds for bare `serverRoute().room(channel, handler)` and
 //     for `route.room(channel, handler)`.
 import { expectTypeOf } from 'vitest';
 import type { ReadonlySignal } from '@preact/signals';
-import { defineRoom } from '../define-room.js';
+
 import { defineChannel } from '../define-channel.js';
 import { defineServerMiddleware } from '../define-middleware.js';
 import { serverRoute } from '../server-route.js';
@@ -34,7 +34,7 @@ const boardChannel = defineChannel('org/:org/board/:board')<ChatMsg>();
 const initialState: ChatState = { name: 'anon', color: '#000' };
 
 // `route.room(channel, handler)`: attaches the room to a route node, but types
-// `ctx.params` from the CHANNEL, exactly like the bare `defineRoom` form.
+// `ctx.params` from the CHANNEL, exactly like the `serverRoute().room` form.
 function _routeRoomProbes() {
   const route = serverRoute('/');
   const ref = route.room(roomChannel, {
@@ -59,9 +59,9 @@ function _routeRoomProbes() {
   expectTypeOf(ref.__params).toEqualTypeOf<{ roomId: string } | undefined>();
 }
 
-// Bare `defineRoom(channel, handler)`: same inference as the route form.
+// Bare `serverRoute().room(channel, handler)`: same inference as the route form.
 function _bareRoomProbes() {
-  const ref = defineRoom(roomChannel, {
+  const ref = serverRoute().room(roomChannel, {
     presence: () => initialState,
     onJoin(_conn, ctx) {
       expectTypeOf(ctx.params).toEqualTypeOf<{ roomId: string }>();
@@ -77,7 +77,7 @@ function _bareRoomProbes() {
 // Multi-param channel: the params object is an intersection, so pin it with a
 // missing-key negative rather than a strict equality.
 function _multiParamProbes() {
-  defineRoom(boardChannel, {
+  serverRoute().room(boardChannel, {
     onJoin(_conn, ctx) {
       // Both params are present.
       expectTypeOf(ctx.params.org).toEqualTypeOf<string>();
@@ -90,7 +90,7 @@ function _multiParamProbes() {
 
 // Negatives: wrong Outgoing / wrong State shapes are rejected.
 function _negativeProbes() {
-  defineRoom(roomChannel, {
+  serverRoute().room(roomChannel, {
     presence: () => initialState,
     onMessage(conn) {
       // @ts-expect-error 'broadcast' is a wrong-kind message (not a ChatMsg)
@@ -109,7 +109,7 @@ function _negativeProbes() {
 // `onMessage` infers `(Serialize<Outgoing>, from)`, and the result exposes
 // `send`/`setPresence`/`members`/`self` (no client `broadcast`).
 function _useRoomMethodProbe() {
-  const ref = defineRoom(roomChannel, { presence: () => initialState });
+  const ref = serverRoute().room(roomChannel, { presence: () => initialState });
 
   const result = ref.useRoom({
     // key is required (the channel has a `:roomId` param) and typed.
@@ -144,7 +144,7 @@ function _useRoomMethodProbe() {
 
 // Negative: a `:param` channel makes `key` required.
 function _keyRequiredProbe() {
-  const ref = defineRoom(roomChannel, {});
+  const ref = serverRoute().room(roomChannel, {});
   // @ts-expect-error `key` is required for a channel with a `:roomId` param
   ref.useRoom({});
   // @ts-expect-error `key` must match the channel params (missing roomId)
@@ -154,7 +154,7 @@ function _keyRequiredProbe() {
 // A param-less channel makes `key` optional.
 function _keyOptionalProbe() {
   const signalChannel = defineChannel('lobby')<ChatMsg>();
-  const ref = defineRoom(signalChannel, {});
+  const ref = serverRoute().room(signalChannel, {});
   // No key needed; opts is fully optional.
   ref.useRoom();
   ref.useRoom({ onMessage: () => undefined });
@@ -169,9 +169,9 @@ function _keyOptionalProbe() {
 // Covers both the free-function `useRoom(ref, opts)` and the `ref.useRoom(opts)`
 // method form.
 function _optionsArityProbe() {
-  const boundRef = defineRoom(roomChannel, {});
+  const boundRef = serverRoute().room(roomChannel, {});
   const bareChannel = defineChannel('lobby')<ChatMsg>();
-  const bareRef = defineRoom(bareChannel, {});
+  const bareRef = serverRoute().room(bareChannel, {});
 
   // Free-function form.
   useRoom(bareRef);
@@ -197,7 +197,7 @@ function _optionsArityProbe() {
 function _dataFactoryProbe() {
   type UserData = { name: string; role: string };
   import('hono').then(() => {}); // type-only; Context import rides the define-room module
-  defineRoom(roomChannel, {
+  serverRoute().room(roomChannel, {
     // data runs at the edge with the live Context.
     data(c) {
       // c is Context (from hono)
@@ -223,10 +223,10 @@ function _dataFactoryProbe() {
   });
 }
 
-// A factory-less room defaults Data to `undefined` (parity with defineSocket),
+// A factory-less room defaults Data to `undefined` (parity with serverRoute().socket),
 // so reading conn.data is `undefined`, not an object. This is the trap-1 fix.
 function _noDataFactoryProbe() {
-  defineRoom(roomChannel, {
+  serverRoute().room(roomChannel, {
     onJoin(conn, ctx) {
       expectTypeOf(conn.data).toEqualTypeOf<Readonly<undefined>>();
       // ctx still has no c.
@@ -238,7 +238,7 @@ function _noDataFactoryProbe() {
 
 // Probe: an async data factory on a room typechecks.
 function _asyncRoomDataProbe() {
-  defineRoom(roomChannel, {
+  serverRoute().room(roomChannel, {
     data: async (c) => {
       expectTypeOf(c.req.query).toBeFunction();
       return { name: 'async-user', role: 'user' };
@@ -258,7 +258,7 @@ function _asyncRoomDataProbe() {
 // the top level and let `conn.data.profile.name = ...` type-check).
 function _deepReadonlyDataProbe() {
   type Nested = { profile: { name: string; tags: string[] } };
-  defineRoom(roomChannel, {
+  serverRoute().room(roomChannel, {
     data: (): Nested => ({ profile: { name: 'a', tags: [] } }),
     onJoin(conn) {
       expectTypeOf(conn.data).toEqualTypeOf<{
@@ -331,17 +331,17 @@ const _roomUseProbe = () => {
     await next();
   });
 
-  defineRoom(roomChannel, { use: [allScopes] });
-  defineRoom(roomChannel, { use: [loaderScoped] });
+  serverRoute().room(roomChannel, { use: [allScopes] });
+  serverRoute().room(roomChannel, { use: [loaderScoped] });
   // @ts-expect-error page-scope middleware never receives a page ctx here
-  defineRoom(roomChannel, { use: [pageScoped] });
+  serverRoute().room(roomChannel, { use: [pageScoped] });
   // @ts-expect-error action-scope middleware never receives an action ctx here
-  defineRoom(roomChannel, { use: [actionScoped] });
+  serverRoute().room(roomChannel, { use: [actionScoped] });
 };
 
 void _roomUseProbe;
 
-// Route-bound room Data default matches the bare `defineRoom` default
+// Route-bound room Data default matches the `serverRoute().room` default
 // (#318): both must default to `undefined`, not `Record<string, unknown>`.
 // A factory-less room's `conn.data` is `Readonly<undefined>`, mirroring
 // `_noDataFactoryProbe` above but through `route.room(...)`.

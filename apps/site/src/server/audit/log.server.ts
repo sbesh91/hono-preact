@@ -3,20 +3,20 @@
 // next to a route's view. The build globs everything under `src/server/**` into
 // the server bundle, so these register without a `server:` route field.
 //
-// Being route-less (bare defineLoader/defineAction, no serverRoute), they are
-// addressed by module key: the loader over the loaders RPC, the action via the
-// handler's moduleKey fallback. An action invoked from a page still runs behind
-// that page's `use` gates.
-import { defineLoader, defineAction } from 'hono-preact';
+// `serverRoute()` takes no route here: these units belong to no page, so they run
+// behind the app-level `use` and their own `use`, never a page's.
+import { serverRoute } from 'hono-preact';
 import { recentAudit } from '../../demo/audit-log.js';
+
+const shared = serverRoute();
 
 export const serverLoaders = {
   // Latest audit entries, callable from any page via its client stub.
-  recent: defineLoader(
+  recent: shared.loader(
     async (): Promise<{ entries: string[] }> => ({ entries: recentAudit() })
   ),
 };
 
 export const serverActions = {
-  record: defineAction(async (_ctx, note: unknown) => ({ recorded: note })),
+  record: shared.action(async (_ctx, note: unknown) => ({ recorded: note })),
 };

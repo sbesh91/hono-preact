@@ -47,7 +47,7 @@ export interface ComposedServerChain<S extends Scope> {
  * middleware: this function folds that one array into the loader chain AND the
  * action chain, and the handlers dispatch it with a `ServerLoaderCtx` /
  * `ServerActionCtx`. An app-level entry typed `ServerMiddleware<'page'>` would
- * be promised a `location` that the bare-action ctx does not carry.
+ * be promised a `location` that the routeless-action ctx does not carry.
  *
  * NOTE: framework-private; intended consumers are loadersHandler and
  * pageActionsHandler.
@@ -105,7 +105,7 @@ export async function composeServerChain<S extends Scope = Scope>(
  * discipline exists to prevent. Every failure therefore surfaces to the caller
  * as `{ ok: false }` for it to translate into a fail-closed response.
  *
- * This applies to route-independent (bare) units too. A bare unit gets no page
+ * This applies to routeless units too. A routeless unit gets no page
  * tier (`EMPTY_PAGE_USE`), but the app-level and unit-level layers still apply
  * to it, and a malformed entry in either is just as capable of dropping a gate.
  *

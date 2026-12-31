@@ -1,9 +1,10 @@
+import type { RoutelessBinder } from '@hono-preact/iso';
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { Hono } from 'hono';
 import {
-  defineRoom,
   defineChannel,
   defineServerMiddleware,
+  serverRoute,
 } from '@hono-preact/iso';
 import type { RoomDef, RoomEnvelope } from '@hono-preact/iso/internal';
 import {
@@ -106,9 +107,8 @@ function makeApp(
 }
 
 // A room app whose route-node `use` chain is delivered through resolvePageUse
-// (the same mechanism createServerEntry uses). The moduleKey resolves to
-// `routePath` so the route-node guard runs; the guard reads the room-key params
-// off `ctx.location.pathParams`, proving the params reach the guard chain.
+// (the same mechanism createServerEntry uses). The rooms must be bound to
+// `routePath`; the guard reads the room-key params off `ctx.location.pathParams`, proving the params reach the guard chain.
 function makeAppWithRouteNodeUse(
   rooms: Map<string, RoomDef<unknown, unknown, unknown, unknown, unknown>>,
   routePath: string,
@@ -121,8 +121,6 @@ function makeAppWithRouteNodeUse(
       registry: new Map(),
       rooms,
       resolvePageUse: (path: string) => (path === routePath ? pageUse : []),
-      resolveRoutePath: (mk: string) =>
-        mk === MODULE_KEY ? routePath : undefined,
     })
   );
   return app;
@@ -170,7 +168,7 @@ afterEach(() => {
 
 describe('buildRoomRegistry', () => {
   it('keys room defs from the serverRooms export', async () => {
-    const room = defineRoom(roomChannel, {}) as unknown as RoomDef<
+    const room = serverRoute().room(roomChannel, {}) as unknown as RoomDef<
       unknown,
       unknown,
       unknown,
@@ -207,7 +205,7 @@ describe('buildRoomRegistry', () => {
   });
 
   it('does not read rooms from serverSockets (rooms use the separate serverRooms export)', async () => {
-    const room = defineRoom(roomChannel, {}) as unknown as RoomDef<
+    const room = serverRoute().room(roomChannel, {}) as unknown as RoomDef<
       unknown,
       unknown,
       unknown,
@@ -230,9 +228,11 @@ describe('buildRoomRegistry', () => {
 
 describe('rooms-handler: fan-out over the real in-process backend', () => {
   function makeRoomRegistry(
-    handler: Parameters<typeof defineRoom>[1]
+    handler: Parameters<RoutelessBinder['room']>[1],
+    route?: '/board'
   ): Map<string, RoomDef<unknown, unknown, unknown, unknown, unknown>> {
-    const room = defineRoom(roomChannel, handler) as unknown as RoomDef<
+    const binder = route ? serverRoute(route) : serverRoute();
+    const room = binder.room(roomChannel, handler) as unknown as RoomDef<
       unknown,
       unknown,
       unknown,
@@ -719,7 +719,7 @@ describe('rooms-handler: fan-out over the real in-process backend', () => {
       await next();
     });
 
-    const rooms = makeRoomRegistry({ onJoin: onJoinSpy });
+    const rooms = makeRoomRegistry({ onJoin: onJoinSpy }, '/board');
     const app = makeAppWithRouteNodeUse(rooms, '/board', [requireRoomId]);
 
     // Send a param-less room key: a required `:roomId` is absent, so the
@@ -755,7 +755,7 @@ describe('rooms-handler: fan-out over the real in-process backend', () => {
       await next();
     });
 
-    const rooms = makeRoomRegistry({ onJoin: onJoinSpy });
+    const rooms = makeRoomRegistry({ onJoin: onJoinSpy }, '/board');
     const app = makeAppWithRouteNodeUse(rooms, '/board', [requireRoomId]);
 
     // Send roomId=demo; the guard sees it, allows, and onJoin runs.

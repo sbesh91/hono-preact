@@ -109,7 +109,7 @@ export interface SocketsHandlerOptions {
    * middle layer (outer -> inner: app-use, page-use, def.use), which is where
    * route/layout auth gates live.
    *
-   * Called with the socket's OWN owning-route PATTERN (from `resolveRoutePath`),
+   * Called with the socket's declared route PATTERN (`__routeId`),
    * not a concrete URL, so pass `pageUseResolver.byPattern` (exact key lookup),
    * NOT `byPath`: the URL fuzzy-matcher can resolve a pattern to a sibling
    * same-shaped pattern's guards (`/a/:x` vs `/a/:y`), applying the wrong route's
@@ -125,17 +125,6 @@ export interface SocketsHandlerOptions {
   resolvePageUse: (
     path: string
   ) => ReadonlyArray<unknown> | Promise<ReadonlyArray<unknown>>;
-  /**
-   * Resolve a socket's moduleKey to its owning route path so that
-   * `resolvePageUse` receives the correct path when the def carries no
-   * declared `__routeId` (bare `defineSocket`/`defineRoom`); a stamped
-   * declared pattern takes precedence. When the moduleKey is not found in the
-   * route tree (a bare `defineSocket` not attached to a route node) the
-   * resolver returns `undefined` and the handler falls back to
-   * `SOCKETS_RPC_PATH`, which matches no route pattern, so `resolvePageUse`
-   * returns `[]` and the socket gets app-use + def-use only.
-   */
-  resolveRoutePath?: (moduleKey: string) => string | undefined;
 }
 
 /**
@@ -162,8 +151,8 @@ export async function resolveGuardDenied(opts: {
    * route-BOUND socket (`serverRoute(r).socket`, `__routeId` set) passes its
    * validated route params, resolved from the `SOCKET_KEY_PARAM` wire; a
    * missing required slot denies the connection (4403) before the guard runs,
-   * so the guard never sees a partially-resolved bound socket. A COLOCATED
-   * or bare socket (no `__routeId`) has no param wire and passes `{}`.
+   * so the guard never sees a partially-resolved bound socket. A
+   * routeless socket (no `__routeId`) has no param wire and passes `{}`.
    */
   pathParams?: Record<string, string>;
 }): Promise<boolean> {
@@ -256,7 +245,7 @@ export type ResolvedConnection =
       name: string | undefined;
       denied: boolean;
       /**
-       * The socket's validated route params. `{}` for a colocated (unbound)
+       * The socket's validated route params. `{}` for a routeless
        * socket, which has no param wire; the resolved wire params for an
        * EXPLICITLY route-bound socket (`__routeId` set). Fed to both the
        * page-use guard (as `pathParams`) and the `data` edge factory's second
@@ -299,19 +288,11 @@ export async function resolveConnection(
 
   if (!def) return { kind: 'unknown' };
 
-  // The def's declared pattern (serverRoute(r).socket/.room stamps __routeId)
-  // wins when present: the boot binding guard validates it against the module
-  // mount (or the route table for src/server registry modules) before the
-  // entry serves, so the byPattern lookup cannot fail open for a bound def.
-  // The module-mount derivation is the fallback for bare defs; a bare def
-  // whose moduleKey is not in the route tree falls back to SOCKETS_RPC_PATH,
-  // which matches no route pattern, so resolvePageUse returns [] and the def
-  // gets app-use + def-use only.
-  const routePath =
-    def.__routeId ??
-    (moduleKey && opts.resolveRoutePath
-      ? (opts.resolveRoutePath(moduleKey) ?? SOCKETS_RPC_PATH)
-      : SOCKETS_RPC_PATH);
+  // A bound def runs its page's guards: the boot binding guard has validated
+  // `__routeId` against the route table, so the byPattern lookup cannot fail
+  // open. A routeless def belongs to no page. SOCKETS_RPC_PATH matches no route
+  // pattern, so it gets app-use + def-use only.
+  const routePath = def.__routeId ?? SOCKETS_RPC_PATH;
 
   // `'channel' in def` narrows `def` to a room, so the room branch carries the
   // resolved `roomKey` with no non-null assertion and the socket branch carries
@@ -354,7 +335,7 @@ export async function resolveConnection(
     return { kind: 'room', roomDef: def, roomKey, moduleKey, name, denied };
   }
 
-  // Plain socket. A bare (colocated / registry) socket has no param wire and
+  // Plain socket. A routeless socket has no param wire and
   // its guard gets `{}` (the /__sockets endpoint is query-string only). An
   // EXPLICITLY route-bound socket (serverRoute(r).socket, __routeId set) carries
   // its route params on the shared key wire, mirroring a room's channel key:

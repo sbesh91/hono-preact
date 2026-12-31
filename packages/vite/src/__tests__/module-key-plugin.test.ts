@@ -78,23 +78,3 @@ describe('moduleKeyPlugin', () => {
     expect(result?.code).toBeTypeOf('string');
   });
 });
-
-describe('moduleKeyPlugin defineLoader threading', () => {
-  it('rewrites `defineLoader(fn)` to `defineLoader(fn, { __moduleKey })`', () => {
-    const plugin = makePlugin();
-    const code = [
-      `import { defineLoader } from '@hono-preact/iso';`,
-      `const serverLoader = async () => ({});`,
-      `export default serverLoader;`,
-      `export const loader = defineLoader(serverLoader);`,
-    ].join('\n');
-    const result = plugin.transform.call(
-      {} as any,
-      code,
-      '/Users/me/repo/src/pages/movies.server.ts'
-    );
-    expect(result?.code).toContain(
-      'defineLoader(serverLoader, { __moduleKey: "src/pages/movies" })'
-    );
-  });
-});

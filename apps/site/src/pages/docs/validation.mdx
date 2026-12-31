@@ -6,7 +6,7 @@ The framework integrates with the [Standard Schema](https://standardschema.dev) 
 
 Validation covers four payload surfaces:
 
-- **Action payloads** via `defineAction(fn, { input })`: server-enforced; the handler receives the schema's output type.
+- **Action payloads** via `serverRoute(path).action(fn, { input })`: server-enforced; the handler receives the schema's output type.
 - **Forms and `mutate` calls** via `useAction(stub, { schema })`: opt-in client pre-validation before the request.
 - **Loader search params** via `serverRoute(path).loader(fn, { searchSchema })`: validates and coerces `ctx.location.searchParams`.
 - **Loader route params** via `serverRoute(path).loader(fn, { paramsSchema })`: validates and coerces `ctx.location.pathParams`.
@@ -17,11 +17,11 @@ Validation covers four payload surfaces:
 
 ## Action validation
 
-Pass `input` to `defineAction` to attach a schema. On the server, the framework runs the schema before calling your handler; if validation fails the handler never runs and the action returns a `deny(422)` with the issues embedded in `deny.data`. On success the handler receives the schema's output type (coercion is visible).
+Pass `input` in an action's options to attach a schema. On the server, the framework runs the schema before calling your handler; if validation fails the handler never runs and the action returns a `deny(422)` with the issues embedded in `deny.data`. On success the handler receives the schema's output type (coercion is visible).
 
 ```ts
 // tasks.server.ts
-import { defineAction } from 'hono-preact';
+import { serverRoute } from 'hono-preact';
 import { z } from 'zod';
 
 const NewTask = z.object({
@@ -30,7 +30,7 @@ const NewTask = z.object({
 });
 
 export const serverActions = {
-  createTask: defineAction(
+  createTask: serverRoute('/tasks').action(
     async (_ctx, payload) => {
       // payload: { title: string; priority: 'urgent' | 'high' | 'medium' | 'low' }
       const task = await db.tasks.create(payload);
@@ -89,11 +89,11 @@ export const NewTaskSchema = z.object({
 
 ```ts
 // tasks.server.ts
-import { defineAction } from 'hono-preact';
+import { serverRoute } from 'hono-preact';
 import { NewTaskSchema } from './tasks.schema.js';
 
 export const serverActions = {
-  createTask: defineAction(
+  createTask: serverRoute('/tasks').action(
     async (_ctx, payload) => {
       const task = await db.tasks.create(payload);
       return { id: task.id };
@@ -346,7 +346,7 @@ The loader's `ctx.location.searchParams` and `ctx.location.pathParams` types nar
 
 Understanding when validation runs clarifies what each layer of the stack receives.
 
-**Handlers receive coerced output.** A declared `input` (on `defineAction`) or `searchSchema`/`paramsSchema` (on `serverRoute(path).loader`) is validated and coerced before the handler runs. The handler receives the schema's output type, so coercions (like `z.coerce.number()`) are already applied by the time your code sees the value.
+**Handlers receive coerced output.** A declared `input` (on `serverRoute(path).action`) or `searchSchema`/`paramsSchema` (on `serverRoute(path).loader`) is validated and coerced before the handler runs. The handler receives the schema's output type, so coercions (like `z.coerce.number()`) are already applied by the time your code sees the value.
 
 **Middleware and observers see the raw payload.** Auth guards, page-use middleware, and stream observers all run earlier in the request pipeline, before the validation step. They receive the raw, pre-validation payload or params, not the coerced values. If a middleware needs a typed value (for example, a numeric id), it should coerce that field itself. This ordering is intentional: auth gates reject unauthenticated requests before any validation work happens, so a malformed payload never reaches guarded logic.
 
@@ -356,7 +356,7 @@ A future option to configure validation position in the middleware chain is trac
 
 ## API reference
 
-### `defineAction(fn, { input })`
+### `serverRoute(id).action(fn, { input })`
 
 | Option  | Type               | Description                                                                                                                                          |
 | ------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -432,4 +432,4 @@ To infer the input or output type of a schema, use `StandardSchemaV1.InferInput<
 ## Related
 
 - [Server Actions](/docs/actions): defining and calling actions
-- [Server Loaders](/docs/loaders): typed data fetching with `defineLoader`
+- [Server Loaders](/docs/loaders): typed data fetching with `serverRoute(path).loader`

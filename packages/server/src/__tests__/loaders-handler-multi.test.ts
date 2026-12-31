@@ -4,7 +4,7 @@ import { loadersHandler } from '../loaders-handler.js';
 import { makeLoaderRef } from '@hono-preact/iso/internal';
 
 // The handler hands a route-bound loader ctx; these fixtures are plain
-// functions rather than `defineLoader` refs, so they name the one field they
+// functions rather than `serverRoute().loader` refs, so they name the one field they
 // read instead of inferring it.
 type LooseLoaderCtx = {
   location: { pathParams: Record<string, string> };
@@ -126,8 +126,8 @@ describe('loadersHandler: serverLoaders dispatch', () => {
     expect(res.status).toBe(400);
   });
 
-  it('dispatches when serverLoaders entries are LoaderRef objects from defineLoader', async () => {
-    // Real user code wraps loaders in `defineLoader(fn)` so they carry
+  it('dispatches when serverLoaders entries are LoaderRef objects from serverRoute().loader', async () => {
+    // Real user code wraps loaders in `serverRoute().loader(fn)` so they carry
     // moduleKey/cache/etc. The handler must unwrap `.fn` from the ref to
     // get the callable; otherwise every reload via `/__loaders` returns
     // 404 with "Loader 'module::name' not found".

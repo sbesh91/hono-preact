@@ -4,7 +4,8 @@
 
 ## Mental model (read first)
 
-- Mutations are `defineAction`s in the colocated `*.server.ts`, not ad-hoc POST handlers.
+- Mutations are `serverRoute('/path').action(fn)`s in the colocated `*.server.ts`, where `/path`
+  is the page's route in `src/routes.ts`. They are not ad-hoc POST handlers.
 - A `<Form>` submits to the action and works without JavaScript (progressive enhancement);
   client JS enhances it but is not required for it to function.
 - The action returns a value on success and throws `redirect(...)` or `deny(...)` to end
@@ -16,10 +17,10 @@
 1. Add the action to `src/pages/<name>.server.ts` alongside any loaders:
 
    ```ts file=src/pages/signup.server.ts
-   import { defineAction, redirect } from 'hono-preact';
+   import { redirect, serverRoute } from 'hono-preact';
 
    export const serverActions = {
-     default: defineAction<{ email: string }, { ok: true }>(async (ctx, input) => {
+     default: serverRoute('/signup').action<{ email: string }, { ok: true }>(async (ctx, input) => {
        const email = (input.email ?? '').trim().toLowerCase();
        if (!email.includes('@')) throw new Error('a valid email is required');
        // ...persist using ctx.c...
@@ -33,8 +34,28 @@
    parsed form body. To refuse, throw `deny(403, 'message')` (import `deny` from
    `hono-preact`).
 
-2. Nothing to wire in `src/routes.ts`: the colocated `<name>.server.ts` is discovered
-   automatically from the view file's name (see `add-a-loader.md`, step 2).
+2. Make sure the page has a route in `src/routes.ts`. `serverRoute('/signup')` is a type
+   error until it does:
+
+   ```ts file=src/routes.ts
+   import { defineRoutes } from 'hono-preact';
+
+   const routeTree = [
+     { path: '/', view: () => import('./pages/home.js') },
+     { path: '/signup', view: () => import('./pages/signup.js') },
+   ] as const;
+
+   export default defineRoutes(routeTree);
+
+   declare module 'hono-preact' {
+     interface RegisteredRoutes {
+       tree: typeof routeTree;
+     }
+   }
+   ```
+
+   The colocated `<name>.server.ts` is discovered automatically from the view file's name
+   (see `add-a-loader.md`, step 2).
 
 3. Render a `<Form>` wired to the action, reading its status and result, in
    `src/pages/<name>.tsx`:
@@ -45,7 +66,7 @@
 
    const action = serverActions.default;
 
-   export function SignupForm() {
+   export default function SignupForm() {
      const status = useFormStatus(action);
      const result = useActionResult(action);
      const error =
@@ -88,8 +109,8 @@
 
 ## Common mistakes
 
-- Hand-rolling a POST route instead of `defineAction`. You lose the typed payload, the
-  envelope, and progressive enhancement.
+- Hand-rolling a POST route instead of `serverRoute('/path').action(fn)`. You lose the
+  typed payload, the envelope, and progressive enhancement.
 - Reading a raw `Response`. Read the outcome via `useActionResult()`, which returns a
   signal: `result.value?.kind` is `'success' | 'deny' | 'error'`.
 - Relying on client JS for the form to work at all. It must function without JS; only the

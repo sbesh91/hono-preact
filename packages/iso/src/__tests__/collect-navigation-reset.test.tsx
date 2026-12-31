@@ -9,9 +9,10 @@
 // mode.initial` on every subscribe. The two streaming modes disagreed, which is
 // the recurring shape of defects in this data layer: one branch carries a reset
 // the other does not.
+import { serverRoute } from '../server-route.js';
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, cleanup, waitFor } from '@testing-library/preact';
-import { defineLoader } from '../define-loader.js';
+
 import { useLoaderRunner } from '../internal/use-loader-runner.js';
 import { resolveLoaderMode } from '../internal/loader-mode.js';
 import type { RouteLocation } from '@hono-preact/iso/internal/router';
@@ -26,7 +27,7 @@ describe('a collect host that navigates to a new target', () => {
   it('drops the previous location’s retained chunks', async () => {
     // Never ends, and yields only for the first location, so a retained chunk
     // from AAPL would sit on screen forever under the defect.
-    const ref = defineLoader<string>(async function* (ctx) {
+    const ref = serverRoute().loader<string>(async function* (ctx) {
       const path = (ctx as unknown as { location?: { path?: string } }).location
         ?.path;
       if (path === '/stock/AAPL') yield 'AAPL-1';
@@ -69,7 +70,7 @@ describe('a streaming host whose connecting stream is interrupted by a navigatio
   /** A streaming loader whose Nth call yields once `release[N]` is called. */
   function gatedStream() {
     const release: Array<(chunk: string) => void> = [];
-    const ref = defineLoader<string>(async function* () {
+    const ref = serverRoute().loader<string>(async function* () {
       yield await new Promise<string>((r) => {
         release.push(r);
       });

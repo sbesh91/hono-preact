@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
+import { serverRoute } from '../../server-route.js';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, cleanup, waitFor } from '@testing-library/preact';
-import { defineLoader } from '../../define-loader.js';
+
 import { env } from '../../is-browser.js';
 import { getPreloadedDeny } from '../preload.js';
 
@@ -45,7 +46,7 @@ describe('LoaderHost client coldError re-wrap (hydration parity for a baked deny
       message: 'gone',
     });
     const fn = vi.fn(() => Promise.resolve({ ok: true }));
-    const ref = defineLoader<{ ok: boolean }>(fn);
+    const ref = serverRoute().loader<{ ok: boolean }>(fn);
     const View = ref.View(() => <div>ok</div>, {
       errorFallback: (e: Error) => <p class="fb">{e.message}</p>,
     });
@@ -65,7 +66,7 @@ describe('LoaderHost client coldError re-wrap (hydration parity for a baked deny
   it('regression: a pure client-nav coldError (a real failed fetch, no baked marker) renders the fallback bare, with NO data-loader-deny wrapper', async () => {
     // Default mock: getPreloadedDeny returns { present: false } (no seed).
     const fn = vi.fn(() => Promise.reject(new Error('boom')));
-    const ref = defineLoader<{ ok: boolean }>(fn);
+    const ref = serverRoute().loader<{ ok: boolean }>(fn);
     const View = ref.View(() => <div>ok</div>, {
       errorFallback: (e: Error) => <p class="fb">{e.message}</p>,
     });

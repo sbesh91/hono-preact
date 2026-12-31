@@ -118,9 +118,8 @@ export {
   type StoredActionResult,
 } from './internal/action-result-store.js';
 
-// Route-binding helper: exported here (not from the main surface) for tests
-// and framework internals that need to create route-bound refs directly
-// without going through the `serverRoute(r).loader/.socket/.room(fn)` public APIs.
+// Loader and action constructors that take the options the framework sets (module
+// key, name, route), for tests and framework internals.
 export {
   _defineRouteLoader,
   makeLoaderRef,
@@ -128,8 +127,6 @@ export {
   type InternalLoaderRef,
 } from './define-loader.js';
 export { makeActionRef } from './action.js';
-export { _defineRouteSocket } from './define-socket.js';
-export { _defineRouteRoom } from './define-room.js';
 
 // Middleware dispatcher + observer fanout. Internal-stability subpath.
 export {

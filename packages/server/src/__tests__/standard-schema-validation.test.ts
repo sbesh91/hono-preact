@@ -4,7 +4,7 @@ import { h } from 'preact';
 import { z } from 'zod';
 import { pageActionsHandler } from '../page-actions-handler.js';
 import { loadersHandler } from '../loaders-handler.js';
-import { defineAction } from '@hono-preact/iso';
+import { serverRoute } from '@hono-preact/iso';
 import { _defineRouteLoader } from '@hono-preact/iso/internal';
 import { VALIDATION_ISSUES_KEY } from '@hono-preact/iso/internal/runtime';
 
@@ -30,7 +30,7 @@ describe('Standard Schema end-to-end (Zod)', () => {
         ok: payload.count,
       })
     );
-    const create = defineAction(fn, { input: NewTask });
+    const create = serverRoute().action(fn, { input: NewTask });
     const resolverByPath = async () =>
       new Map([
         [

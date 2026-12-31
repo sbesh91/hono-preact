@@ -45,7 +45,6 @@ export type {
 } from './infer.js';
 
 // Server bindings.
-export { defineLoader } from './define-loader.js';
 export type {
   LoaderRef,
   AnyLoaderRef,
@@ -56,7 +55,7 @@ export type {
   StreamState,
 } from './define-loader.js';
 export { serverRoute, liveStream } from './server-route.js';
-export type { RouteBinder } from './server-route.js';
+export type { RouteBinder, RoutelessBinder } from './server-route.js';
 
 // Status-first narrowing over a LoaderState/StreamState.
 export { match } from './loader-state.js';
@@ -70,7 +69,7 @@ export type {
   CallLoaderOptions,
   CallStreamOptions,
 } from './server-caller.js';
-export { defineAction, useAction, TimeoutError } from './action.js';
+export { useAction, TimeoutError } from './action.js';
 export type {
   ActionRef,
   UseActionOptions,
@@ -117,7 +116,6 @@ export { publish } from './pubsub.js';
 export { eventStream } from './event-stream.js';
 
 // Duplex WebSocket sockets.
-export { defineSocket } from './define-socket.js';
 export type {
   SocketRef,
   SocketHandler,
@@ -135,7 +133,6 @@ export type {
 export { upgradeWebSocket } from './upgrade-websocket.js';
 
 // Broadcasting rooms (a duplex socket bound to a typed channel + presence).
-export { defineRoom } from './define-room.js';
 export type { RoomRef, RoomHandler, RoomConnection } from './define-room.js';
 export { useRoom } from './use-room.js';
 export type { UseRoomOptions, UseRoomArgs, UseRoomResult } from './use-room.js';

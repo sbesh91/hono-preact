@@ -19,6 +19,7 @@
 // `.map()` re-invokes the row on every membership change, so the ref is what
 // makes "taken once, held across the mutation" true -- and it is exactly the
 // discipline a reader following the docs applies.
+import { serverRoute } from '../../server-route.js';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, act, cleanup } from '@testing-library/preact';
 import { useRef } from 'preact/hooks';
@@ -26,7 +27,7 @@ import { effect } from '@preact/signals';
 import { createSignalRoster } from '../roster-signal.js';
 import type { PresenceMember } from '../room-envelope.js';
 import { defineChannel } from '../../define-channel.js';
-import { defineRoom } from '../../define-room.js';
+
 import { useRoom } from '../../use-room.js';
 import { FORM_MODULE_FIELD, FORM_ROOM_FIELD } from '../contract.js';
 
@@ -59,7 +60,7 @@ class FakeWS {
 
 const channel = defineChannel('demo')<{ x: number }>();
 const room = {
-  ...defineRoom(channel, { presence: () => ({ x: 0 }) }),
+  ...serverRoute().room(channel, { presence: () => ({ x: 0 }) }),
   [FORM_MODULE_FIELD]: 'pages/demo.server',
   [FORM_ROOM_FIELD]: 'demo',
 };

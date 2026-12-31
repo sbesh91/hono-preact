@@ -1,7 +1,7 @@
-import { defineLoader } from 'hono-preact';
+import { serverRoute } from 'hono-preact';
 
 export const serverLoaders = {
-  default: defineLoader(async () => ({
+  default: serverRoute('/').loader(async () => ({
     message: 'Hello from your hono-preact app!',
     renderedAt: new Date().toISOString(),
   })),

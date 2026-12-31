@@ -1,5 +1,5 @@
 // Schema type-level tests: schemas live on serverRoute(r).loader only.
-// Bare defineLoader has no location in ctx, so searchSchema/paramsSchema
+// serverRoute().loader has no location in ctx, so searchSchema/paramsSchema
 // are not accepted there.
 import { expectTypeOf } from 'vitest';
 import type { StandardSchemaV1 } from '@standard-schema/spec';

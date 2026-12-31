@@ -2,10 +2,10 @@ import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
 import {
   defineApp,
-  defineLoader,
   defineServerMiddleware,
   redirect,
   deny,
+  serverRoute,
 } from '@hono-preact/iso';
 import {
   Loader,
@@ -77,7 +77,7 @@ describe('a publishing streamed document is not shared-cacheable either', () => 
     pathParams: {},
     searchParams: {},
   } as unknown as RouteLocation;
-  const streaming = defineLoader<{ count: number }>(async function* () {
+  const streaming = serverRoute().loader<{ count: number }>(async function* () {
     yield { count: 1 };
     yield { count: 2 };
   });

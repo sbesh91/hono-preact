@@ -4,8 +4,9 @@ import { BrowserFrame, Region, Wire, Lane } from '../scroll/primitives.js';
 import { Code } from '../scroll/code.js';
 
 // Real framework snippet (a streaming async-generator loader + its live View).
-const FEED_SNIPPET = `export const serverLoaders = {
-  feed: defineLoader(async function* ({ signal }) {
+const FEED_SNIPPET = `const route = serverRoute('/feed');
+export const serverLoaders = {
+  feed: route.loader(async function* ({ signal }) {
     while (!signal.aborted) yield await snapshot();
   }),
 };

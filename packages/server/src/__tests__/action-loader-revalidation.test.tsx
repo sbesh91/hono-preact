@@ -12,7 +12,7 @@ import {
   LocationProvider,
   type RouteLocation,
 } from '@hono-preact/iso/internal/router';
-import { defineAction, useAction, type ActionRef } from '@hono-preact/iso';
+import { useAction, type ActionRef, serverRoute } from '@hono-preact/iso';
 import { env } from '@hono-preact/iso/internal/runtime';
 import { Loader, makeLoaderRef } from '@hono-preact/iso/internal';
 import { loadersHandler } from '../loaders-handler.js';
@@ -51,7 +51,7 @@ describe('action -> loader revalidation (end-to-end through real handlers)', () 
       { __moduleKey: 'pages/items', __loaderName: 'default' }
     );
 
-    const increment = defineAction<void, { ok: true }>(async () => {
+    const increment = serverRoute().action<void, { ok: true }>(async () => {
       serverCount += 1;
       return { ok: true };
     });

@@ -101,9 +101,9 @@ describe('serverLoaderValidationPlugin', () => {
 
   it('rejects a *.server.* file with default + serverActions named export', () => {
     const code = [
-      "import { defineAction } from '@hono-preact/iso';",
+      "import { serverRoute } from '@hono-preact/iso';",
       'export const serverActions = {',
-      '  create: defineAction(async (_ctx, payload) => ({ ok: true })),',
+      '  create: serverRoute().action(async (_ctx, payload) => ({ ok: true })),',
       '};',
       'export default async function serverLoader() { return {}; }',
     ].join('\n');
@@ -113,9 +113,9 @@ describe('serverLoaderValidationPlugin', () => {
 
   it('passes a *.server.* file with only serverActions (no default export)', () => {
     const code = [
-      "import { defineAction } from '@hono-preact/iso';",
+      "import { serverRoute } from '@hono-preact/iso';",
       'export const serverActions = {',
-      '  create: defineAction(async (_ctx, payload) => ({ ok: true })),',
+      '  create: serverRoute().action(async (_ctx, payload) => ({ ok: true })),',
       '};',
     ].join('\n');
     const { error } = transform(code, 'movies.server.ts');
@@ -193,9 +193,9 @@ describe('serverLoaderValidationPlugin', () => {
   describe('serverLoaders named export', () => {
     it('passes a *.server.* file with only serverLoaders (no default export)', () => {
       const code = [
-        "import { defineLoader } from '@hono-preact/iso';",
+        "import { serverRoute } from '@hono-preact/iso';",
         'const serverLoader = async () => ({});',
-        'export const serverLoaders = { default: defineLoader(serverLoader) };',
+        'export const serverLoaders = { default: serverRoute().loader(serverLoader) };',
       ].join('\n');
       const { error } = transform(code, 'movies.server.ts');
       expect(error).toBeNull();
@@ -203,10 +203,10 @@ describe('serverLoaderValidationPlugin', () => {
 
     it('passes a *.server.* file with serverLoaders + serverActions', () => {
       const code = [
-        "import { defineLoader, defineAction } from '@hono-preact/iso';",
+        "import { serverRoute } from '@hono-preact/iso';",
         'const serverLoader = async () => ({});',
-        'export const serverLoaders = { default: defineLoader(serverLoader) };',
-        'export const serverActions = { foo: defineAction(async () => ({ ok: true })) };',
+        'export const serverLoaders = { default: serverRoute().loader(serverLoader) };',
+        'export const serverActions = { foo: serverRoute().action(async () => ({ ok: true })) };',
       ].join('\n');
       const { error } = transform(code, 'movies.server.ts');
       expect(error).toBeNull();
@@ -216,8 +216,8 @@ describe('serverLoaderValidationPlugin', () => {
   describe('serverSockets named export', () => {
     it('passes a *.server.* file with only serverSockets (no default export)', () => {
       const code = [
-        "import { defineSocket } from '@hono-preact/iso';",
-        'export const serverSockets = { chat: defineSocket({}) };',
+        "import { serverRoute } from '@hono-preact/iso';",
+        'export const serverSockets = { chat: serverRoute().socket({}) };',
       ].join('\n');
       const { error } = transform(code, 'movies.server.ts');
       expect(error).toBeNull();
@@ -273,7 +273,7 @@ describe('serverLoaderValidationPlugin', () => {
     it('rejects legacy "loader" named export (use serverLoaders instead)', () => {
       const code = [
         'export const serverLoaders = {};',
-        'export const loader = defineLoader(serverLoader);',
+        'export const loader = serverRoute().loader(serverLoader);',
       ].join('\n');
       const { error } = transform(code, 'movies.server.ts');
       expect(error).toContain('found: loader');

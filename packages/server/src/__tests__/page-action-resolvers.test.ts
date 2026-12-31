@@ -189,9 +189,9 @@ describe('makePageActionResolvers', () => {
     expect(present.get('remove')?.use).toEqual([guard]);
   });
 
-  it('reads the input schema off a defineAction value into the entry', async () => {
+  it('reads the input schema off a serverRoute().action value into the entry', async () => {
     // Build a fake server module whose serverActions carries a fn with a
-    // non-enumerable `input` (as defineAction attaches it).
+    // non-enumerable `input` (as serverRoute().action attaches it).
     const schema = {
       '~standard': {
         version: 1,

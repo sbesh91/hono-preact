@@ -12,12 +12,12 @@ A streaming loader is an `async function*` that yields `T` and receives a `Loade
 
 ```ts
 // src/pages/dashboard.server.ts
-import { defineLoader, type LoaderCtx } from 'hono-preact';
+import { serverRoute, type LoaderCtx } from 'hono-preact';
 
 export type Snapshot = { count: number; load: number };
 
 export const serverLoaders = {
-  default: defineLoader(async function* (
+  default: serverRoute('/dashboard').loader(async function* (
     ctx: LoaderCtx
   ): AsyncGenerator<Snapshot> {
     while (!ctx.signal.aborted) {
@@ -169,7 +169,7 @@ The framework aborts `ctx.signal` when the client disconnects (server side) or w
 
 ```ts
 const serverLoaders = {
-  feed: defineLoader(async function* (ctx) {
+  feed: serverRoute('/dashboard').loader(async function* (ctx) {
     const res = await fetch('https://api.example.com/feed', {
       signal: ctx.signal,
     });
@@ -184,16 +184,19 @@ Polling loops should check `ctx.signal.aborted` at the top of each iteration (as
 
 ## Streaming actions
 
-An action can be a streaming generator that yields progress chunks and returns a final result. The type parameters on `defineAction` follow the generator's shapes automatically.
+An action can be a streaming generator that yields progress chunks and returns a final result. The action's type parameters follow the generator's shapes automatically.
 
 ### Author shape
 
 ```ts
 // src/pages/watched.server.ts
-import { defineAction } from 'hono-preact';
+import { serverRoute } from 'hono-preact';
 
 export const serverActions = {
-  bulkImport: defineAction(async function* (ctx, payload: { count: number }) {
+  bulkImport: serverRoute('/dashboard').action(async function* (
+    ctx,
+    payload: { count: number }
+  ) {
     for (let i = 0; i < payload.count; i++) {
       if (ctx.signal.aborted) return { imported: i };
       await processItem(i);

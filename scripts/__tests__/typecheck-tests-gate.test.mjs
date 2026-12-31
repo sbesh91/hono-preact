@@ -34,7 +34,7 @@ const ROOT = resolve(import.meta.dirname, '../..');
 // each fixture's `resolve.alias`) had no tsc equivalent. `compilerOptions.paths`
 // is that equivalent, so a fixture belongs in some program like any other test
 // source. The exemption was not free: `packages/vite`'s params fixture was the
-// only thing exercising a real `defineLoader`/`StandaloneOpts` mismatch, and
+// only thing exercising a real loader-options mismatch, and
 // nothing could report it while the fixture sat outside every program.
 //
 // Both layouts are covered on purpose. Most packages keep tests under

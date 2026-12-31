@@ -23,8 +23,8 @@ const ALREADY_KEYED = new RegExp(
 
 /**
  * Transforms `.server.*` files to inject a stable module-level
- * `__moduleKey` export and to thread that key into `defineLoader` and
- * `defineAction` calls (the latter also carrying the action name, so the
+ * `__moduleKey` export and to thread that key into `.loader(...)` and
+ * `.action(...)` calls (the latter also carrying the action name, so the
  * SSR-rendered `<Form>` emits real `__module`/`__action` hidden inputs).
  * The key is path-derived (see `deriveModuleKey`), so it survives builds
  * and HMR, and is unique per file.
@@ -57,9 +57,6 @@ export function moduleKeyPlugin(): Plugin {
         `export const ${MODULE_KEY_EXPORT} = ${JSON.stringify(key)};\n`
       );
 
-      // Walk the AST for top-level CallExpressions whose callee is the
-      // identifier `defineLoader` and which have exactly one argument.
-      // Rewrite to `defineLoader(<arg>, { __moduleKey: '<key>' })`.
       let ast;
       try {
         ast = parse(code, {
@@ -108,30 +105,13 @@ export function moduleKeyPlugin(): Plugin {
         s.appendRight(insertAt, mergeText);
       };
 
-      // Rewrite a defineLoader call to include __moduleKey and, when inside a
-      // serverLoaders object, __loaderName.
-      const visitCallWithName = (
-        node: CallExpression,
-        loaderName: string | undefined
-      ) => {
-        const namePartAfter = loaderName
-          ? `, ${LOADER_NAME_OPTION}: ${JSON.stringify(loaderName)}`
-          : '';
-        const namePartBefore = loaderName
-          ? `${LOADER_NAME_OPTION}: ${JSON.stringify(loaderName)}, `
-          : '';
-        injectTrailingOpts(
-          node,
-          isLoaderCall,
-          `, { ${MODULE_KEY_EXPORT}: ${JSON.stringify(key)}${namePartAfter} }`,
-          `${MODULE_KEY_EXPORT}: ${JSON.stringify(key)}, ${namePartBefore}`
-        );
+      // Rewrite a `.loader(...)` call to include __moduleKey and __loaderName.
+      const visitLoaderCall = (node: CallExpression, loaderName: string) => {
+        const keys = `${MODULE_KEY_EXPORT}: ${JSON.stringify(key)}, ${LOADER_NAME_OPTION}: ${JSON.stringify(loaderName)}`;
+        injectTrailingOpts(node, isLoaderCall, `, { ${keys} }`, `${keys}, `);
       };
 
-      // Rewrite a defineAction call (or the route.action(...) member form) to
-      // include __module + __action. Unlike a loader name, the action name is
-      // always present (it is the serverActions property key), so both fields
-      // are always threaded. This is what makes the SSR-side action ref carry
+      // Rewrite an `.action(...)` call to include __module + __action. This is what makes the SSR-side action ref carry
       // the identity <Form> renders into its hidden __module/__action inputs, so
       // a no-JS or pre-hydration native POST reaches the right action.
       const visitActionCall = (node: CallExpression, actionName: string) => {
@@ -141,32 +121,12 @@ export function moduleKeyPlugin(): Plugin {
 
       // Walk serverLoaders entries via the shared parser, then mutate each call.
       for (const entry of parseServerLoaders(ast.program)) {
-        visitCallWithName(entry.call, entry.name);
+        visitLoaderCall(entry.call, entry.name);
       }
 
       // Walk serverActions entries via the shared parser, then mutate each call.
       for (const entry of parseServerActions(ast.program)) {
         visitActionCall(entry.call, entry.name);
-      }
-
-      // Top-level fallthrough: legacy `export const loader = defineLoader(...)`
-      // (single-loader path). defineLoader is overwhelmingly used at module
-      // scope; we don't recurse into nested function bodies to keep the plugin cheap.
-      for (const stmt of ast.program.body) {
-        if (
-          stmt.type === 'ExportNamedDeclaration' &&
-          stmt.declaration?.type === 'VariableDeclaration'
-        ) {
-          for (const decl of stmt.declaration.declarations) {
-            if (
-              decl.id.type === 'Identifier' &&
-              decl.id.name !== 'serverLoaders' &&
-              decl.init?.type === 'CallExpression'
-            ) {
-              visitCallWithName(decl.init, undefined);
-            }
-          }
-        }
       }
 
       return { code: s.toString(), map: s.generateMap({ hires: true }) };

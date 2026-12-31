@@ -5,10 +5,10 @@
 // `LoaderRef<T, false>` (single-value `.View`, `useData()`, `Boundary`).
 // `{ live: true }` is a runtime SSR flag only; it no longer controls the type
 // discriminant. Misusing the wrong form is a compile error.
+import { serverRoute } from '../server-route.js';
 import { expectTypeOf } from 'vitest';
 import type { ReadonlySignal } from '@preact/signals';
 import {
-  defineLoader,
   type LoaderRef,
   type LoaderState,
   type StreamState,
@@ -21,7 +21,7 @@ async function* gen(): AsyncGenerator<number, void, unknown> {
 // A streaming loader (generator fn): accumulating form only.
 // `{ live: true }` adds the SSR opt-out; the type discriminant comes from `gen`.
 function _liveProbes() {
-  const live = defineLoader<number>(gen, { live: true });
+  const live = serverRoute().loader<number>(gen, { live: true });
 
   // The accumulating form type-checks; the render arg is the `StreamState<Acc>`
   // union, whose data-carrying arms expose the caller's Acc.
@@ -66,7 +66,9 @@ function _liveProbes() {
 
 // A single-value loader (Promise fn): single-value form only.
 function _staticProbes() {
-  const stat = defineLoader<{ at: Date }>(async () => ({ at: new Date() }));
+  const stat = serverRoute().loader<{ at: Date }>(async () => ({
+    at: new Date(),
+  }));
 
   // The single-value form type-checks; the render arg is the discriminated
   // `LoaderState<Serialize<T>>`, whose data arms expose the wire shape.

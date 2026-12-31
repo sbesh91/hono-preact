@@ -14,9 +14,10 @@
 // stream re-baselines it against a NEW empty `initial` that is no longer the
 // accumulator being folded. `check` then early-returns forever and a reducer
 // that corrupts `initial` runs undetected from that point on.
+import { serverRoute } from '../server-route.js';
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, cleanup, waitFor } from '@testing-library/preact';
-import { defineLoader } from '../define-loader.js';
+
 import { useLoaderRunner } from '../internal/use-loader-runner.js';
 import { resolveLoaderMode } from '../internal/loader-mode.js';
 
@@ -28,7 +29,7 @@ describe('a fold host whose `accumulate` is authored inline', () => {
   it('still rejects a reducer that mutates `initial`, past the first chunk', async () => {
     // Streams several chunks, so the guard has to survive the re-renders the
     // chunks themselves cause.
-    const ref = defineLoader(async function* () {
+    const ref = serverRoute().loader(async function* () {
       yield 1;
       yield 2;
       yield 3;
@@ -75,7 +76,7 @@ describe('a fold host whose inline `reduce` closes over changing props', () => {
     // reached through a ref rather than captured. Pinning the whole mode
     // (including `reduce`) would leave this folding with `mult` as of mount.
     let push!: (n: number) => void;
-    const ref = defineLoader(async function* () {
+    const ref = serverRoute().loader(async function* () {
       yield await new Promise<number>((r) => {
         push = r;
       });

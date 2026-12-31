@@ -17,22 +17,22 @@ function transform(
 }
 
 describe('moduleKeyPlugin: serverActions walking', () => {
-  it('injects __module + __action into each defineAction call inside serverActions', () => {
+  it('injects __module + __action into each action call inside serverActions', () => {
     const code = `
-      import { defineAction } from '@hono-preact/iso';
+      import { serverRoute } from '@hono-preact/iso';
       const schema = {};
       export const serverActions = {
-        login: defineAction(async () => ({}), { input: schema }),
-        logout: defineAction(async () => ({})),
+        login: serverRoute().action(async () => ({}), { input: schema }),
+        logout: serverRoute().action(async () => ({})),
       };
     `;
     const out =
       transform(code, '/Users/me/repo/src/pages/auth.server.ts') ?? '';
-    // 2-arg defineAction(fn, opts): keys MERGED into the existing opts object.
+    // 2-arg .action(fn, opts): keys MERGED into the existing opts object.
     expect(out).toContain('__module: "src/pages/auth", __action: "login"');
     // The existing opts survive the merge.
     expect(out).toContain('input: schema');
-    // 1-arg defineAction(fn): opts APPENDED after the fn.
+    // 1-arg .action(fn): opts APPENDED after the fn.
     expect(out).toContain('__module: "src/pages/auth", __action: "logout"');
   });
 
@@ -61,12 +61,12 @@ describe('moduleKeyPlugin: serverActions walking', () => {
 
   it('threads both loaders and actions in a mixed .server file', () => {
     const code = `
-      import { defineLoader, defineAction } from '@hono-preact/iso';
+      import { serverRoute } from '@hono-preact/iso';
       export const serverLoaders = {
-        summary: defineLoader(async () => ({})),
+        summary: serverRoute().loader(async () => ({})),
       };
       export const serverActions = {
-        save: defineAction(async () => ({})),
+        save: serverRoute().action(async () => ({})),
       };
     `;
     const out =
@@ -82,9 +82,9 @@ describe('moduleKeyPlugin: serverActions walking', () => {
     // __module/__action threading, or its SSR <Form> would regress to empty
     // hidden fields.
     const code = `
-      import { defineAction } from '@hono-preact/iso';
+      import { serverRoute } from '@hono-preact/iso';
       export const serverActions = {
-        'sign-up': defineAction(async () => ({})),
+        'sign-up': serverRoute().action(async () => ({})),
       };
     `;
     const out =
@@ -94,12 +94,12 @@ describe('moduleKeyPlugin: serverActions walking', () => {
 
   it('skips spread and non-call members of serverActions', () => {
     const code = `
-      import { defineAction } from '@hono-preact/iso';
+      import { serverRoute } from '@hono-preact/iso';
       const base = {};
       export const serverActions = {
         ...base,
         notAnAction: 42,
-        real: defineAction(async () => ({})),
+        real: serverRoute().action(async () => ({})),
       };
     `;
     const out = transform(code, '/Users/me/repo/src/pages/x.server.ts') ?? '';
@@ -110,9 +110,9 @@ describe('moduleKeyPlugin: serverActions walking', () => {
 
   it('does not double-inject on an already-keyed re-transform (HMR guard)', () => {
     const code = `
-      import { defineAction } from '@hono-preact/iso';
+      import { serverRoute } from '@hono-preact/iso';
       export const serverActions = {
-        save: defineAction(async () => ({})),
+        save: serverRoute().action(async () => ({})),
       };
     `;
     const id = '/Users/me/repo/src/pages/y.server.ts';

@@ -3,7 +3,6 @@ import { Hono } from 'hono';
 import type { ComponentChildren } from 'preact';
 import {
   defineApp,
-  defineLoader,
   defineRoutes,
   defineServerMiddleware,
   defineStreamObserver,
@@ -13,6 +12,7 @@ import {
   type AppConfig,
   type LoaderRef,
   type RouteUseElement,
+  serverRoute,
 } from '@hono-preact/iso';
 import { _defineRouteLoader, Loader } from '@hono-preact/iso/internal';
 import { createServerEntry } from '../create-server-entry.js';
@@ -65,7 +65,7 @@ function serve(
   return () => app.request('/r');
 }
 
-const bare = (use?: Limits) => defineLoader(slow, { use });
+const bare = (use?: Limits) => serverRoute().loader(slow, { use });
 const bound = (use?: Limits) =>
   _defineRouteLoader('/r', slow, {
     use,
@@ -143,7 +143,7 @@ describe('timeout() during the document render', () => {
   it('limits the wait for a streaming loader first value, not its stream', async () => {
     const render = async (firstMs: number, gapMs: number) => {
       const log: string[] = [];
-      const stream = defineLoader<number>(
+      const stream = serverRoute().loader<number>(
         async function* () {
           try {
             await sleep(firstMs);

@@ -3,8 +3,8 @@ import { Hono } from 'hono';
 import type { JSX } from 'preact';
 import {
   defineApp,
-  defineLoader,
   defineServerMiddleware,
+  serverRoute,
 } from '@hono-preact/iso';
 import { Loader } from '@hono-preact/iso/internal';
 import type { RouteLocation } from '@hono-preact/iso/internal/router';
@@ -106,7 +106,7 @@ describe('renderPage: modulepreload closure', () => {
 
   it('sets the Link header on the streaming path too (c.body merges prepared headers)', async () => {
     installPreloadModules(() => ({ closure: ['/static/a.js'], routes: {} }));
-    const streaming = defineLoader(async function* () {
+    const streaming = serverRoute().loader(async function* () {
       yield { n: 1 };
     });
     const app = new Hono();

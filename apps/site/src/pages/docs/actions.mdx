@@ -10,7 +10,7 @@ For long-running operations that emit progress or results incrementally, see [St
 
 ```ts
 import { getMovies } from '@/server/movies.js';
-import { defineAction } from 'hono-preact';
+import { serverRoute } from 'hono-preact';
 
 const serverLoader = async () => {
   const movies = await getMovies();
@@ -20,7 +20,7 @@ const serverLoader = async () => {
 export default serverLoader;
 
 export const serverActions = {
-  addMovie: defineAction<{ title: string }, { ok: boolean }>(
+  addMovie: serverRoute('/movies').action<{ title: string }, { ok: boolean }>(
     async (_ctx, payload) => {
       await db.insert({ title: payload.title });
       return { ok: true };
@@ -29,17 +29,17 @@ export const serverActions = {
 };
 ```
 
-`defineAction` is a no-op at runtime; it just returns the function unchanged. Its only job is to brand the function with phantom types so `useAction` and `<Form>` can infer the payload and result types without codegen.
+`serverRoute(path)` names the page the action belongs to, so that page's `use` chain runs before it. The value `.action` returns carries the payload and result types, so `useAction` and `<Form>` infer them without codegen.
 
 ### Typing the payload
 
-`defineAction` and `serverRoute(r).action` accept the payload type three ways; the explicit generics above are only one of them:
+`.action` accepts the payload type three ways; the explicit generics above are only one of them:
 
-- **Explicit generics** — `defineAction<Payload, Result>(fn)`, as shown above.
-- **Annotated parameters** — annotate the handler's payload argument and return type and drop the generics; the ref's types are inferred from the function:
+- **Explicit generics**: `route.action<Payload, Result>(fn)`, as shown above.
+- **Annotated parameters**: annotate the handler's payload argument and return type and drop the generics; the ref's types are inferred from the function:
 
   ```ts
-  addMovie: defineAction(
+  addMovie: route.action(
     async (_ctx, payload: { title: string }): Promise<{ ok: boolean }> => {
       await db.insert({ title: payload.title });
       return { ok: true };
@@ -47,10 +47,10 @@ export const serverActions = {
   );
   ```
 
-- **A validation schema** — pass a [Standard Schema](/docs/validation) as `input`; the payload type is the schema's validated output, inferred with no generics, and enforced at runtime before the handler runs:
+- **A validation schema**: pass a [Standard Schema](/docs/validation) as `input`; the payload type is the schema's validated output, inferred with no generics, and enforced at runtime before the handler runs:
 
   ```ts
-  addMovie: defineAction(async (_ctx, payload) => db.insert(payload), {
+  addMovie: route.action(async (_ctx, payload) => db.insert(payload), {
     input: NewMovieSchema, // payload is InferOutput<typeof NewMovieSchema>
   });
   ```
@@ -59,9 +59,9 @@ With none of these, `payload` is typed `unknown` (never `any`), so the type syst
 
 Only the schema form validates at runtime. The two type-only forms (explicit generics, annotated parameters) assert a shape the wire does not enforce: the client payload reaches the handler as-is. In dev, the server warns once per action when an action without an `input` schema receives a payload other than `undefined`, `null`, or an empty object.
 
-### `defineAction` options
+### Action options
 
-Pass a second argument to `defineAction(fn, opts)` to configure per-action behavior:
+Pass a second argument to `.action(fn, opts)` to configure per-action behavior:
 
 | Option | Type        | Default | Description                                             |
 | ------ | ----------- | ------- | ------------------------------------------------------- |
@@ -69,9 +69,9 @@ Pass a second argument to `defineAction(fn, opts)` to configure per-action behav
 
 The first argument is `ctx: ActionCtx`, which has two fields: `signal` (an `AbortSignal` tied to the HTTP request) and `c` (the request's Hono `Context`). Use `ctx.c` to read cookies (`getCookie`), set response headers, or reach Hono `Bindings` via `ctx.c.env`.
 
-### Route-bound actions
+### The action's route
 
-Like loaders, an action can be bound to its route with `serverRoute(r)`. Calling `.action(fn)` is otherwise identical to `defineAction`: the action body's `ctx` still carries no typed `location` and reads its data from the payload, while the route's guard chain gates the request with a route-authoritative `location` matched against this route's pattern (see [Middleware](/docs/middleware)). It accepts the same options (`use`, `input`) and types the payload the same three ways too (see [Typing the payload](#typing-the-payload)); the example below infers it from an `input` schema, so no `<Payload, Result>` generics are needed:
+An action's own `ctx` carries no `location`; it reads its data from the payload. The route's guards do receive one, matched against the route's pattern (see [Middleware](/docs/middleware)). Share one `route` between a page's loaders and actions. This example infers the payload from an `input` schema:
 
 ```ts
 import { serverRoute } from 'hono-preact';
@@ -91,9 +91,21 @@ export const serverActions = {
 };
 ```
 
-Binding the route makes the action resolve its page-level `use` chain from that exact route pattern. A bare `defineAction` is route-independent (like a bare `defineLoader`): its POST RPC runs only the app-level `use` and the action's own unit-level `use`, never a route node's page-layer `use`. So reach for `route.action` whenever an action lives under an authenticated layout, so the route-level gate (a `requireSession` on the parent route node, say) is applied by the action's own declared pattern. Otherwise put the gate on the action itself with a unit-level `use`. The same `route` binder typically already defines the page's loaders, so its loaders and actions read as one route-bound unit.
+The path decides which guards run, so it must be the route the file belongs to. A wrong or missing path is an error: in development every page shows the message, and in production every loader, action and socket request is refused.
 
-Bind an action to the route its module is registered on. Route-binding pins the `use` chain to the **declaring** route's gates, so the framework enforces that a route-bound action (or loader) names the route it is actually mounted on: a mismatch fails the request closed with a startup error rather than silently resolving the wrong route's gates. Using the same `route` binder for a module's loaders and actions keeps this correct by construction.
+An action that belongs to no page, such as a logout button in the site header, goes in the [`src/server` registry](/docs/routes#the-srcserver-registry). Call `serverRoute()` with no path. Only the app-level `use` and the action's own `use` run for it, so put any guard it needs there:
+
+```ts
+// src/server/session/auth.server.ts
+import { redirect, serverRoute } from 'hono-preact';
+
+export const serverActions = {
+  logout: serverRoute().action(async ({ c }) => {
+    await clearSession(c);
+    throw redirect('/');
+  }),
+};
+```
 
 ## Registering the handler
 
@@ -105,7 +117,7 @@ If you ever need a custom server entry, see [`renderPage`](/docs/render-page) fo
 
 The POST goes to the current page URL, and the handler resolves `(module, action)` in two steps: the URL's route contributes its own `serverActions` plus its ancestors', and a miss there falls back to a module-key lookup over the [`src/server` registry](/docs/routes#the-srcserver-registry). So an action declared in a route's own `.server.ts` is addressable only from that route's URL, which is what keeps its route `use` chain in force on every invocation.
 
-An action a shared shell or layout fires from many pages therefore belongs in the `src/server` registry, where it is module-key addressable from any page (gate it with a unit-level `use`, since it runs no route node's page-layer `use`). Invoking a route's own action from a different page answers `404` with `Action '<name>' not found on '<path>'`.
+An action a shared shell or layout fires from many pages therefore belongs in the `src/server` registry, where it is module-key addressable from any page. Invoking a route's own action from a different page answers `404` with `Action '<name>' not found on '<path>'`.
 
 ## Calling from a form: `<Form action={stub}>`
 
@@ -145,10 +157,10 @@ export default definePage(MoviesView);
 
 ### FormData serialization
 
-FormData values are collected into a plain object before being passed to the action. Single-value fields arrive as scalars (string for text inputs, `File` for file inputs). **Repeated field names** (checkboxes sharing a name, multi-select, `<input type="file" multiple>`) arrive as **arrays** in the order they appeared in the form. Declare the array fields in your `defineAction` payload type:
+FormData values are collected into a plain object before being passed to the action. Single-value fields arrive as scalars (string for text inputs, `File` for file inputs). **Repeated field names** (checkboxes sharing a name, multi-select, `<input type="file" multiple>`) arrive as **arrays** in the order they appeared in the form. Declare the array fields in your payload type:
 
 ```ts
-defineAction<{ title: string; tags: string[]; photos: File[] }, ...>
+route.action<{ title: string; tags: string[]; photos: File[] }, ...>
 ```
 
 String values are passed as strings; coerce them in the action body if you need numbers or booleans. File inputs are handled automatically; see [File uploads](#file-uploads).
@@ -216,10 +228,10 @@ Pass no argument (or pass `undefined`) to receive the result of any action that 
 Use `deny()` with the `data` option to pass field-level error information back to the form:
 
 ```ts
-import { defineAction, deny } from 'hono-preact';
+import { serverRoute, deny } from 'hono-preact';
 
 export const serverActions = {
-  addMovie: defineAction<{ title: string }, { ok: boolean }>(
+  addMovie: serverRoute('/movies').action<{ title: string }, { ok: boolean }>(
     async (_ctx, payload) => {
       if (!payload.title.trim()) {
         throw deny(422, 'Validation failed', {
@@ -315,10 +327,10 @@ An action that throws anything other than a framework outcome (`deny`, `redirect
 Because of the production mask, a plain thrown `Error` is the wrong way to reject bad input or denied access on purpose. Throw `deny(status, message)` instead; a deny's status, message, and `data` reach the client in every mode:
 
 ```ts
-import { defineAction, deny } from 'hono-preact';
+import { serverRoute, deny } from 'hono-preact';
 
 export const serverActions = {
-  publish: defineAction(
+  publish: serverRoute('/movies').action(
     async (ctx, payload) => {
       const user = await currentUser(ctx.c);
       if (!user) throw deny(401, 'Sign in to publish.');
@@ -465,7 +477,7 @@ const requireAuth = defineServerMiddleware('action', async (ctx, next) => {
   await next();
 });
 
-export const addMovie = defineAction(
+export const addMovie = serverRoute('/movies').action(
   async (ctx, payload) => {
     /* ... */
   },
@@ -688,7 +700,7 @@ The action receives the `File` object directly:
 
 ```ts
 export const serverActions = {
-  uploadPoster: defineAction<
+  uploadPoster: serverRoute('/movies').action<
     { movieId: string; poster: File },
     { url: string }
   >(async (_ctx, { movieId, poster }) => {
@@ -707,7 +719,10 @@ An action can be a streaming generator for long-running operations. Streaming ac
 ```ts
 // movies.server.ts
 export const serverActions = {
-  bulkImport: defineAction(async function* (_ctx, payload: { url: string }) {
+  bulkImport: serverRoute('/movies').action(async function* (
+    _ctx,
+    payload: { url: string }
+  ) {
     const source = await fetch(payload.url);
     let count = 0;
     for await (const item of parseNDJSON(source.body!)) {
@@ -738,7 +753,7 @@ Actions accept the same `use` array as loaders and pages. Use it for authenticat
 
 ```ts
 // movies.server.ts
-import { defineAction, defineServerMiddleware, deny } from 'hono-preact';
+import { serverRoute, defineServerMiddleware, deny } from 'hono-preact';
 
 const requireAuth = defineServerMiddleware<'action'>(async (ctx, next) => {
   const token = ctx.c.req.header('Authorization');
@@ -747,7 +762,7 @@ const requireAuth = defineServerMiddleware<'action'>(async (ctx, next) => {
 });
 
 export const serverActions = {
-  addMovie: defineAction<{ title: string }, { ok: boolean }>(
+  addMovie: serverRoute('/movies').action<{ title: string }, { ok: boolean }>(
     async (_ctx, payload) => {
       /* ... */
     },
@@ -756,7 +771,7 @@ export const serverActions = {
 };
 ```
 
-For route-wide gating (every render, plus every route-bound loader and action, under a route), declare `use` on the route node in `src/routes.ts`. A route node's `use` covers route-bound units only: a bare `defineAction` or `defineLoader` is route-independent, so its RPC is not gated by the route node (see [Middleware](/docs/middleware) for why). To bind an action to that route node's gate by exact pattern, define it with [`route.action`](#route-bound-actions); otherwise gate the bare action with its own unit-level `use`.
+For route-wide gating (every render, loader and action under a route), declare `use` on the route node in `src/routes.ts`. An action in `src/server` with no route is not covered by any route node; gate it with its own `use`. See [Middleware](/docs/middleware).
 
 ## Inference types
 
@@ -773,11 +788,11 @@ import type { serverActions } from './movies.server.js';
 
 type AddMovie = typeof serverActions.addMovie;
 
-// The payload type declared in defineAction
+// The payload type declared on the action
 type Payload = InferActionPayload<AddMovie>;
 // { title: string }
 
-// The result type declared in defineAction (server-side, pre-serialization)
+// The result type declared on the action (server-side, pre-serialization)
 type Result = InferActionResult<AddMovie>;
 // { ok: boolean }
 
@@ -800,7 +815,7 @@ type Chunk = InferActionChunk<AddMovie>;
 
 ## How it works
 
-Define a `serverActions` map in your `.server.ts` file alongside the loader. Each action is wrapped with `defineAction` to carry its payload and result types.
+Define a `serverActions` map in your `.server.ts` file alongside the loader. Each action is defined with `serverRoute(path).action`, which carries its payload and result types.
 
 Actions are invoked via POST to the owning page's URL. On the client, the Vite plugin replaces the `serverActions` import with a Proxy: each property access returns an `ActionRef` object that encodes the module and action name. Neither the function body nor its imports ever reach the browser bundle.
 
@@ -809,9 +824,12 @@ Actions are invoked via POST to the owning page's URL. On the client, the Vite p
 Add `timeout(ms)` to an action's `use` to limit how long a call may take:
 
 ```ts
-import { defineAction, timeout } from 'hono-preact';
+import { serverRoute, timeout } from 'hono-preact';
 
-export const slowExport = defineAction<{ id: string }, { ok: boolean }>(
+export const slowExport = serverRoute('/projects').action<
+  { id: string },
+  { ok: boolean }
+>(
   async ({ signal }, { id }) => {
     await exportProject(id, { signal });
     return { ok: true };

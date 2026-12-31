@@ -1,7 +1,7 @@
 import { it, expect } from 'vitest';
 import { Hono } from 'hono';
 import type { RouteLocation } from '@hono-preact/iso/internal/router';
-import { defineLoader } from '@hono-preact/iso';
+import { serverRoute } from '@hono-preact/iso';
 import { Loader } from '@hono-preact/iso/internal';
 import { renderPage } from '../render.js';
 
@@ -9,7 +9,7 @@ import { renderPage } from '../render.js';
 it('a loader invoked during SSR receives the request c', async () => {
   let observedHeader: string | undefined = undefined;
 
-  const probe = defineLoader(async (ctx) => {
+  const probe = serverRoute().loader(async (ctx) => {
     observedHeader = ctx.c.req.header('x-probe');
     return { ok: true };
   });

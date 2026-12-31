@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 // End-to-end Cloudflare DO plain-socket integration test (issue #169). A fixture
 // hono-preact app using cloudflareAdapter() is served through the
 // @cloudflare/vite-plugin workerd dev server (same mechanism as cf-room.test.ts).
-// A real `ws` client connects to /__sockets for a plain `defineSocket`; the
+// A real `ws` client connects to /__sockets for a plain socket; the
 // worker guards at the edge then forwards the upgrade to a fresh per-connection
 // Durable Object, where the socket handler runs. We assert the full duplex
 // round-trip (client say -> server echo) carrying the edge-captured `who`, and

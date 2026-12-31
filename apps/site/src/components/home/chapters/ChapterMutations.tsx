@@ -5,7 +5,7 @@ import { Code } from '../scroll/code.js';
 
 const TITLE = 'Mutations without the cliff.';
 const DESC =
-  'A mutation is a Form plus defineAction. The UI patches the instant you submit, then the server reconciles behind it. The row lands before the network settles.';
+  'A mutation is a Form plus a typed action. The UI patches the instant you submit, then the server reconciles behind it. The row lands before the network settles.';
 
 // Payoff points, each tied to a moment in the demo above.
 const WHY: { lead: string; body: string }[] = [

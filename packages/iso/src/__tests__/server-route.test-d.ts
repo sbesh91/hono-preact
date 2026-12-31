@@ -1,28 +1,22 @@
-// route.loader with liveStream returns a streaming LoaderRef<T, true>:
-// accumulating .View only. No explicit { live: true } flag needed; liveStream
-// is inherently live and the marker implies it.
-//
-// Inference note on ctx params: TypeScript contextually types arrow-function
-// expressions but NOT generic call-expression arguments. `liveStream({...})` is
-// a generic call, so without an explicit C annotation TypeScript infers
-// C = { signal: AbortSignal } (the constraint bound), meaning ctx.location.*
-// is unavailable inside the callbacks. Users with typed params should annotate:
-//   liveStream<T, LoaderCtx<RouteParams<'/r/:id'>>>({ topic, load })
-// The test below covers both the annotated form and the plain typed-ref checks.
+// The typing of `serverRoute`: what a bound unit infers from its route, and what
+// a routeless unit (`serverRoute()`) offers.
 import { expectTypeOf } from 'vitest';
 import { serverRoute, liveStream } from '../server-route.js';
 import { defineChannel } from '../define-channel.js';
-import type { LoaderCtx } from '../define-loader.js';
+import type { StandardSchemaV1 } from '@standard-schema/spec';
+import type { ActionRef } from '../action.js';
+import type { LoaderCtx, LoaderRef } from '../define-loader.js';
 import type { RouteParams } from '../internal/typed-routes.js';
 import type { SocketRef } from '../define-socket.js';
 import type { RoomRef } from '../define-room.js';
+
+declare const PageSearch: StandardSchemaV1<unknown, { page: number }>;
 
 function _probes() {
   const route = serverRoute('/board/:projectId');
   const boardChannel = defineChannel('board/:projectId')<{ n: number }>();
 
   // liveStream implies live: true; no explicit flag needed.
-  // Without a C annotation, ctx is typed as { signal: AbortSignal }.
   const ref = route.loader(
     liveStream({
       topic: (_ctx) => boardChannel.key({ projectId: 'p1' }),
@@ -44,9 +38,35 @@ function _probes() {
     { initial: [], reduce: (acc) => acc }
   );
 
-  // With an explicit C annotation, ctx.location.pathParams.* is typed from
-  // the route pattern. Users who access ctx in liveStream callbacks should
-  // annotate C when typed params are needed.
+  // Inline callbacks get the route's params, with or without options.
+  route.loader(
+    liveStream({
+      topic: (ctx) => {
+        expectTypeOf(ctx.location.pathParams).toEqualTypeOf<{
+          projectId: string;
+        }>();
+        return boardChannel.key({
+          projectId: ctx.location.pathParams.projectId,
+        });
+      },
+      load: async (ctx) => ctx.location.pathParams.projectId,
+    })
+  );
+  route.loader(
+    liveStream({
+      topic: (ctx) =>
+        boardChannel.key({ projectId: ctx.location.pathParams.projectId }),
+      load: async (ctx) => {
+        expectTypeOf(ctx.location.searchParams).toEqualTypeOf<{
+          page: number;
+        }>();
+        return ctx.location.pathParams.projectId;
+      },
+    }),
+    { searchSchema: PageSearch }
+  );
+
+  // A callback written elsewhere names its ctx with an explicit C annotation.
   route.loader(
     liveStream<{ count: number }, LoaderCtx<RouteParams<'/board/:projectId'>>>({
       topic: (ctx) => {
@@ -82,4 +102,53 @@ function _probes() {
   >();
 }
 
+function _loaderOptions() {
+  const route = serverRoute('/board/:projectId');
+  route.loader(async () => 1, { cacheKeyParams: '*' });
+  // @ts-expect-error an unknown option is an error on its own
+  route.loader(async () => 1, { cacheKeyParam: '*' });
+  // @ts-expect-error and beside a schema
+  route.loader(async () => 1, { searchSchema: PageSearch, cacheKeyParam: '*' });
+}
+
+function _routeless() {
+  const standalone = serverRoute();
+
+  const single = standalone.loader(async (ctx) => {
+    expectTypeOf(ctx).not.toHaveProperty('location');
+    return { n: 1 };
+  });
+  expectTypeOf(single).toEqualTypeOf<LoaderRef<{ n: number }, false>>();
+  const stream = standalone.loader(async function* () {
+    yield 1;
+  });
+  expectTypeOf(stream).toEqualTypeOf<LoaderRef<number, true>>();
+  // There is no location to validate or key a cache on.
+  // @ts-expect-error no path params without a route
+  standalone.loader(async () => 1, { paramsSchema: PageSearch });
+  // @ts-expect-error no search params without a route
+  standalone.loader(async () => 1, { searchSchema: PageSearch });
+  // @ts-expect-error no location to key on
+  standalone.loader(async () => 1, { cacheKeyParams: '*' });
+
+  expectTypeOf(
+    standalone.action(async (_ctx, payload: { x: number }) => payload.x)
+  ).toEqualTypeOf<ActionRef<{ x: number }, number, never>>();
+  expectTypeOf(
+    standalone.socket<{ ping: true }, { pong: true }>({})
+  ).toEqualTypeOf<SocketRef<{ ping: true }, { pong: true }>>();
+  const lobby = defineChannel('lobby/:id')<{ n: number }>();
+  expectTypeOf(standalone.room(lobby, {})).toEqualTypeOf<
+    RoomRef<{ n: number }, { n: number }, void, { id: string }>
+  >();
+}
+
+function _routeArgument(maybe: '/board/:projectId' | undefined) {
+  // @ts-expect-error a route that may be missing is not a routeless unit
+  serverRoute(maybe);
+}
+
 void _probes;
+void _loaderOptions;
+void _routeless;
+void _routeArgument;

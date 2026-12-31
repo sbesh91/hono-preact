@@ -31,7 +31,7 @@ export function toInternalActionRef<TPayload, TResult, TChunk, TDenyData>(
 ): InternalActionRef<TPayload, TResult, TChunk, TDenyData> {
   if (!isInternalActionRef(ref)) {
     throw new Error(
-      'hono-preact: expected an action created by defineAction() or ' +
+      'hono-preact: expected an action created by ' +
         'serverRoute().action(), but got a value that is not an action.'
     );
   }

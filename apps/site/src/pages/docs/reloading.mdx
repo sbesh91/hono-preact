@@ -9,10 +9,10 @@ Snippets on this page assume `type MovieList = { results: { id: number; title: s
 **`src/pages/movies.server.ts`** holds the loader (the cache is auto-attached):
 
 ```ts
-import { defineLoader } from 'hono-preact';
+import { serverRoute } from 'hono-preact';
 
 export const serverLoaders = {
-  default: defineLoader(async () => ({
+  default: serverRoute('/movies').loader(async () => ({
     movies: await getMovies(),
   })),
 };

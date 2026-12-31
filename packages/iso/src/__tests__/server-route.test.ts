@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { serverRoute } from '../server-route.js';
 import { toInternalLoaderRef } from '../define-loader.js';
+import { defineChannel } from '../define-channel.js';
 
 describe('serverRoute', () => {
   it('loader() returns a LoaderRef with the correct __routeId', () => {
@@ -31,6 +32,29 @@ describe('serverRoute', () => {
     const ref = route.loader(gen);
     expect(toInternalLoaderRef(ref).fn).toBe(gen);
     expect(toInternalLoaderRef(ref).__routeId).toBe('/things/:id');
+  });
+
+  it('serverRoute() builds units with no route', () => {
+    const standalone = serverRoute();
+    const channel = defineChannel('board/:boardId')<{ n: number }>();
+    const open = () => {};
+    const units = [
+      standalone.loader(async () => 1),
+      standalone.action(async () => 1),
+      standalone.socket({ open }),
+      standalone.room(channel, {}),
+    ];
+    for (const unit of units) {
+      expect((unit as { __routeId?: unknown }).__routeId).toBeUndefined();
+    }
+    expect((units[2] as { open?: unknown }).open).toBe(open);
+  });
+
+  // A route read from a variable that is unset must not become a routeless
+  // unit: that would drop the page's guards.
+  it('rejects a route argument that is not a string', () => {
+    const missing: Record<string, any> = {};
+    expect(() => serverRoute(missing.route)).toThrow(/needs a route pattern/);
   });
 
   describe('reserved param-name rejection (structural prototype-chain fix)', () => {
