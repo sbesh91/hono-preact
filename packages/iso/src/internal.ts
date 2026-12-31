@@ -24,7 +24,6 @@ export {
   type AccumulateOptions,
 } from './internal/loader-mode.js';
 export { Envelope } from './internal/envelope.js';
-export { RouteBoundary } from './internal/route-boundary.js';
 
 export {
   serializeActionOutcome,

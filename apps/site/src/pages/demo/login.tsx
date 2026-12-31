@@ -1,10 +1,4 @@
-import {
-  definePage,
-  Form,
-  useFormStatus,
-  useActionResult,
-  useTitle,
-} from 'hono-preact';
+import { Form, useFormStatus, useActionResult, useTitle } from 'hono-preact';
 import type { FunctionComponent } from 'preact';
 import { serverActions } from './login.server.js';
 
@@ -72,4 +66,4 @@ const LoginPage: FunctionComponent = () => {
 };
 LoginPage.displayName = 'LoginPage';
 
-export default definePage(LoginPage, {});
+export default LoginPage;

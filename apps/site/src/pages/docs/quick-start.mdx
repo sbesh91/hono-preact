@@ -99,10 +99,9 @@ export const serverLoaders = {
 };
 ```
 
-Update `src/pages/movies.tsx` to consume the loader data via `.View()`, and pass the resulting component to `definePage`:
+Update `src/pages/movies.tsx` to consume the loader data via `.View()`, and export the resulting component:
 
 ```tsx
-import { definePage } from 'hono-preact';
 import { serverLoaders } from './movies.server.js';
 
 const dataLoader = serverLoaders.default;
@@ -123,7 +122,7 @@ const MoviesView = dataLoader.View(({ data }) => {
 
 MoviesView.displayName = 'Movies';
 
-export default definePage(MoviesView);
+export default MoviesView;
 ```
 
 Register the route in `src/routes.ts`; the colocated `movies.server.ts` is wired in with it:
@@ -177,7 +176,7 @@ Update `src/pages/movies.tsx` to add the form. Import `serverActions` alongside 
 
 ```tsx
 import type { FunctionComponent } from 'preact';
-import { definePage, Form, useAction } from 'hono-preact';
+import { Form, useAction } from 'hono-preact';
 import { serverLoaders, serverActions } from './movies.server.js';
 
 const dataLoader = serverLoaders.default;
@@ -211,7 +210,7 @@ const MoviesView = dataLoader.View(({ data }) => {
 
 MoviesView.displayName = 'Movies';
 
-export default definePage(MoviesView);
+export default MoviesView;
 ```
 
 The route entry in `routes.ts` doesn't change; actions ride along with the same `server` import. Submit a title in the form. The action runs on the server, and `invalidate: { refetchActive: true }` fetches the list again. The form also works with JavaScript disabled. See [Server Actions](/docs/actions).

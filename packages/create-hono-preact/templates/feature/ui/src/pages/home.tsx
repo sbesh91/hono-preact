@@ -2,7 +2,6 @@
 // Overlays are file-granular, so this forks the whole page; keep its loader
 // usage and welcome copy in sync with base/src/pages/home.tsx (a parity test
 // in __tests__/scaffold.test.ts guards the shared markers).
-import { definePage } from 'hono-preact';
 import { Dialog } from 'hono-preact-ui';
 import { serverLoaders } from './home.server.js';
 
@@ -44,4 +43,4 @@ const HomeView = serverLoaders.default.View(({ data }) =>
 
 HomeView.displayName = 'Home';
 
-export default definePage(HomeView);
+export default HomeView;

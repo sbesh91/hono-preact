@@ -1,7 +1,6 @@
 import { h } from 'preact';
 import type { ComponentChildren, ComponentType } from 'preact';
 import type { RouteDef, RouteLocation } from './define-routes.js';
-import { DEFINE_PAGE_MARKER } from './define-page.js';
 import { commonDirPrefix, defaultSlug } from './internal/contract.js';
 
 /** Props `contentRoutes` passes to its `wrapper`. */
@@ -18,12 +17,9 @@ export interface ContentWrapperProps {
 
 export interface ContentRoutesOptions {
   /**
-   * Single-element wrapper around each content module's default export.
-   * Load-bearing: it provides the single DOM root that keeps a Fragment-root
-   * module (e.g. compiled MDX) from double-rendering during hydration inside
-   * preact-iso's lazy + Suspense. It must render a single root element, so it
-   * cannot be a Fragment. Defaults to a bare `<div>`. Receives the page's
-   * `slug` and the module's `exports` alongside `children`.
+   * Wrapper around each content module's default export.
+   * Defaults to a bare `<div>`. Receives the page's `slug` and the module's
+   * `exports` alongside `children`.
    */
   wrapper?: ComponentType<ContentWrapperProps>;
   /**
@@ -54,8 +50,8 @@ const DefaultWrapper: ComponentType<ContentWrapperProps> = ({ children }) =>
 /**
  * Turn a Vite `import.meta.glob` module map into framework route nodes, one per
  * file. Each node's `view` loads the module and renders its default export
- * inside a single-element `wrapper` (the hydration-safe root). Spread the
- * result into a route tree, typically under a `layout` group.
+ * inside `wrapper`. Spread the result into a route tree, typically under a
+ * `layout` group.
  *
  * `import.meta.glob` must be written inline with a literal pattern (a Vite
  * requirement), so the caller passes the resolved map in.
@@ -81,15 +77,8 @@ export function contentRoutes(
           default: ComponentType<RouteLocation>;
         };
         const Content = exports.default;
-        // Stamped with DEFINE_PAGE_MARKER, matching definePage: this wrapper
-        // already renders inside a single element (the hydration-safe root
-        // documented on `wrapper` above), so the same route error boundary
-        // definePage provides applies here without a separate opt-in.
-        const WrappedView = Object.assign(
-          (props: RouteLocation) =>
-            h(Wrapper, { slug, exports, children: h(Content, props) }),
-          { [DEFINE_PAGE_MARKER]: true as const }
-        );
+        const WrappedView = (props: RouteLocation) =>
+          h(Wrapper, { slug, exports, children: h(Content, props) });
         return { default: WrappedView };
       });
     return { path: slug, view };

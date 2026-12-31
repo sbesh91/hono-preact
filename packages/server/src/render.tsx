@@ -245,7 +245,7 @@ export async function renderPage(
               if (root && settled) routesByRoot.set(root, settled);
               const loaders = takeServerStreamingLoaders();
               // A loader that denied during SSR rendered its errorFallback
-              // in-tree (see iso's DataReader / RouteBoundary) and recorded
+              // in-tree (see iso's DataReader / ErrorCatcher) and recorded
               // the response facts here. Must be read now, still inside
               // runRequestScope: the AsyncLocalStorage store backing it is
               // not live once this scope's promise is awaited by the caller.

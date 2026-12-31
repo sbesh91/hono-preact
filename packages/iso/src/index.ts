@@ -1,8 +1,5 @@
-// Page declaration and the <Page> escape hatch.
-export { Page } from './page.js';
-export type { PageProps, WrapperProps } from './page.js';
-export { definePage } from './define-page.js';
-export type { PageBindings } from './define-page.js';
+// Error screens for a page, a section or a widget.
+export { ErrorBoundary } from './error-boundary.js';
 
 // The current location.
 export { useLocation, useRoute } from './internal/router.js';

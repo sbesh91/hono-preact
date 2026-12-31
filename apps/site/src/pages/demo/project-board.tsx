@@ -1,5 +1,5 @@
 // apps/site/src/pages/demo/project-board.tsx
-import { definePage, useParams, useRoute, NavLink } from 'hono-preact';
+import { ErrorBoundary, useParams, useRoute, NavLink } from 'hono-preact';
 import type { FunctionComponent } from 'preact';
 import { useRef } from 'preact/hooks';
 import { serverLoaders } from './project-board.server.js';
@@ -129,16 +129,22 @@ function BoardSkeleton() {
   );
 }
 
-export default definePage(ProjectBoardView, {
-  errorFallback: (error, reset) => (
-    <div class="mx-auto w-full max-w-xl px-6 py-16 text-center space-y-3">
-      <h2 class="text-lg font-semibold text-foreground">
-        Something broke rendering this page
-      </h2>
-      <p class="text-sm text-muted">{error.message}</p>
-      <button class="text-sm font-medium underline" onClick={reset}>
-        Reset the page
-      </button>
-    </div>
-  ),
-});
+export default function ProjectBoard() {
+  return (
+    <ErrorBoundary
+      errorFallback={(error, reset) => (
+        <div class="mx-auto w-full max-w-xl px-6 py-16 text-center space-y-3">
+          <h2 class="text-lg font-semibold text-foreground">
+            Something broke rendering this page
+          </h2>
+          <p class="text-sm text-muted">{error.message}</p>
+          <button class="text-sm font-medium underline" onClick={reset}>
+            Reset the page
+          </button>
+        </div>
+      )}
+    >
+      <ProjectBoardView />
+    </ErrorBoundary>
+  );
+}

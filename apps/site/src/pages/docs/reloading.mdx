@@ -21,7 +21,7 @@ export const serverLoaders = {
 **`src/pages/movies.tsx`** uses `.View()` to create the component. `useReload` is called inside the render function, which runs inside the loader's boundary:
 
 ```tsx
-import { definePage, useReload } from 'hono-preact';
+import { useReload } from 'hono-preact';
 import { serverLoaders } from './movies.server.js';
 
 const dataLoader = serverLoaders.default;
@@ -50,7 +50,7 @@ const MoviesView = dataLoader.View(({ data }) => {
   );
 });
 
-export default definePage(MoviesView);
+export default MoviesView;
 ```
 
 **`src/routes.ts`** wires the URL to the view; the colocated `movies.server.ts` is auto-discovered with it:

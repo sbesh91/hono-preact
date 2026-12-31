@@ -214,7 +214,7 @@ describe('feature/ui home.tsx parity with base', () => {
     for (const marker of [
       'serverLoaders.default.View(',
       "HomeView.displayName = 'Home'",
-      'definePage(HomeView)',
+      'export default HomeView;',
       "Welcome to {'{{name}}'}",
     ]) {
       expect(baseHome).toContain(marker);

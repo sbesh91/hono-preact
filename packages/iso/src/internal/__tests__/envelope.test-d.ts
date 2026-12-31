@@ -5,7 +5,7 @@ import { Envelope } from '../envelope.js';
 // elements only. A custom-component wrapper cannot forward the ref the
 // de-orphan layout effect needs to identify its own DOM node, so it would
 // silently no-op the effect; a component is therefore no longer an accepted
-// `as`. (Page's `Wrapper` prop is the public custom-wrapper knob.)
+// `as`.
 type EnvAs = ComponentProps<typeof Envelope>['as'];
 
 // An intrinsic tag is accepted.

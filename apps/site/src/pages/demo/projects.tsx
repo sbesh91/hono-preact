@@ -1,4 +1,4 @@
-import { definePage, useAction, useTitle } from 'hono-preact';
+import { useAction, useTitle } from 'hono-preact';
 import type { FunctionComponent } from 'preact';
 import { useState } from 'preact/hooks';
 import { serverActions } from './projects-shell.server.js';
@@ -56,4 +56,4 @@ const ProjectsIndex: FunctionComponent = () => {
 };
 ProjectsIndex.displayName = 'ProjectsIndex';
 
-export default definePage(ProjectsIndex, {});
+export default ProjectsIndex;
