@@ -64,13 +64,11 @@ export function makeLiveLoaderHarness<T>() {
 
   const loader = makeLoaderRef<T>(neverInvoked, {
     __moduleKey: moduleKey,
-    live: true,
   });
 
   // Captured from inside the tree so `reload()` below can drive the SAME
   // `useReload()` a real consumer would call, exercising the real resubscribe
-  // path (`requestReload` -> `runReload` -> `subscribeCollect` ->
-  // `beginCollectResubscribe`) rather than reaching into internals.
+  // path (`requestReload` -> `runReload` -> `ops.open`) rather than reaching into internals.
   let capturedReload: (() => void) | null = null;
   function ReloadCapture() {
     capturedReload = useReload().reload;
@@ -88,7 +86,7 @@ export function makeLiveLoaderHarness<T>() {
       <LocationProvider>
         <Loader
           loader={loader}
-          mode={{ kind: 'collect' }}
+          mode={{ kind: 'value' }}
           errorFallback={errorFallback}
           location={{ path: '/', pathParams: {}, searchParams: {} } as never}
         >
@@ -102,7 +100,7 @@ export function makeLiveLoaderHarness<T>() {
   /**
    * Push one chunk onto the open SSE connection and wait for it to travel the
    * whole real pipeline (`TextDecoderStream` -> the line-split transform ->
-   * `readSSE` -> `pumpStream` -> `applyCollectChunk`'s signal write) before
+   * `readSSE` -> `pumpStream` -> `appendCollectChunk`'s signal write) before
    * returning. That pipeline crosses several pipe-stage microtask hops (more
    * than `dripSseResponse`'s single `await Promise.resolve()` per chunk
    * budgets for, since that helper's OWN callers additionally poll via
@@ -122,7 +120,7 @@ export function makeLiveLoaderHarness<T>() {
    * Drive a reload through the SAME `useReload()` a real consumer under the
    * host would call (captured via `<ReloadCapture>`, mounted inside `<Host>`).
    * Runs the real resubscribe path: `requestReload` -> `runReload` ->
-   * `subscribeCollect` -> `beginCollectResubscribe` -> a fresh `fetch()` call
+   * `ops.open` -> a fresh `fetch()` call
    * (so `push` after this lands on the NEW connection, not the old one).
    */
   async function reload(): Promise<void> {

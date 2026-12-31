@@ -371,11 +371,14 @@ describe('settling a route before the render', () => {
     expect(withoutMarkers(settled.body)).toBe(withoutMarkers(suspended.body));
   });
 
-  it('leaves a streaming loader to the render', async () => {
+  it('runs a streaming loader without starting its stream', async () => {
     await warm('/stream');
     const settled = await get(true, '/stream');
     const suspended = await get(false, '/stream');
-    expect(settled.calls.map((c) => c.name)).toEqual(['streaming']);
+    expect(settled.calls).toEqual([]);
+    expect(settled.status).toBe(200);
+    expect(settled.body).toContain('data-loader="stream"');
+    expect(markers(settled.body)).toBe(0);
     expect(withoutMarkers(settled.body)).toBe(withoutMarkers(suspended.body));
   });
 

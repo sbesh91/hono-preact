@@ -5,18 +5,10 @@
 // what re-rendered. Here the phase transitions and the in-flight/queue
 // bookkeeping are asserted straight off the session.
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import type { RouteLocation } from '@hono-preact/iso/internal/router';
-import { makeLoaderRef } from '../../define-loader.js';
 import { createLoaderSession } from '../loader-session.js';
 import type { LoaderPhaseOps } from '../loader-readers.js';
 import { runReload, requestReload } from '../loader-reload.js';
 import type { LoaderPhase } from '../../loader-state.js';
-
-const LOC = {
-  path: '/',
-  pathParams: {},
-  searchParams: {},
-} as unknown as RouteLocation;
 
 type RecordingOps<T> = LoaderPhaseOps<T> & {
   phase: LoaderPhase<T>;
@@ -40,11 +32,8 @@ function recordingOps<T>(): RecordingOps<T> {
     setError() {
       rec.log.push('error');
     },
-    applyChunk() {
-      rec.log.push('chunk');
-    },
-    subscribeStream() {
-      rec.log.push('subscribe');
+    open() {
+      rec.log.push('open');
       return new Promise<T>(() => {});
     },
   };
@@ -86,20 +75,10 @@ describe('runReload: entry transition', () => {
     const session = createLoaderSession<number>();
     const ops = recordingOps<number>();
     ops.phase = { tag: 'success', value: 5 };
-    // A never-resolving fetch so we observe only the synchronous entry step.
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => new Promise<Response>(() => {}))
-    );
-    const ref = makeLoaderRef<number>(async () => 0, { __moduleKey: 'm' });
-
+    // `open` never settles, so we observe only the synchronous entry step.
     runReload({
       session,
       ops,
-      loaderRef: ref,
-      currentLocation: () => LOC,
-      id: 'r1',
-      mode: { kind: 'single' },
     });
 
     expect(ops.phase).toEqual({ tag: 'revalidating', value: 5 });
@@ -111,19 +90,10 @@ describe('runReload: entry transition', () => {
     const session = createLoaderSession<number>();
     const ops = recordingOps<number>();
     ops.phase = { tag: 'loading' };
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => new Promise<Response>(() => {}))
-    );
-    const ref = makeLoaderRef<number>(async () => 0, { __moduleKey: 'm' });
 
     runReload({
       session,
       ops,
-      loaderRef: ref,
-      currentLocation: () => LOC,
-      id: 'r2',
-      mode: { kind: 'single' },
     });
 
     expect(ops.phase).toEqual({ tag: 'loading' });
@@ -136,19 +106,10 @@ describe('runReload: entry transition', () => {
     const session = createLoaderSession<number>();
     session.sync = { present: true, value: 9 };
     const ops = recordingOps<number>();
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => new Promise<Response>(() => {}))
-    );
-    const ref = makeLoaderRef<number>(async () => 0, { __moduleKey: 'm' });
 
     runReload({
       session,
       ops,
-      loaderRef: ref,
-      currentLocation: () => LOC,
-      id: 'r3',
-      mode: { kind: 'single' },
     });
 
     expect(ops.phase).toEqual({ tag: 'revalidating', value: 9 });
@@ -158,22 +119,13 @@ describe('runReload: entry transition', () => {
 describe('runReload: settle drains the queue', () => {
   it('runs a reload that was queued while the fetch was in flight', async () => {
     const session = createLoaderSession<number>();
-    const ops = recordingOps<number>();
-    // Resolve immediately so the .then settle path runs.
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => new Response('42', { status: 200 }))
-    );
-    const ref = makeLoaderRef<number>(async () => 0, { __moduleKey: 'm' });
+    // Resolves at once so the settle path runs.
+    const ops = { ...recordingOps<number>(), open: async () => 42 };
 
     let runs = 0;
     const deps = {
       session,
       ops,
-      loaderRef: ref,
-      currentLocation: () => LOC,
-      id: 'r4',
-      mode: { kind: 'single' } as const,
     };
     session.runReload = () => {
       runs++;
@@ -192,25 +144,17 @@ describe('runReload: settle drains the queue', () => {
 });
 
 describe('runReload: streaming reload', () => {
-  it('sets connecting and resubscribes for an accumulate loader', () => {
+  it('sets connecting and resubscribes for a streaming loader', () => {
     const session = createLoaderSession<number>();
     const ops = recordingOps<number>();
-    // eslint-disable-next-line require-yield
-    const ref = makeLoaderRef<number>(async function* () {}, {
-      __moduleKey: 'm',
-    });
 
     runReload({
       session,
       ops,
-      loaderRef: ref,
-      currentLocation: () => LOC,
-      id: 'r5',
-      mode: { kind: 'fold', initial: 0, reduce: (_a, c) => c },
     });
 
     expect(ops.log).toContain('status:connecting');
-    expect(ops.log).toContain('subscribe');
+    expect(ops.log).toContain('open');
     expect(session.inFlight).toBe(true);
   });
 });

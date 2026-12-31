@@ -113,7 +113,7 @@ describe('renderPage: modulepreload closure', () => {
     app.get('*', (c) =>
       renderPage(
         c,
-        <Loader mode={{ kind: 'single' }} loader={streaming} location={loc}>
+        <Loader mode={{ kind: 'value' }} loader={streaming} location={loc}>
           <p>x</p>
         </Loader>
       )

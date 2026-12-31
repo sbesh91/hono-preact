@@ -30,7 +30,8 @@ describe('runLoader direct-fn path receives Hono Context via runRequestScope', (
 
     await runRequestScope(
       () =>
-        runLoader(ref, loc, 'id1', new AbortController().signal, {
+        runLoader(ref, loc, new AbortController().signal, {
+          onStream: () => {},
           onChunk: () => {},
           onError: () => {},
           onEnd: () => {},
@@ -71,7 +72,8 @@ describe('LoaderCtx.c getter behavior', () => {
       return { ok: true };
     });
     await expect(
-      runLoader(ref, loc, 'id-noread', new AbortController().signal, {
+      runLoader(ref, loc, new AbortController().signal, {
+        onStream: () => {},
         onChunk: () => {},
         onError: () => {},
         onEnd: () => {},
@@ -84,7 +86,8 @@ describe('LoaderCtx.c getter behavior', () => {
       return { whatever: ctx.c.req };
     });
     await expect(
-      runLoader(ref, loc, 'id-readsC', new AbortController().signal, {
+      runLoader(ref, loc, new AbortController().signal, {
+        onStream: () => {},
         onChunk: () => {},
         onError: () => {},
         onEnd: () => {},
@@ -115,16 +118,13 @@ const rejectSchema: StandardSchemaV1<unknown, never> = {
   },
 };
 
-function runDirect<T>(
-  ref: LoaderRef<T, boolean>,
-  location: RouteLocation
-): Promise<T> {
+function runDirect<T>(ref: LoaderRef<T, boolean>, location: RouteLocation) {
   return runLoader<T>(
     toInternalLoaderRef(ref),
     location,
-    'id-schema',
     new AbortController().signal,
     {
+      onStream: () => {},
       onChunk: () => {},
       onError: () => {},
       onEnd: () => {},

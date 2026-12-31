@@ -13,7 +13,6 @@ const PLUMBING = [
   'updatePresence',
   'presenceMembers',
   '__resetPresenceForTesting',
-  'installStreamRegistry',
   'installWebSocketUpgrader',
   'getWebSocketUpgrader',
   '__resetWebSocketUpgraderForTesting',

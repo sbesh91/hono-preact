@@ -267,3 +267,69 @@ describe('fetchLoaderData: streaming pump', () => {
     ).rejects.toThrow('Malformed first chunk in streaming loader');
   });
 });
+
+describe('fetchLoaderData: outcomes over a stream', () => {
+  const sse = (...frames: string[]) =>
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(frames.map((f) => `${f}\n\n`).join(''), {
+        headers: { 'Content-Type': 'text/event-stream' },
+      })
+    );
+  const errorFrame = (body: unknown) =>
+    `event: error\ndata: ${JSON.stringify(body)}`;
+  const open = () =>
+    fetchLoaderData<number>('m', 'feed', loc, new AbortController().signal);
+  const DENY = {
+    __outcome: 'deny',
+    status: 403,
+    message: 'Members only',
+    code: 'FORBIDDEN',
+    data: { plan: 'free' },
+  };
+
+  it('a deny before the first value rejects `first` with its status, code and data', async () => {
+    sse(errorFrame(DENY));
+    await expect(open().first).rejects.toMatchObject({
+      name: 'LoaderDenyError',
+      status: 403,
+      message: 'Members only',
+      code: 'FORBIDDEN',
+      data: { plan: 'free' },
+    });
+  });
+
+  it('a timeout before the first value rejects with a TimeoutError', async () => {
+    sse(errorFrame({ __outcome: 'timeout', timeoutMs: 50 }));
+    await expect(open().first).rejects.toMatchObject({
+      name: 'TimeoutError',
+      timeoutMs: 50,
+    });
+  });
+
+  it('a deny after a value reaches onError', async () => {
+    sse('data: 1', errorFrame(DENY));
+    const handle = open();
+    const onError = vi.fn();
+    handle.subscribe({ onChunk: () => {}, onError, onEnd: () => {} });
+    await expect(handle.first).resolves.toBe(1);
+    await vi.waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
+    expect(onError.mock.calls[0][0]).toMatchObject({
+      name: 'LoaderDenyError',
+      status: 403,
+    });
+  });
+
+  it('a redirect after a value leaves the page without an error', async () => {
+    const assign = vi
+      .spyOn(window.location, 'assign')
+      .mockImplementation(() => {});
+    sse('data: 1', errorFrame({ __outcome: 'redirect', to: '/signed-out' }));
+    const handle = open();
+    const onError = vi.fn();
+    const onEnd = vi.fn();
+    handle.subscribe({ onChunk: () => {}, onError, onEnd });
+    await vi.waitFor(() => expect(assign).toHaveBeenCalledWith('/signed-out'));
+    expect(onError).not.toHaveBeenCalled();
+    expect(onEnd).not.toHaveBeenCalled();
+  });
+});

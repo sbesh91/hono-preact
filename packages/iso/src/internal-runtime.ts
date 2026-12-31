@@ -7,7 +7,6 @@
 // with the codegen that emits it and may change in any non-major release.
 export { bootClient } from './boot-client.js';
 export { preloadRoutes } from './define-routes.js';
-export { installStreamRegistry } from './internal/stream-registry.js';
 export {
   installPubSubBackend,
   getPubSubBackend,

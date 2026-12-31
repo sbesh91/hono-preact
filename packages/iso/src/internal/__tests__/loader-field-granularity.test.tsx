@@ -56,7 +56,7 @@ describe('loader field granularity through <Loader> (signal mode)', () => {
     }
 
     render(
-      <Loader mode={{ kind: 'single' }} loader={loader} location={loc}>
+      <Loader mode={{ kind: 'value' }} loader={loader} location={loc}>
         <TitleField />
         <OtherField />
         <ReloadButton />

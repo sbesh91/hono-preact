@@ -1,5 +1,4 @@
 import {
-  LIVE_STREAM_MARKER,
   makeLoaderRef,
   type DefineLoaderOptions,
   type Loader,
@@ -41,10 +40,8 @@ import type { StandardSchemaV1 } from '@standard-schema/spec';
  * route.loader(liveStream({ topic, load }))
  * ```
  *
- * `liveStream` is inherently live (unbounded channel subscription), so `live`
- * is inferred automatically. No `{ live: true }` flag needed. The returned
- * generator is an `AsyncGenerator<T>`, driving the `LoaderRef<T, true>` type
- * discriminant.
+ * The returned generator is an `AsyncGenerator<T>`, driving the
+ * `LoaderRef<T, true>` type discriminant.
  *
  * `topic` and `load` are contextually typed from the `route.loader(...)` call
  * they are passed to, so writing them INLINE needs no annotation and `ctx.location.pathParams` is typed from the route's pattern:
@@ -70,12 +67,6 @@ import type { StandardSchemaV1 } from '@standard-schema/spec';
  *
  * serverRoute('/board/:boardId').loader(liveStream({ topic, load }))
  * ```
- *
- * Implementation note: the function is tagged at runtime with `LIVE_STREAM_MARKER`
- * via `Object.assign`. `makeLoaderRef` reads the marker via `isLiveStreamFn`
- * (plain `in` check, cast-free) to auto-set `live: true`. The declared return
- * type is the plain function type so TypeScript can propagate the contextual
- * type from `route.loader` back to infer `C` from the callback usages.
  */
 export function liveStream<T, C extends { signal: AbortSignal }>(opts: {
   /** The channel topic this loader re-runs on. Build it with `channel.key(...)`. */
@@ -83,19 +74,12 @@ export function liveStream<T, C extends { signal: AbortSignal }>(opts: {
   /** Produce the data. Runs on first connect and on every publish to `topic`. */
   load: (ctx: C) => Promise<T>;
 }): (ctx: C) => AsyncGenerator<T, void, unknown> {
-  const gen = async function* (ctx: C) {
+  return async function* (ctx: C) {
     yield await opts.load(ctx);
     for await (const _ of subscribeTopic(opts.topic(ctx), ctx.signal)) {
       yield await opts.load(ctx);
     }
   };
-  // Stamp the marker on the function in place so isLiveStreamFn (which uses
-  // `LIVE_STREAM_MARKER in fn`) can detect it in makeLoaderRef. Object.assign
-  // mutates gen and returns the typed intersection, but the declared return
-  // type is the plain function type to preserve TypeScript's contextual
-  // inference of C at call sites (route.loader).
-  Object.assign(gen, { [LIVE_STREAM_MARKER]: true as const });
-  return gen;
 }
 
 /** The `ctx` of a route-bound loader, retyped by the schemas in its options. */
@@ -217,10 +201,9 @@ export interface RouteBinder<RouteId extends string> extends Pick<
   /**
    * Define a streaming loader bound to this route. `ctx.location.pathParams` is
    * typed from the route's pattern. The fn returns an `AsyncGenerator<T>`, which
-   * drives the `LoaderRef<T, true>` type discriminant (accumulating `.View` only).
-   * Pass `{ live: true }` to opt out of SSR (client-only subscription that never
-   * runs during `renderToStringAsync`). When composing with `liveStream`, the
-   * flag is inferred automatically; no explicit `{ live: true }` is needed.
+   * drives the `LoaderRef<T, true>` type discriminant (`.View(render, { initial, reduce })`
+   * and `useData(initial, reduce)`).
+   * The browser opens the stream; a server render shows its `connecting` state.
    */
   loader<T>(
     fn: (
@@ -232,7 +215,7 @@ export interface RouteBinder<RouteId extends string> extends Pick<
    * is typed from the route's pattern, so no per-loader route id or
    * `LoaderCtx<...>` annotation is needed. The fn returns a `Promise<T>`, which
    * drives the `LoaderRef<T, false>` type discriminant (single-value `.View`,
-   * `Boundary`, and `useData`). Pass `{ live: true }` to opt out of SSR.
+   * `Boundary`, and `useData`).
    */
   loader<T>(
     fn: (ctx: LoaderCtx<RouteParams<RouteId>>) => Promise<T>

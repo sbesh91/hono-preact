@@ -10,18 +10,15 @@ import {
 import { _defineRouteLoader, type LoaderCtx } from '../../define-loader.js';
 import { Loader } from '../loader.js';
 import { useReload } from '../../reload-context.js';
-import { LoaderDataContext, LoaderIdContext } from '../contexts.js';
+import { LoaderDataContext } from '../contexts.js';
 import { useContext } from 'preact/hooks';
 import { env } from '../../is-browser.js';
 import { getPreloadedData } from '../preload.js';
-import {
-  installStreamRegistry,
-  __resetStreamRegistryForTests,
-} from '../stream-registry.js';
 
 vi.mock('../preload.js', () => ({
   getPreloadedData: vi.fn(() => ({ present: false })),
   deletePreloadedData: vi.fn(),
+  hasStreamAnchor: () => false,
   getPreloadedDeny: vi.fn(() => ({ present: false })),
   deletePreloadedDeny: vi.fn(),
 }));
@@ -76,7 +73,7 @@ describe('state-based <Loader>: pending/resolved render model', () => {
 
     const { container } = render(
       <LocationProvider>
-        <Loader mode={{ kind: 'single' }} loader={ref} location={loc}>
+        <Loader mode={{ kind: 'value' }} loader={ref} location={loc}>
           <Capture />
         </Loader>
       </LocationProvider>
@@ -115,7 +112,7 @@ describe('state-based <Loader>: pending/resolved render model', () => {
     }
     render(
       <LocationProvider>
-        <Loader mode={{ kind: 'single' }} loader={ref} location={loc}>
+        <Loader mode={{ kind: 'value' }} loader={ref} location={loc}>
           <Capture />
         </Loader>
       </LocationProvider>
@@ -148,7 +145,7 @@ describe('v3 <Loader> stability', () => {
 
     render(
       <LocationProvider>
-        <Loader mode={{ kind: 'single' }} loader={ref} location={loc}>
+        <Loader mode={{ kind: 'value' }} loader={ref} location={loc}>
           <Child />
         </Loader>
       </LocationProvider>
@@ -205,7 +202,7 @@ describe('v3 <Loader> stability', () => {
 
     render(
       <LocationProvider>
-        <Loader mode={{ kind: 'single' }} loader={ref} location={loc}>
+        <Loader mode={{ kind: 'value' }} loader={ref} location={loc}>
           <Child />
         </Loader>
       </LocationProvider>
@@ -269,7 +266,7 @@ describe('v3 <Loader> stability', () => {
       const [, force] = useState(0);
       trigger = () => force((n) => n + 1);
       return (
-        <Loader mode={{ kind: 'single' }} loader={ref} location={loc}>
+        <Loader mode={{ kind: 'value' }} loader={ref} location={loc}>
           <Child />
         </Loader>
       );
@@ -339,7 +336,7 @@ describe('v3 <Loader> stability', () => {
 
     render(
       <LocationProvider>
-        <Loader mode={{ kind: 'single' }} loader={ref} location={loc}>
+        <Loader mode={{ kind: 'value' }} loader={ref} location={loc}>
           <Child />
         </Loader>
       </LocationProvider>
@@ -397,7 +394,7 @@ describe('v3 <Loader> stability', () => {
 
     const { rerender } = render(
       <LocationProvider>
-        <Loader mode={{ kind: 'single' }} loader={ref} location={make('alpha')}>
+        <Loader mode={{ kind: 'value' }} loader={ref} location={make('alpha')}>
           <Child />
         </Loader>
       </LocationProvider>
@@ -408,7 +405,7 @@ describe('v3 <Loader> stability', () => {
 
     rerender(
       <LocationProvider>
-        <Loader mode={{ kind: 'single' }} loader={ref} location={make('beta')}>
+        <Loader mode={{ kind: 'value' }} loader={ref} location={make('beta')}>
           <Child />
         </Loader>
       </LocationProvider>
@@ -448,7 +445,7 @@ describe('Loader: parametric loader cache should key on location', () => {
     // First mount with id=1
     const first = render(
       <LocationProvider>
-        <Loader mode={{ kind: 'single' }} loader={ref} location={makeLoc('1')}>
+        <Loader mode={{ kind: 'value' }} loader={ref} location={makeLoc('1')}>
           <Page id="1" />
         </Loader>
       </LocationProvider>
@@ -462,7 +459,7 @@ describe('Loader: parametric loader cache should key on location', () => {
     // Remount with id=2. The shared cache must NOT return id=1's data.
     const second = render(
       <LocationProvider>
-        <Loader mode={{ kind: 'single' }} loader={ref} location={makeLoc('2')}>
+        <Loader mode={{ kind: 'value' }} loader={ref} location={makeLoc('2')}>
           <Page id="2" />
         </Loader>
       </LocationProvider>
@@ -491,7 +488,7 @@ describe('Loader: no-location error message', () => {
     expect(() => {
       render(
         <LocationProvider>
-          <Loader mode={{ kind: 'single' }} loader={ref}>
+          <Loader mode={{ kind: 'value' }} loader={ref}>
             <span />
           </Loader>
         </LocationProvider>
@@ -506,7 +503,7 @@ describe('Loader: no-location error message', () => {
     expect(() => {
       render(
         <LocationProvider>
-          <Loader mode={{ kind: 'single' }} loader={ref}>
+          <Loader mode={{ kind: 'value' }} loader={ref}>
             <span />
           </Loader>
         </LocationProvider>
@@ -530,7 +527,7 @@ describe('Loader: useError() on successful static load', () => {
     }
     render(
       <LocationProvider>
-        <Loader mode={{ kind: 'single' }} loader={ref} location={loc}>
+        <Loader mode={{ kind: 'value' }} loader={ref} location={loc}>
           <Child />
         </Loader>
       </LocationProvider>
@@ -556,7 +553,7 @@ describe('LoaderRef.useData(): discriminated LoaderState (review #1,#2)', () => 
     }
     render(
       <LocationProvider>
-        <Loader mode={{ kind: 'single' }} loader={ref} location={loc}>
+        <Loader mode={{ kind: 'value' }} loader={ref} location={loc}>
           <Child />
         </Loader>
       </LocationProvider>
@@ -595,7 +592,7 @@ describe('loader-state end-to-end regressions (review #1,#2,#3,#7)', () => {
 
     render(
       <LocationProvider>
-        <Loader mode={{ kind: 'single' }} loader={ref} location={loc}>
+        <Loader mode={{ kind: 'value' }} loader={ref} location={loc}>
           <Child />
         </Loader>
       </LocationProvider>
@@ -650,7 +647,7 @@ describe('loader-state end-to-end regressions (review #1,#2,#3,#7)', () => {
 
     render(
       <LocationProvider>
-        <Loader mode={{ kind: 'single' }} loader={ref} location={loc}>
+        <Loader mode={{ kind: 'value' }} loader={ref} location={loc}>
           <Child />
         </Loader>
       </LocationProvider>
@@ -714,7 +711,7 @@ describe('loader-state end-to-end regressions (review #1,#2,#3,#7)', () => {
 
     render(
       <LocationProvider>
-        <Loader mode={{ kind: 'single' }} loader={ref} location={loc}>
+        <Loader mode={{ kind: 'value' }} loader={ref} location={loc}>
           <Child />
         </Loader>
       </LocationProvider>
@@ -757,7 +754,7 @@ describe('loader-state end-to-end regressions (review #1,#2,#3,#7)', () => {
 
     render(
       <LocationProvider>
-        <Loader mode={{ kind: 'single' }} loader={ref} location={loc}>
+        <Loader mode={{ kind: 'value' }} loader={ref} location={loc}>
           <Child />
         </Loader>
       </LocationProvider>
@@ -776,83 +773,6 @@ describe('loader-state end-to-end regressions (review #1,#2,#3,#7)', () => {
     const last = seen[seen.length - 1];
     const prev = seen[seen.length - 2];
     expect(Object.is(last, prev)).toBe(true);
-  });
-});
-
-// R1R2 review regression: a non-live loader hydrated from an SSR preload (value
-// V on `syncDataRef`, phase still `loading`) subscribes to its live update
-// channel; when that channel errors BEFORE any push, the error must stay
-// in-view as the stale-while-error arm (status `error`, data V), NOT unwind the
-// page to `errorFallback`. The error-phase value carries `phaseValue(p) ??
-// syncDataRef.current`, so the preload value is retained even though the phase
-// was still `loading` when the error fired.
-describe('stale-while-error for preloaded loaders on stream error (R1R2 review)', () => {
-  afterEach(() => {
-    __resetStreamRegistryForTests();
-    delete (window as { __HP_STREAM__?: unknown }).__HP_STREAM__;
-  });
-
-  it('keeps the preloaded value in the error arm (no errorFallback) when the stream errors before any push', async () => {
-    __resetStreamRegistryForTests();
-    installStreamRegistry();
-
-    vi.mocked(getPreloadedData).mockReturnValueOnce({
-      present: true,
-      value: { n: 1 },
-    });
-    // The fetch fn must never run: a preload hit reads its value synchronously
-    // and only subscribes to the live channel. If it were called the test would
-    // be exercising a cold fetch, not the preload-stream path.
-    const fn = vi.fn(() => Promise.resolve({ n: 1 }));
-    const ref = serverRoute().loader<{ n: number }>(fn);
-
-    let capturedId: string | null = null;
-    function Child() {
-      capturedId = useContext(LoaderIdContext);
-      const s = ref.useData().value;
-      let body: string;
-      if (s.status === 'loading') body = 'loading';
-      else if (s.status === 'revalidating')
-        body = `reval:${JSON.stringify(s.data)}`;
-      else if (s.status === 'error') body = `error:${JSON.stringify(s.data)}`;
-      else body = `success:${JSON.stringify(s.data)}`;
-      return <span data-testid="out">{body}</span>;
-    }
-
-    render(
-      <LocationProvider>
-        <Loader
-          mode={{ kind: 'single' }}
-          loader={ref}
-          location={loc}
-          errorFallback={() => <span data-testid="fallback">FALLBACK</span>}
-        >
-          <Child />
-        </Loader>
-      </LocationProvider>
-    );
-
-    // Preload hydrates synchronously to success(V); the fetch fn never runs.
-    await waitFor(() =>
-      expect(screen.getByTestId('out')).toHaveTextContent('success:{"n":1}')
-    );
-    expect(fn).not.toHaveBeenCalled();
-    expect(capturedId).not.toBeNull();
-
-    // The live channel errors before any push (phase is still `loading`).
-    await act(async () => {
-      window.__HP_STREAM__!.error(capturedId!, {
-        message: 'stream boom',
-        name: 'Error',
-      });
-    });
-
-    // Stale-while-error: the error arm renders in-view WITH the preloaded value,
-    // and the page does NOT unwind to `errorFallback`.
-    await waitFor(() =>
-      expect(screen.getByTestId('out')).toHaveTextContent('error:{"n":1}')
-    );
-    expect(screen.queryByTestId('fallback')).toBeNull();
   });
 });
 
@@ -907,7 +827,7 @@ describe('undefined/null loader values (re-review #192 deep fix)', () => {
     render(
       <LocationProvider>
         <Loader
-          mode={{ kind: 'single' }}
+          mode={{ kind: 'value' }}
           loader={ref}
           location={loc}
           errorFallback={() => <span data-testid="fallback">FALLBACK</span>}
@@ -977,7 +897,7 @@ describe('undefined/null loader values (re-review #192 deep fix)', () => {
 
     render(
       <LocationProvider>
-        <Loader mode={{ kind: 'single' }} loader={ref} location={loc}>
+        <Loader mode={{ kind: 'value' }} loader={ref} location={loc}>
           <Child />
         </Loader>
       </LocationProvider>
@@ -1024,7 +944,7 @@ describe('undefined/null loader values (re-review #192 deep fix)', () => {
 
     render(
       <LocationProvider>
-        <Loader mode={{ kind: 'single' }} loader={ref} location={loc}>
+        <Loader mode={{ kind: 'value' }} loader={ref} location={loc}>
           <Child />
         </Loader>
       </LocationProvider>

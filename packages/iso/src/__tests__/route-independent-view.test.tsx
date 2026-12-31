@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { it, expect, afterEach } from 'vitest';
-import { render } from 'preact';
+import prerender from 'preact-iso/prerender';
 import { LocationProvider } from '@hono-preact/iso/internal/router';
 import { makeLoaderRef } from '../define-loader.js';
 import { env } from '../is-browser.js';
@@ -10,7 +10,7 @@ afterEach(() => {
   env.current = originalEnv;
 });
 
-it('route-independent live loader .View renders connecting on SSR with NO RouteLocationsProvider', () => {
+it('route-independent live loader .View renders connecting on SSR with NO RouteLocationsProvider', async () => {
   let invoked = 0;
   async function* live() {
     invoked++;
@@ -18,7 +18,6 @@ it('route-independent live loader .View renders connecting on SSR with NO RouteL
   }
   const ref = makeLoaderRef<{ n: number }>(live, {
     __moduleKey: 'standalone-1',
-    live: true,
   });
   const Bar = ref.View<number[]>(
     (s) => (
@@ -34,9 +33,7 @@ it('route-independent live loader .View renders connecting on SSR with NO RouteL
     </LocationProvider>
   ); // no RouteLocationsProvider
   env.current = 'server';
-  const container = document.createElement('div');
-  render(<App />, container);
+  const { html } = await prerender(<App />);
   expect(invoked).toBe(0);
-  expect(container.textContent).toContain('connecting');
-  render(null, container);
+  expect(html).toContain('connecting');
 });

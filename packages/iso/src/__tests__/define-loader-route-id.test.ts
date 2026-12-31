@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { toInternalLoaderRef } from '../define-loader.js';
 import { serverRoute } from '../server-route.js';
+import { timeout } from '../timeout.js';
 
 describe('__routeId assignment', () => {
   it('serverRoute().loader gives ref.__routeId === undefined', () => {
@@ -26,9 +27,10 @@ describe('__routeId assignment', () => {
 
   it('serverRoute().loader still supports fn-first form with opts', () => {
     const fn = async () => ({ ok: true });
-    const ref = serverRoute().loader(fn, { live: false });
+    const limit = timeout(1000);
+    const ref = serverRoute().loader(fn, { use: [limit] });
     expect(toInternalLoaderRef(ref).fn).toBe(fn);
-    expect(toInternalLoaderRef(ref).live).toBe(false);
+    expect(toInternalLoaderRef(ref).use).toEqual([limit]);
     expect(toInternalLoaderRef(ref).__routeId).toBeUndefined();
   });
 });

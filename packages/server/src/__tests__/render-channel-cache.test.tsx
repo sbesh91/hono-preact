@@ -5,14 +5,8 @@ import {
   defineServerMiddleware,
   redirect,
   deny,
-  serverRoute,
 } from '@hono-preact/iso';
-import {
-  Loader,
-  publishToChannel,
-  CHANNEL_HEADER,
-} from '@hono-preact/iso/internal';
-import type { RouteLocation } from '@hono-preact/iso/internal/router';
+import { publishToChannel, CHANNEL_HEADER } from '@hono-preact/iso/internal';
 import { renderPage } from '../render.js';
 
 /**
@@ -66,72 +60,6 @@ describe('a publishing document is not shared-cacheable', () => {
 
     expect(await res.text()).not.toContain('__HP_CHANNELS__');
     expect(res.headers.get('Cache-Control')).toBeNull();
-  });
-});
-
-// The streamed document takes a different response path (the pump builds the
-// Response, not c.html), and that path always writes its own Cache-Control.
-describe('a publishing streamed document is not shared-cacheable either', () => {
-  const loc = {
-    path: '/',
-    pathParams: {},
-    searchParams: {},
-  } as unknown as RouteLocation;
-  const streaming = serverRoute().loader<{ count: number }>(async function* () {
-    yield { count: 1 };
-    yield { count: 2 };
-  });
-
-  function StreamingPage() {
-    return (
-      <html>
-        <head></head>
-        <body>
-          <Loader mode={{ kind: 'single' }} loader={streaming} location={loc}>
-            <p>streaming</p>
-          </Loader>
-        </body>
-      </html>
-    );
-  }
-
-  it('keeps no-transform while adding private, no-store', async () => {
-    const app = new Hono();
-    app.get('*', (c) => renderPage(c, <StreamingPage />, { appConfig }));
-    const res = await app.request('http://localhost/');
-    // Drain so the pump finishes before the assertion's process tick.
-    await res.text();
-
-    expect(res.headers.get('Cache-Control')).toBe(
-      'private, no-store, no-transform'
-    );
-  });
-
-  it("overrides the application's own Cache-Control", async () => {
-    // The streamed response writes Cache-Control from a header literal, so the
-    // app's value cannot survive this path either way. Given that, a
-    // per-visitor document must land on the private directive rather than on
-    // the shared-cacheable default.
-    const app = new Hono();
-    app.get('*', (c) => {
-      c.header('Cache-Control', 'public, max-age=60');
-      return renderPage(c, <StreamingPage />, { appConfig });
-    });
-    const res = await app.request('http://localhost/');
-    await res.text();
-
-    expect(res.headers.get('Cache-Control')).toBe(
-      'private, no-store, no-transform'
-    );
-  });
-
-  it('leaves the streamed default alone when nothing published', async () => {
-    const app = new Hono();
-    app.get('*', (c) => renderPage(c, <StreamingPage />, { appConfig: {} }));
-    const res = await app.request('http://localhost/');
-    await res.text();
-
-    expect(res.headers.get('Cache-Control')).toBe('no-transform');
   });
 });
 

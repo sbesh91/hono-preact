@@ -13,13 +13,10 @@
 // lives on the separate `/internal/runtime` door, not here.)
 
 export { Loader } from './internal/loader.js';
-// `Loader`'s `mode` prop is required, so the type and the resolver that builds it
-// have to be reachable from the same entry point: without these a consumer of
-// this subpath could not construct the prop at all. `resolveLoaderMode`
-// is what `.Boundary` / `.View` use, so a direct `<Loader>` gets the same
-// derivation rather than guessing a literal.
+// `Loader`'s `mode` prop is required, so its type and default value are
+// reachable from the same entry point.
 export {
-  resolveLoaderMode,
+  VALUE_MODE,
   type LoaderMode,
   type AccumulateOptions,
 } from './internal/loader-mode.js';
@@ -49,7 +46,6 @@ export {
   runRequestScope,
   getRequestStore,
   getRequestHonoContext,
-  captureRequestScope,
   getActionResultSlot,
   setActionResultSlot,
   type ActionResultSlot,
@@ -76,15 +72,6 @@ export {
   type RenderElementRender,
 } from './internal/render-element.js';
 export { mergeRefs } from './internal/merge-refs.js';
-
-export { subscribeToLoaderStream } from './internal/stream-registry.js';
-export type { StreamEvent } from './internal/stream-registry.js';
-
-export {
-  registerServerStreamingLoader,
-  takeServerStreamingLoaders,
-} from './internal/streaming-ssr.js';
-export type { ServerLoaderStream } from './internal/streaming-ssr.js';
 
 export {
   recordServerDeny,

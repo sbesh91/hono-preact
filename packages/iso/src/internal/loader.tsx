@@ -23,17 +23,15 @@ import { TimeoutError } from '../action.js';
 import { isDeny, isTimeout } from '../outcomes.js';
 import { recordServerDeny } from './server-deny-registry.js';
 import { useLoaderRunner } from './use-loader-runner.js';
-import { isStreamingMode, type LoaderMode } from './loader-mode.js';
+import type { LoaderMode } from './loader-mode.js';
+import { STREAM } from './stream-result.js';
 import { createCollectSignals } from './loader-signal.js';
 export { serializeLocationForCache } from './cache-key.js';
 
-// Collect-mode's SSR placeholder: a live loader hosted for `useData` renders
-// `connecting` with an empty log on the server (the same "no baked streaming
-// value, the client reconnects on mount" contract fold-mode already uses
-// below). Built via `loader-signal.ts`'s factory so the four signals are
-// created in one place, and never mutated, so one instance is safe to share
-// across every request/render.
-const SSR_STREAM_VALUE: LoaderStreamValue = createCollectSignals();
+// What `useData(initial, reduce)` reads during a server render: `connecting`
+// with an empty log, since the browser opens the stream. Never mutated, so one
+// instance is safe to share across every request.
+const SSR_SIGNALS = createCollectSignals();
 
 // A route-independent loader runs with no location. Its zero-value location is
 // invariant, so a single frozen module-level instance serves every render and
@@ -92,12 +90,14 @@ export function renderDenyFallback(
 }
 
 function DataReader<T>({
+  loaderId,
   reader,
   mode,
   errorFallback,
   children,
 }: {
-  reader: { read: () => T };
+  loaderId: symbol;
+  reader: { read: () => T | typeof STREAM };
   /** How the host consumes this loader: see `LoaderHostProps.mode`. */
   mode: LoaderMode;
   errorFallback?:
@@ -105,7 +105,8 @@ function DataReader<T>({
     | ((err: Error, reset: () => void) => ComponentChildren);
   children: ComponentChildren;
 }) {
-  let raw: T;
+  const parent = useContext(LoaderStreamContext);
+  let raw: T | typeof STREAM;
   try {
     raw = reader.read();
   } catch (e) {
@@ -133,35 +134,19 @@ function DataReader<T>({
     // wired on hydration. A noop keeps the (error, reset) signature.
     return renderDenyFallback(errorFallback, error, NOOP_RESET, error.message);
   }
-  // Project to the same public union the client carries on context, keyed on the
-  // host's MODE, so SSR and the client's FIRST render agree (no hydration
-  // mismatch):
-  //
-  //  - Fold consumption: the client never adopts a baked streaming value; on
-  //    mount it re-subscribes via SSE, so its first render is a `connecting`
-  //    StreamState with no value. SSR therefore renders that SAME `connecting`
-  //    StreamState and bakes NO value. (A live loader's stub reader resolves to
-  //    `undefined` here; a finite streaming loader's first chunk is likewise not
-  //    baked, because the accumulating consumer reconnects either way.) Keying
-  //    on the mode, not `live`, is what keeps the server's projected union shape
-  //    (`StreamState`) identical to the one the accumulating `.View` render fn
-  //    reads on the client.
-  //  - Single-value consumption: the server render is settled (the reader awaited
-  //    the value), so project a `success` `LoaderState` and bake the value into
-  //    the envelope's payload script for the client preload to adopt.
-  //  - Collect consumption (`useData(initial, reduce)` on a live loader):
-  //    exactly the same `connecting`/no-bake treatment as fold, since a live
-  //    loader's SSR-side value is likewise discarded (the client always
-  //    reconnects). Also seeds `LoaderStreamContext` with an empty log so a
-  //    `useData` consumer under SSR sees `connecting` structurally instead of
-  //    hitting the "no host" throw.
-  const streaming = isStreamingMode(mode);
-  const state: LoaderState<T> | StreamState<T> = streaming
-    ? toStreamState('connecting', { present: false }, null)
-    : { status: 'success', data: raw };
-  const anchor: HydrationAnchor = streaming
-    ? { kind: 'none' }
-    : { kind: 'data', value: raw };
+  // What the client's first render shows: `connecting` for a stream, which the
+  // browser opens on mount, and for a fold host, which renders only what its own
+  // subscription delivers. A settled value is baked for the client to adopt.
+  const state: LoaderState<T> | StreamState<T> =
+    raw === STREAM || mode.kind === 'fold'
+      ? toStreamState('connecting', { present: false }, null)
+      : { status: 'success', data: raw };
+  const anchor: HydrationAnchor =
+    raw === STREAM
+      ? { kind: 'stream' }
+      : mode.kind === 'fold'
+        ? { kind: 'none' }
+        : { kind: 'data', value: raw };
   // The server provides the SAME signal-valued channel the client does. The
   // state is settled by the time this renders and never changes again, but the
   // channel's shape is not allowed to differ by environment: a consumer that
@@ -172,9 +157,11 @@ function DataReader<T>({
       <Envelope anchor={anchor}>{children}</Envelope>
     </LoaderDataProvider>
   );
-  if (mode.kind !== 'collect') return body;
+  if (mode.kind === 'fold') return body;
   return (
-    <LoaderStreamContext.Provider value={SSR_STREAM_VALUE}>
+    <LoaderStreamContext.Provider
+      value={{ signals: SSR_SIGNALS, loaderId, parent }}
+    >
       {body}
     </LoaderStreamContext.Provider>
   );
@@ -188,17 +175,7 @@ type LoaderHostProps<T> = {
   errorFallback?:
     | ComponentChildren
     | ((err: Error, reset: () => void) => ComponentChildren);
-  /**
-   * How this host consumes the loader: one value (`single`), a fold of every
-   * chunk into an accumulator the host renders (`fold`), or a retained chunk log
-   * that descendants fold independently via `useData(initial, reduce)`
-   * (`collect`, which also provides `LoaderStreamContext`).
-   *
-   * Required, and a union rather than the `accumulate` + `collect` flag pair it
-   * replaces, so "exactly one mode" is a property of the type instead of a rule
-   * six comments used to restate. `resolveLoaderMode` in `loader-mode.ts` builds
-   * it from the public consumption form; the ORDER it tests in is load-bearing.
-   */
+  /** How this host consumes the loader. */
   mode: LoaderMode;
   children: ComponentChildren;
 };
@@ -303,10 +280,22 @@ export function LoaderHost<T>({
   // SERVER (`!isBrowser()`): suspend on the stable reader from a SEPARATE child
   // so render-to-string awaits the loader and bakes the resolved value. CLIENT:
   // render the view directly from runner state (never calls `reader.read()`).
-  // Collect-mode additionally wraps children in `LoaderStreamContext` so a
-  // live loader's `useData(initial, reduce)` can find its host.
-  const envelopedChildren = collectSignals ? (
-    <LoaderStreamContext.Provider value={collectSignals}>
+  // A value host additionally wraps children in `LoaderStreamContext` so
+  // `useData(initial, reduce)` can find it.
+  const parentStream = useContext(LoaderStreamContext);
+  const stream = useMemo<LoaderStreamValue | null>(
+    () =>
+      collectSignals
+        ? {
+            signals: collectSignals,
+            loaderId: loaderRef.__id,
+            parent: parentStream,
+          }
+        : null,
+    [collectSignals, loaderRef.__id, parentStream]
+  );
+  const envelopedChildren = stream ? (
+    <LoaderStreamContext.Provider value={stream}>
       <Envelope anchor={{ kind: 'none' }}>{children}</Envelope>
     </LoaderStreamContext.Provider>
   ) : (
@@ -317,7 +306,12 @@ export function LoaderHost<T>({
       {envelopedChildren}
     </LoaderDataProvider>
   ) : (
-    <DataReader reader={reader} mode={mode} errorFallback={errorFallback}>
+    <DataReader
+      loaderId={loaderRef.__id}
+      reader={reader}
+      mode={mode}
+      errorFallback={errorFallback}
+    >
       {children}
     </DataReader>
   );

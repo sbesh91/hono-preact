@@ -54,6 +54,11 @@ export function getPreloadedData<T>(id: string): SyncValue<T> {
   }
 }
 
+/** Whether the server rendered this loader as a stream. */
+export function hasStreamAnchor(id: string): boolean {
+  return document.getElementById(id)?.dataset.loader === 'stream';
+}
+
 export function deletePreloadedData(id: string) {
   const el = document.getElementById(id);
   if (!el) {

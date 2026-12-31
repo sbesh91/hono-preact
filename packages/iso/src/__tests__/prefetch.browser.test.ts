@@ -202,3 +202,34 @@ describe('prefetch with data (browser)', () => {
     );
   });
 });
+
+describe('prefetch of a streaming loader (browser)', () => {
+  it('returns the first value, drops the connection and caches nothing', async () => {
+    let signal: AbortSignal | null | undefined;
+    const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
+      signal = init.signal;
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          // Never closed: only an abort ends this connection.
+          controller.enqueue(new TextEncoder().encode('data: {"n":1}\n\n'));
+        },
+      });
+      return new Response(body, {
+        headers: { 'Content-Type': 'text/event-stream' },
+      });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const ref = makeLoaderRef<{ n: number }>(
+      async function* () {
+        yield { n: 0 };
+      },
+      { __moduleKey: 'prefetch-stream' }
+    );
+
+    await expect(prefetch(ref, { url: '/feed' })).resolves.toEqual({ n: 1 });
+    expect(signal?.aborted).toBe(true);
+
+    await prefetch(ref, { url: '/feed' });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});

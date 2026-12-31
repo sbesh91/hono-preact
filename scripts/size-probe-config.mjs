@@ -33,7 +33,7 @@ export const CORE_MODULES = [
 export const FEATURE_MODULES = {
   // Always-on, NOT opt-in: the generated client entry (client-entry.ts) calls
   // bootClient(), which installs the history shim, the nav-transition
-  // scheduler, and the stream registry unconditionally, so every route pays
+  // scheduler unconditionally, so every route pays
   // this on top of `core`. Broken out as its own row (rather than folded into
   // `core`) so a regression in the boot runtime is legible instead of hidden
   // in the core total. `route-change` transitively pulls
@@ -42,7 +42,6 @@ export const FEATURE_MODULES = {
     'boot-client.js',
     'internal/history-shim.js',
     'internal/route-change.js',
-    'internal/stream-registry.js',
   ],
   loaders: ['define-loader.js', 'cache.js'],
   actions: [
@@ -56,8 +55,8 @@ export const FEATURE_MODULES = {
   ],
   // Client realtime cost: the WS room/socket hooks (which pull ws-lifecycle,
   // room-envelope, contract) plus the reactive pubsub primitive. Deliberately
-  // excludes the server-side surface (define-room/socket/channel, upgrade-websocket,
-  // streaming-ssr) which never ships to the browser, so this stays a client number.
+  // excludes the server-side surface (define-room/socket/channel,
+  // upgrade-websocket) which never ships to the browser, so this stays a client number.
   realtime: ['use-room.js', 'use-socket.js', 'pubsub.js'],
   transitions: [
     'view-transition-lifecycle.js',
@@ -83,9 +82,7 @@ export const FEATURE_MODULES = {
     'build-path.js',
     'content-routes.js',
   ],
-  // The opt-in stream-observer API + its client runner. The always-on registry
-  // (stream-registry) is in `runtime`; the SSR path (streaming-ssr) is server-only
-  // (imports the request store), so neither belongs here. `define-stream-observer`
+  // The opt-in stream-observer API + its client runner. `define-stream-observer`
   // alone is a ~40 B stub; the runner is where the real client bytes are.
   streaming: [
     'define-stream-observer.js',

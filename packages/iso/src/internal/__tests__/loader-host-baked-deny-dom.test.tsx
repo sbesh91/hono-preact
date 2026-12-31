@@ -25,6 +25,7 @@ import { getPreloadedDeny } from '../preload.js';
 vi.mock('../preload.js', () => ({
   getPreloadedData: vi.fn(() => ({ present: false })),
   deletePreloadedData: vi.fn(),
+  hasStreamAnchor: () => false,
   getPreloadedDeny: vi.fn(() => ({ present: false })),
   deletePreloadedDeny: vi.fn(),
 }));

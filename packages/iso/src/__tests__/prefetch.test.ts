@@ -112,4 +112,13 @@ describe('prefetch (direct-fn path)', () => {
     expect(ran).toBe(false);
     expect(ref.cache.has('/movies/42?')).toBe(false);
   });
+
+  it('rejects for a streaming loader, which only the browser can prefetch', async () => {
+    const ref = _defineRouteLoader('/feed', async function* () {
+      yield 1;
+    });
+    await expect(prefetch(ref, { url: '/feed' })).rejects.toThrow(
+      /only be prefetched in the browser/
+    );
+  });
 });

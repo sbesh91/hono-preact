@@ -1,4 +1,4 @@
-import type { MiddlewareHandler } from 'hono';
+import type { Context, MiddlewareHandler } from 'hono';
 import {
   isOutcome,
   type AppConfig,
@@ -19,7 +19,10 @@ import {
 } from '@hono-preact/iso/internal/runtime';
 import { composeServerChainOrFailClosed } from './compose-server-chain.js';
 import { assertPageUseResolver } from './page-use-guard.js';
-import { translateOutcomeForLoader } from './outcome-translation.js';
+import {
+  loaderOutcomeBody,
+  translateOutcomeForLoader,
+} from './outcome-translation.js';
 import {
   sseGeneratorResponse,
   sseReadableStreamResponse,
@@ -412,21 +415,29 @@ export function loadersHandler(
     if (isAsyncGenerator(result)) {
       // The header must ride the SSE Response's init: it cannot be added
       // after the stream starts flushing chunks.
-      return sseGeneratorResponse(result, {
-        emitResult: false,
-        dev,
-        observers,
-        observerCtx: ctx,
-        channelHeader: channelHeaderValue(channels),
-      });
+      return withPreparedHeaders(
+        c,
+        sseGeneratorResponse(result, {
+          emitResult: false,
+          dev,
+          observers,
+          observerCtx: ctx,
+          outcomeBody: loaderOutcomeBody,
+          channelHeader: channelHeaderValue(channels),
+        })
+      );
     }
     if (result instanceof ReadableStream) {
-      return sseReadableStreamResponse(result, {
-        dev,
-        observers,
-        observerCtx: ctx,
-        channelHeader: channelHeaderValue(channels),
-      });
+      return withPreparedHeaders(
+        c,
+        sseReadableStreamResponse(result, {
+          dev,
+          observers,
+          observerCtx: ctx,
+          outcomeBody: loaderOutcomeBody,
+          channelHeader: channelHeaderValue(channels),
+        })
+      );
     }
     // Serializing the finite value can throw (e.g. a BigInt or circular ref in
     // the loader's return): that is a loader-data fault, attributed like any
@@ -437,6 +448,15 @@ export function loadersHandler(
       return withChannelHeader(loaderFailure(err), channels);
     }
   };
+}
+
+/**
+ * Hono keeps headers set with `ctx.c.header()` aside until it builds a
+ * response, so one built by hand has to be rebuilt through the context to
+ * carry them.
+ */
+function withPreparedHeaders(c: Context, res: Response): Response {
+  return c.newResponse(res.body, { headers: res.headers });
 }
 
 /**

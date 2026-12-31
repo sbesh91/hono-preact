@@ -4,7 +4,7 @@ import type { RequestSlotKey } from './request-slot-key.js';
 /**
  * A minimal per-request read/write primitive over the AsyncLocalStorage-backed
  * request store, shared by the small number of request-scoped registries in
- * this package (`server-deny-registry.ts`, `streaming-ssr.ts`). Each consumer
+ * this package (denies, channels, deadlines, pre-resolved loaders). Each consumer
  * layers its own semantics (first-write-wins, max-status-wins, append-to-list)
  * on top; this file only removes the duplicated `getRequestStore()` +
  * get/set plumbing, not the policy.

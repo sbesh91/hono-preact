@@ -51,7 +51,8 @@ export function fetchLoaderData<T>(
   moduleKey: string,
   loaderName: string,
   location: SerializedLocation,
-  signal: AbortSignal
+  signal: AbortSignal,
+  onStream: () => void = () => {}
 ): LoaderFetchHandle<T> {
   // Populated only when the response is SSE and its first chunk has been read.
   // `subscribe` pumps off this iterator; null means a non-streaming response
@@ -75,6 +76,7 @@ export function fetchLoaderData<T>(
     if (!isEventStream(res)) return readJsonResult<T>(res);
     if (!res.body) throw new Error('Streaming loader response has no body');
 
+    onStream();
     // SSE: read the first message event (await first chunk). Hand the iterator
     // to `subscribe` so later chunks pump on demand.
     const iter = readSSE(res.body);
@@ -119,14 +121,19 @@ function isEventStream(res: Response): boolean {
  * can, instead of parsing the message.
  */
 async function loaderHttpError(res: Response): Promise<Error> {
-  const body = (await res.json().catch(() => ({}))) as {
-    error?: string;
-    __outcome?: string;
-    message?: string;
-    timeoutMs?: number;
-    data?: unknown;
-    code?: unknown;
-  };
+  return errorFromBody(await res.json().catch(() => ({})), res.status);
+}
+
+type ErrorBody = {
+  error?: string;
+  __outcome?: string;
+  message?: string;
+  timeoutMs?: number;
+  data?: unknown;
+  code?: unknown;
+};
+
+function errorFromBody(body: ErrorBody, status: number): Error {
   if (body.__outcome === 'timeout' && typeof body.timeoutMs === 'number') {
     return new TimeoutError(body.timeoutMs);
   }
@@ -136,21 +143,21 @@ async function loaderHttpError(res: Response): Promise<Error> {
     const message =
       typeof body.message === 'string'
         ? body.message
-        : `Request denied (${res.status})`;
+        : `Request denied (${status})`;
     // A loader schema (paramsSchema/searchSchema) failure ships the normalized
     // issues under the reserved key; preserve them on a LoaderValidationError
     // so an error boundary can render field errors via getValidationIssues().
     const issues = readValidationIssues(body.data);
-    if (issues) return new LoaderValidationError(res.status, message, issues);
+    if (issues) return new LoaderValidationError(status, message, issues);
     // Membership in the DenyCode vocabulary IS the narrowing, so an envelope
     // carrying an unrecognized `code` degrades to `undefined` rather than
     // smuggling an arbitrary string through as a typed code.
     const code = isDenyCode(body.code) ? body.code : undefined;
-    return new LoaderDenyError(res.status, message, { code, data: body.data });
+    return new LoaderDenyError(status, message, { code, data: body.data });
   }
   return new Error(
     body.error ??
-      `Loader failed with status ${res.status}. Check the loader's .server.ts for a thrown error, and the server logs for details.`
+      `Loader failed with status ${status}. Check the loader's .server.ts for a thrown error, and the server logs for details.`
   );
 }
 
@@ -173,18 +180,18 @@ function isRedirectOutcome(json: unknown): json is { to: string } {
  */
 async function readJsonResult<T>(res: Response): Promise<T> {
   const json = (await res.json()) as unknown;
-  if (isRedirectOutcome(json)) {
-    if (typeof window !== 'undefined') {
-      window.location.assign(json.to);
-    }
-    return new Promise<T>(() => {
-      /* never resolves; page is navigating */
-    });
-  }
+  if (isRedirectOutcome(json)) return leavePage(json.to);
   return json as T;
 }
 
+/** Navigate away. Never settles: the current document is being replaced. */
+function leavePage(to: string): Promise<never> {
+  if (typeof window !== 'undefined') window.location.assign(to);
+  return new Promise(() => {});
+}
+
 type LoaderStreamEvent<T> =
+  | { kind: 'redirect'; to: string }
   | { kind: 'chunk'; value: T }
   | { kind: 'error'; error: Error }
   | { kind: 'malformed'; which: 'chunk' | 'error'; cause: unknown }
@@ -206,7 +213,19 @@ function classifyLoaderEvent<T>(ev: SSEMessage): LoaderStreamEvent<T> {
   }
   if (ev.event === 'error') {
     try {
-      const parsed = JSON.parse(ev.data) as { message?: string; name?: string };
+      // A `deny`, `redirect` or timeout thrown by the generator arrives as the
+      // envelope a non-streaming response carries, plus its status.
+      const parsed = JSON.parse(ev.data) as ErrorBody & {
+        name?: string;
+        status?: number;
+      };
+      if (isRedirectOutcome(parsed)) return { kind: 'redirect', to: parsed.to };
+      if (parsed.__outcome !== undefined) {
+        return {
+          kind: 'error',
+          error: errorFromBody(parsed, parsed.status ?? 500),
+        };
+      }
       const error = new Error(parsed.message ?? 'Streamed error');
       if (parsed.name) error.name = parsed.name;
       return { kind: 'error', error };
@@ -234,6 +253,8 @@ async function readFirstChunk<T>(iter: AsyncGenerator<SSEMessage>): Promise<T> {
         return event.value;
       case 'error':
         throw event.error;
+      case 'redirect':
+        return leavePage(event.to);
       case 'malformed':
         if (event.which === 'chunk') {
           throw new Error('Malformed first chunk in streaming loader');
@@ -271,6 +292,9 @@ async function pumpStream<T>(
           break;
         case 'error':
           callbacks.onError(event.error);
+          return;
+        case 'redirect':
+          void leavePage(event.to);
           return;
         case 'malformed':
           // A malformed mid-stream chunk is skipped; a malformed terminal

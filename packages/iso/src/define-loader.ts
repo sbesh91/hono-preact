@@ -18,10 +18,7 @@ import {
 } from './internal/contexts.js';
 import { Loader as LoaderHost } from './internal/loader.js';
 import { ViewRenderer } from './internal/view-renderer.js';
-import {
-  resolveLoaderMode,
-  type AccumulateOptions,
-} from './internal/loader-mode.js';
+import { VALUE_MODE, type LoaderMode } from './internal/loader-mode.js';
 import { isLoaderState } from './loader-state.js';
 import type { LoaderState, StreamState } from './loader-state.js';
 import type { LoaderUse } from './internal/use-types.js';
@@ -188,7 +185,7 @@ declare const LOADER_DATA: unique symbol;
  *
  * - `LoaderRef<T, true>` (a streaming loader) exposes the accumulating
  *   `View(render, { initial, reduce })` form and the adaptive
- *   `useData(initial, reduce)` read; `Boundary` runs in collect-mode (children
+ *   `useData(initial, reduce)` read; `Boundary` hosts it (children
  *   fold the stream via `useData(initial, reduce)`). The single-value
  *   `View(render)` and argument-free `useData()` are `never` (a streaming loader
  *   has no single value).
@@ -248,7 +245,7 @@ export interface LoaderRef<T, Live extends boolean = false> {
    * whole retained log, and because an inline arrow is a fresh reference on
    * every render that refold would run on every render: measured at 5,000
    * chunks it is 12,502,500 reducer calls against 5,000, i.e. the O(n^2) the
-   * collect-mode log was restructured to remove. Applying the new reducer only
+   * chunk log exists to avoid. Applying the new reducer only
    * to later chunks is cheap but yields a value that is part old-behaviour and
    * part new, which is harder to reason about than consistent staleness.
    */
@@ -264,26 +261,18 @@ export interface LoaderRef<T, Live extends boolean = false> {
    * The lower-level state-based host: it renders its children eagerly and
    * provides the loader's reactive state on context, which children read via
    * `useData()`. On a single-value loader, children call `useData()`
-   * (pattern-match `.value.status`). On a streaming loader, the boundary runs in
-   * collect-mode and children call `useData(initial, reduce)` to fold the stream
+   * (pattern-match `.value.status`). On a streaming loader, children call
+   * `useData(initial, reduce)` to fold the stream
    * (each consumer folds independently off the one shared subscription). The
    * accumulating `.View(render, { initial, reduce })` form remains available as
    * the render-prop alternative.
    */
-  Boundary: Live extends true
-    ? ComponentType<{
-        errorFallback?:
-          | ComponentChildren
-          | ((err: Error, reset: () => void) => ComponentChildren);
-        children: ComponentChildren;
-      }>
-    : ComponentType<{
-        errorFallback?:
-          | ComponentChildren
-          | ((err: Error, reset: () => void) => ComponentChildren);
-        accumulate?: AccumulateOptions;
-        children: ComponentChildren;
-      }>;
+  Boundary: ComponentType<{
+    errorFallback?:
+      | ComponentChildren
+      | ((err: Error, reset: () => void) => ComponentChildren);
+    children: ComponentChildren;
+  }>;
   /**
    * Consume the loader through the framework's `.View` convention. The form is
    * fixed by the fn return type: a streaming loader (AsyncGenerator fn) exposes
@@ -324,10 +313,6 @@ export interface InternalLoaderRef<
   readonly searchSchema?: StandardSchemaV1;
   /** Path-params schema, as authored on `serverRoute(r).loader(fn, { paramsSchema })`. */
   readonly paramsSchema?: StandardSchemaV1;
-  /** True when this loader opts out of SSR (client-only subscription). Set via
-   * `{ live: true }` in opts; runtime flag only (the streaming discriminant
-   * `Live` is driven by the fn return type). */
-  readonly live: boolean;
   /**
    * Per-loader middleware and (for streaming loaders) stream observers,
    * exactly as authored in the loader's `use` option. The handler-side
@@ -384,14 +369,6 @@ export type SearchFromOptions<O> = O extends {
  * `cacheKeyParams` need a location, so a routeless loader does not take them.
  */
 export type DefineLoaderOptions<T> = {
-  /**
-   * Marks this loader as a client-only subscription that never runs on SSR
-   * (the `{ live }` flag controls runtime SSR skip behavior; the streaming
-   * type discriminant is driven by the fn return type instead). Usually
-   * composed via `liveStream`; pass `true` when the generator is an unbounded
-   * subscription that must not hang `renderToStringAsync`.
-   */
-  live?: boolean;
   /**
    * Per-loader middleware and (for streaming loaders) stream observers.
    */
@@ -480,19 +457,9 @@ const COLD_LOADING: LoaderState<unknown> = { status: 'loading' };
  * `loader.tsx` renders the `errorFallback` instead of the children, so no
  * mounted consumer sees it.
  *
- * A `StreamState` is NOT unreachable, and is a real user mistake rather than an
- * internal one. One host produces it: a NON-streaming loader consumed with
- * `accumulate` (`{ kind: 'fold' }` per `internal/loader-mode.ts`, a supported
- * host pinned by `loader-accumulate.test.tsx`). That host folds chunks into an
- * accumulator of the CALLER's type, while `useData()` on a non-streaming ref is
- * typed `ReadonlySignal<LoaderState<Serialize<T>>>` -- `Acc` is unrelated to
- * `Serialize<T>` and `StreamState` is not `LoaderState`, so there is no honest
- * value to return. Returning a fabricated `{ status: 'loading' }` (what this
- * did before) leaves the consumer on a skeleton that never resolves, with
- * nothing in the console to explain it.
- *
- * So: throw, and name the fix. An accumulating host's state is read through
- * `.View(render, { initial, reduce })`, which receives it directly.
+ * A `StreamState` means the loader turned out to stream, which `useData()`
+ * without a reducer cannot read. The types already reject that call for a
+ * generator, so this throw is for JS callers and loosely typed loaders.
  */
 function toSingleValueState(s: LoaderData): LoaderState<unknown> {
   if (s === null) return COLD_LOADING;
@@ -505,39 +472,11 @@ function toSingleValueState(s: LoaderData): LoaderState<unknown> {
     typeof import.meta.env === 'undefined' ||
       import.meta.env.SSR ||
       import.meta.env.DEV
-      ? 'loader.useData() was called under an accumulating host. A host given ' +
-          '`accumulate` folds chunks into your own accumulator, which `useData()` ' +
-          'cannot type or return. Read that state with ' +
-          '`loader.View(render, { initial, reduce })`, whose render function ' +
-          'receives it directly.'
-      : 'loader.useData() was called under an accumulating host.'
-  );
-}
-
-/**
- * Symbol that `liveStream` stamps onto the generator function it returns.
- * `makeLoaderRef` reads it via `isLiveStreamFn` (no cast; plain `in` check)
- * to auto-set `live: true` without requiring callers to pass the flag.
- * Exported so `server-route.ts` can import it for tagging without a cast.
- */
-export const LIVE_STREAM_MARKER = Symbol('hono-preact/liveStream');
-
-/** Returns true when fn was produced by `liveStream` (carries the marker). */
-function isLiveStreamFn(fn: object): boolean {
-  return LIVE_STREAM_MARKER in fn;
-}
-
-// Detect whether a fn is an async generator function at runtime so we can
-// guard `.View`/`.Boundary`/`.useData()` without coupling the guard to the
-// `live` SSR flag (which is a separate concept after the redesign). The
-// prototype check is the standard V8/SpiderMonkey/JavaScriptCore idiom; it does
-// not rely on `.name`, which can be minified away.
-const ASYNC_GENERATOR_FN_PROTO = Object.getPrototypeOf(async function* () {});
-
-function isAsyncGeneratorFn(fn: unknown): boolean {
-  return (
-    typeof fn === 'function' &&
-    Object.getPrototypeOf(fn) === ASYNC_GENERATOR_FN_PROTO
+      ? 'loader.useData() was called on a streaming loader, which has no single ' +
+          'value to return. Pass a starting value and a reducer: ' +
+          '`loader.useData(initial, reduce)` inside `loader.Boundary`, or use ' +
+          '`loader.View(render, { initial, reduce })`.'
+      : 'loader.useData() was called on a streaming loader.'
   );
 }
 
@@ -545,11 +484,6 @@ function isAsyncGeneratorFn(fn: unknown): boolean {
 // listed FIRST, so a loosely-typed fn (any / union return type) resolves to the
 // streaming ref. Well-typed fns (clear Promise or AsyncGenerator return) resolve
 // correctly to the matching discriminant.
-//
-// `{ live }` is a RUNTIME SSR flag only (skip on server when true). The type
-// discriminant is driven solely by the fn return type: AsyncGenerator fn ->
-// LoaderRef<T, true> (accumulating .View only); Promise fn -> LoaderRef<T, false>
-// (single-value .View + Boundary + useData).
 
 /**
  * Builds a route-bound loader with the options the framework sets, for tests
@@ -618,19 +552,6 @@ export function makeLoaderRef(
   fn: Loader<unknown>,
   opts?: InternalLoaderOptions<unknown>
 ): InternalLoaderRef<unknown, boolean> {
-  // liveStream-tagged fns are inherently unbounded; always live regardless of
-  // opts. Honouring an explicit { live: false } on a liveStream fn would
-  // SSR-pump a never-completing generator, so the marker wins unconditionally.
-  // `live` has exactly ONE runtime job: tell the SSR runner to SKIP this
-  // generator (an unbounded subscription must not run during renderToStringAsync
-  // / the streaming document drain). It does NOT drive the SSR state projection
-  // (that is keyed on the consumption form in `loader.tsx`).
-  const live = isLiveStreamFn(fn) ? true : (opts?.live ?? false);
-  // Runtime streaming discriminant: fn is an async generator function.
-  // Used for .View / .Boundary / useData() guards, independent of the `live`
-  // SSR-skip flag.
-  const isStreaming = isAsyncGeneratorFn(fn);
-
   const idKey = opts?.__moduleKey
     ? opts.__loaderName
       ? `${opts.__moduleKey}::${opts.__loaderName}`
@@ -651,8 +572,7 @@ export function makeLoaderRef(
 
   // Shared body for `useData` (single-value arm). A plain local fn rather than
   // a `this` call keeps the object literal's method typing simple and avoids
-  // an `as any` on `this`. `useDataDispatch` below only ever calls this when
-  // `!isStreaming`, so no `isStreaming` guard is needed here.
+  // an `as any` on `this`.
   function readDataSignal(): ReadonlySignal<LoaderState<unknown>> {
     const source = useContext(LoaderDataContext);
     if (!source) {
@@ -669,7 +589,7 @@ export function makeLoaderRef(
     return useComputed(() => toSingleValueState(source.value));
   }
 
-  // Shared body for `useData` (live arm). Reads the collect-mode host's
+  // Shared body for `useData` (live arm). Reads the nearest host of THIS loader's
   // `LoaderStreamContext` (the retained chunk log plus status/error) and folds
   // it through the caller's `reduce`, memoized once per call site so the fold
   // stays incremental (O(n) over the stream) and a late mount still consumes
@@ -681,7 +601,7 @@ export function makeLoaderRef(
   // alternatives were measured and both are worse. Refolding the log to honour
   // a new reducer runs on EVERY render (an inline arrow is a fresh reference
   // each time) -- 12,502,500 reducer calls against 5,000 at a 5,000-chunk
-  // stream, the exact O(n^2) collect-mode was restructured to remove. Applying
+  // stream, the exact O(n^2) the chunk log exists to avoid. Applying
   // the new reducer to later chunks only stays linear but mixes old and new
   // behaviour in one accumulator. The contract is documented on `useData`'s
   // JSDoc and in `live-loaders.mdx`: keep the reducer pure in (acc, chunk).
@@ -689,7 +609,8 @@ export function makeLoaderRef(
     initial: Acc,
     reduce: (acc: Acc, chunk: unknown) => Acc
   ): ReadonlySignal<StreamState<Acc>> {
-    const ctx = useContext(LoaderStreamContext);
+    let ctx = useContext(LoaderStreamContext);
+    while (ctx && ctx.loaderId !== __id) ctx = ctx.parent;
     if (!ctx) {
       throw new Error(
         typeof import.meta.env === 'undefined' ||
@@ -705,7 +626,8 @@ export function makeLoaderRef(
     }
     const resultRef = useRef<ReadonlySignal<StreamState<Acc>> | null>(null);
     if (resultRef.current === null) {
-      resultRef.current = foldStream(ctx, initial, reduce);
+      ctx.signals.hasReader = true;
+      resultRef.current = foldStream(ctx.signals, initial, reduce);
     }
     return resultRef.current;
   }
@@ -729,15 +651,9 @@ export function makeLoaderRef(
   ):
     | ReadonlySignal<LoaderState<unknown>>
     | ReadonlySignal<StreamState<unknown>> {
-    if (isStreaming) {
-      if (typeof reduce !== 'function') {
-        throw new Error(
-          'This is a streaming loader: useData(initial, reduce) requires a reduce function; call `loader.useData(initial, reduce)`.'
-        );
-      }
-      return readLiveDataSignal(initial, reduce);
-    }
-    return readDataSignal();
+    return typeof reduce === 'function'
+      ? readLiveDataSignal(initial, reduce)
+      : readDataSignal();
   }
 
   const ref: InternalLoaderRef<unknown> = {
@@ -750,7 +666,6 @@ export function makeLoaderRef(
     cacheKeyParams: opts?.cacheKeyParams ?? [],
     searchSchema: opts?.searchSchema,
     paramsSchema: opts?.paramsSchema,
-    live,
     // Route-bound iff created via `serverRoute().loader` (which threads a
     // `__routeId`) or explicitly flagged by the client stub the Vite plugin
     // emits. Read by `LoaderHost` to refuse a route-bound loader consumed with
@@ -773,17 +688,10 @@ export function makeLoaderRef(
     // and only deref at call time (component render), so the cycle is safe;
     // both are fully initialized before any consumer can invoke them.
     Boundary: (props) => {
-      // The ONE place a host's mode is decided. `resolveLoaderMode` owns the
-      // three-way (and the order it tests in, which is load-bearing): with
-      // `accumulate` this is the fold-mode path `View` delegates here (it always
-      // passes the reducer) AND the non-streaming accumulating host, which is
-      // supported; without it, a streaming loader collects (the host provides
-      // the raw chunk-log context and children fold it via `useData(initial,
-      // reduce)`) and a single-value loader provides its `LoaderState`.
       return h(LoaderHost<unknown>, {
         loader: ref,
         errorFallback: props.errorFallback,
-        mode: resolveLoaderMode(props.accumulate, isStreaming),
+        mode: VALUE_MODE,
         children: props.children,
       });
     },
@@ -801,34 +709,21 @@ export function makeLoaderRef(
           | ((err: Error, reset: () => void) => ComponentChildren);
       }
     ) => {
-      // The accumulating (streaming) form is selected by `initial` + `reduce`.
-      // A streaming loader has no single value, so it must use the accumulating
-      // form; conversely the accumulating form is hydration-safe only for
-      // streaming loaders.
-      const accumulate =
-        viewOpts &&
-        typeof viewOpts.reduce === 'function' &&
-        'initial' in viewOpts
-          ? { initial: viewOpts.initial, reduce: viewOpts.reduce }
-          : undefined;
-      if (isStreaming && !accumulate) {
-        // Defense-in-depth for JS callers; `LoaderRef<T, true>.View` is the
-        // accumulating form only, so this is already a type error in TS.
-        throw new Error(
-          'This is a streaming loader: consume it via `loader.View(render, { initial, reduce })`.'
-        );
-      }
-      // `accumulate` is built ONCE per `View(...)` call, not per render, so its
-      // `initial`/`reduce` identities are fixed for the life of the returned
-      // component. That is what lets the runner's `useStableLoaderMode` hold the
-      // resolved fold mode stable across renders.
+      const { initial, reduce } = viewOpts ?? {};
+      // Built once per `View(...)` call, so its identity is fixed for the life
+      // of the returned component.
+      const mode: LoaderMode = reduce
+        ? { kind: 'fold', initial, reduce }
+        : VALUE_MODE;
       const Wrapped: FunctionComponent<any> = (props) =>
-        h(ref.Boundary, {
+        h(LoaderHost<unknown>, {
+          loader: ref,
           errorFallback: viewOpts?.errorFallback,
-          accumulate,
+          mode,
           children: h(ViewRenderer, {
             props,
             render,
+            fold: mode.kind === 'fold',
           }),
         });
       return Wrapped;

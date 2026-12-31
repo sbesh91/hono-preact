@@ -54,22 +54,25 @@ describe('streaming loader: client-driven', () => {
     );
 
     // Use __moduleKey so LoaderHost takes the fetch path.
-    const ref = makeLoaderRef<{ count: number }>(async () => ({ count: 0 }), {
-      __moduleKey: 'test-stream',
-    });
+    const ref = makeLoaderRef<{ count: number }>(
+      async function* () {
+        yield { count: 0 };
+      },
+      { __moduleKey: 'test-stream' }
+    );
 
     // Loading-aware: with the state model the children render eagerly during the
     // connecting window, so `data` is undefined until the first chunk lands.
     function Page() {
-      const s = ref.useData().value;
-      if (s.status === 'loading') return <p data-testid="count">pending</p>;
-      return <p data-testid="count">{s.data.count}</p>;
+      const s = ref.useData(0, (sum, chunk) => sum + chunk.count).value;
+      if (s.status === 'connecting') return <p data-testid="count">pending</p>;
+      return <p data-testid="count">{s.data}</p>;
     }
 
     render(
       <LocationProvider>
         <Loader
-          mode={{ kind: 'single' }}
+          mode={{ kind: 'value' }}
           loader={ref}
           location={{ path: '/', pathParams: {}, searchParams: {} }}
         >
@@ -82,9 +85,9 @@ describe('streaming loader: client-driven', () => {
     // state: the loading marker, not the data.
     expect(screen.getByTestId('count')).toHaveTextContent('pending');
 
-    // The DOM should eventually show 3, proving the stream was fully consumed.
+    // 1 + 2 + 3: every chunk went through the reducer exactly once.
     await waitFor(() =>
-      expect(screen.getByTestId('count')).toHaveTextContent('3')
+      expect(screen.getByTestId('count')).toHaveTextContent('6')
     );
   });
 
@@ -110,7 +113,7 @@ describe('streaming loader: client-driven', () => {
       async function* () {
         yield { count: 0 };
       },
-      { __moduleKey: MODULE_KEY, live: true }
+      { __moduleKey: MODULE_KEY }
     );
 
     // Records whether an OUTER boundary caught a throw. A cold STREAM error must
@@ -175,7 +178,7 @@ describe('streaming loader: client-driven', () => {
     expect(seen).toContain('error');
   });
 
-  it('surfaces a post-first-chunk error via useError and keeps last-good data', async () => {
+  it('surfaces a post-first-chunk error in the error state and keeps last-good data', async () => {
     vi.stubGlobal(
       'fetch',
       vi
@@ -189,23 +192,26 @@ describe('streaming loader: client-driven', () => {
         )
     );
 
-    const ref = makeLoaderRef<{ count: number }>(async () => ({ count: 0 }), {
-      __moduleKey: 'test-stream-err',
-    });
+    const ref = makeLoaderRef<{ count: number }>(
+      async function* () {
+        yield { count: 0 };
+      },
+      { __moduleKey: 'test-stream-err' }
+    );
 
-    let lastData: { count: number } | null = null;
+    let lastData: number | undefined;
     let lastError: Error | null = null;
     function Page() {
-      const s = ref.useData().value;
-      if (s.status !== 'loading') lastData = s.data;
-      lastError = ref.useError();
+      const s = ref.useData(0, (_last, chunk) => chunk.count).value;
+      if (s.status !== 'connecting') lastData = s.data;
+      if (s.status === 'error') lastError = s.error;
       return null;
     }
 
     render(
       <LocationProvider>
         <Loader
-          mode={{ kind: 'single' }}
+          mode={{ kind: 'value' }}
           loader={ref}
           location={{ path: '/', pathParams: {}, searchParams: {} }}
         >
@@ -215,7 +221,7 @@ describe('streaming loader: client-driven', () => {
     );
 
     await waitFor(() => expect(lastError).not.toBeNull());
-    expect(lastData).toEqual({ count: 2 });
+    expect(lastData).toBe(2);
     expect((lastError as Error | null)?.message).toBe('mid-stream');
   });
 });
@@ -262,7 +268,7 @@ describe('streaming loader: undefined accumulator (re-review #192 deep fix)', ()
       async function* () {
         yield { count: 0 };
       },
-      { __moduleKey: MODULE_KEY, live: true }
+      { __moduleKey: MODULE_KEY }
     );
 
     const LiveView = ref.View(
@@ -314,7 +320,7 @@ describe('streaming loader: undefined accumulator (re-review #192 deep fix)', ()
       async function* () {
         yield { count: 0 };
       },
-      { __moduleKey: MODULE_KEY, live: true }
+      { __moduleKey: MODULE_KEY }
     );
 
     const LiveView = ref.View(

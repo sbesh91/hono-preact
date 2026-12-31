@@ -12,22 +12,16 @@ import * as internal from '../internal.js';
 describe('the hono-preact/internal surface', () => {
   it("lets a consumer construct `<Loader>`'s required `mode`", () => {
     expect(typeof internal.Loader).toBe('function');
-    expect(typeof internal.resolveLoaderMode).toBe('function');
-    // The same derivation `.Boundary` / `.View` use, so a direct `<Loader>` does
-    // not have to guess a literal.
-    expect(internal.resolveLoaderMode(undefined, false)).toEqual({
-      kind: 'single',
-    });
-    expect(internal.resolveLoaderMode(undefined, true)).toEqual({
-      kind: 'collect',
-    });
+    // What `.Boundary` uses, so a direct `<Loader>` need not guess a literal.
+    expect(internal.VALUE_MODE).toEqual({ kind: 'value' });
     // `AccumulateOptions` is exported too: without it a consumer can pass a
     // literal but cannot annotate one, which is the same gap one level down.
     const acc: internal.AccumulateOptions = {
       initial: 0,
       reduce: (a: unknown) => a,
     };
-    expect(internal.resolveLoaderMode(acc, true).kind).toBe('fold');
+    const fold: internal.LoaderMode = { kind: 'fold', ...acc };
+    expect(fold.kind).toBe('fold');
   });
 
   it('exposes the signals that replaced the subscribe callbacks', () => {

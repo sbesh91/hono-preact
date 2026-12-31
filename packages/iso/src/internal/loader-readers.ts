@@ -2,10 +2,12 @@ import type { RouteLocation } from './router.js';
 import type { InternalLoaderRef } from '../define-loader.js';
 import { TimeoutError } from '../action.js';
 import { isBrowser } from '../is-browser.js';
-import { getPreloadedData, getPreloadedDeny } from './preload.js';
+import {
+  getPreloadedData,
+  getPreloadedDeny,
+  hasStreamAnchor,
+} from './preload.js';
 import wrapPromise from './wrap-promise.js';
-import { subscribeToLoaderStream } from './stream-registry.js';
-import { runLoader } from './loader-runner.js';
 import type { LoaderPhase, StreamStatus, SyncValue } from '../loader-state.js';
 import {
   abandonReload,
@@ -13,7 +15,8 @@ import {
   settleSession,
   type LoaderSession,
 } from './loader-session.js';
-import { isStreamingMode, type LoaderMode } from './loader-mode.js';
+import type { LoaderMode } from './loader-mode.js';
+import type { STREAM } from './stream-result.js';
 import { findPreResolvedLoader, type SettledLoader } from './pre-resolved.js';
 
 /**
@@ -36,14 +39,11 @@ export type LoaderPhaseOps<T> = {
    * visible), otherwise a cold `error` that routes to the boundary.
    */
   setError(err: unknown): void;
-  /** Apply one chunk, however this host's mode consumes it. */
-  applyChunk(chunk: unknown): void;
   /**
-   * (Re)subscribe a streaming/live loader; resolves with the first chunk.
-   * MODE-AGNOSTIC: `use-loader-runner.tsx` fills this slot with the folding or
-   * the collecting subscriber, and nothing here knows which.
+   * Request the loader and apply what comes back: one settled value, or a
+   * stream's values as they arrive. Settles with the first value.
    */
-  subscribeStream(signal: AbortSignal): Promise<T>;
+  open(signal: AbortSignal): Promise<T | typeof STREAM>;
 };
 
 export type BuildReaderArgs<T> = {
@@ -53,28 +53,20 @@ export type BuildReaderArgs<T> = {
   location: RouteLocation;
   /** Cache key for this location, already serialized by the caller. */
   locKey: string;
-  /** The `useId()` anchoring this loader's SSR envelope and stream channel. */
+  /** The `useId()` anchoring this loader's SSR envelope. */
   id: string;
-  /**
-   * How the host consumes this loader. Both STREAMING modes (`fold` and
-   * `collect`) share the same reader shape here (open once, SSR stub / suspend,
-   * `wrapPromise`); only the chunk handling differs, and that lives entirely in
-   * `ops` (built by `use-loader-runner.tsx`), not here. The single field this
-   * file reads off `fold` directly is `initial`, to seed the accumulator.
-   */
   mode: LoaderMode;
 };
 
 /**
- * Which of the five readers this loader instance needs.
+ * Which reader this loader instance needs.
  *
  * The precedence rule lives in `selectReaderMode` below and nowhere else; this
  * union is what it returns, and `buildLoaderReader` only dispatches on it.
  */
 export type ReaderMode<T> =
   | { kind: 'bakedDeny'; message: string; timeoutMs?: number }
-  | { kind: 'liveServer' }
-  | { kind: 'streaming' }
+  | { kind: 'streamAnchor' }
   | { kind: 'preResolved'; settled: SettledLoader<T> }
   | { kind: 'preload'; preloaded: Extract<SyncValue<T>, { present: true }> }
   | { kind: 'cache' }
@@ -83,7 +75,7 @@ export type ReaderMode<T> =
 /**
  * The precedence rule this module exists to own, as one readable sequence:
  *
- *   baked deny > streaming > pre-resolved > SSR preload > browser cache >
+ *   baked deny > stream anchor > pre-resolved > SSR preload > browser cache >
  *   cold fetch
  *
  * PURE: it reads the session, the SSR envelope and the cache, and returns which
@@ -93,11 +85,8 @@ export type ReaderMode<T> =
  *
  * Two of the rules are worth stating rather than inferring from the order:
  *
- * - **A baked deny outranks EVERY mode**, including streaming. A denied loader
- *   wrote no `data-loader`, only `data-loader-deny`, however the host consumes
- *   it, so a finite streaming loader that denied during SSR must seed a
- *   coldError rather than silently resubscribing over SSE and re-hitting the
- *   denied loader.
+ * - **A fold host skips the cache and the preload**: it renders what its own
+ *   subscription delivers, and both of those hold a single settled value.
  * - **The browser cache is read on every reader build**, not only the first: it
  *   carries its own `locKey`, so it cannot go stale the way the SSR handoff
  *   below can, and a hit revalidates in the background.
@@ -124,12 +113,8 @@ export function selectReaderMode<T>(
     return { kind: 'bakedDeny', message, timeoutMs };
   }
 
-  if (isStreamingMode(mode)) {
-    // A live loader never runs on the server (its infinite generator would hang
-    // renderToStringAsync); `LoaderHost` renders the fallback for live+server.
-    return loaderRef.live && !isBrowser()
-      ? { kind: 'liveServer' }
-      : { kind: 'streaming' };
+  if (isFirstRender && isBrowser() && hasStreamAnchor(id)) {
+    return { kind: 'streamAnchor' };
   }
 
   // Server only: the request settled this loader before the render started.
@@ -140,6 +125,8 @@ export function selectReaderMode<T>(
     const settled = findPreResolvedLoader(loaderRef, locKey);
     if (settled) return { kind: 'preResolved', settled };
   }
+
+  if (mode.kind === 'fold') return { kind: 'cold' };
 
   const preloaded: SyncValue<T> = isFirstRender
     ? getPreloadedData<T>(id)
@@ -178,54 +165,13 @@ function buildDenyReader<T>(
   return { read: () => undefined as unknown as T };
 }
 
-/** Live loader on the server: nothing to read, and nothing reads it. */
-function buildLiveServerReader<T>(ctx: ReaderCtx<T>): { read: () => T } {
-  // Collect-mode has no `initial` (it never folds); only seed for fold-mode.
-  if (ctx.mode.kind === 'fold') ctx.session.acc = ctx.mode.initial;
-  return { read: () => undefined as unknown as T };
-}
-
-/**
- * Streaming consumption: open the subscription via the shared
- * `subscribeStream`/`applyChunk` helpers (also used by reload). Both are already
- * mode-aware, resolved by `use-loader-runner.tsx`; this factory is agnostic to
- * which streaming mode is active.
- */
-function buildStreamingReader<T>(ctx: ReaderCtx<T>): { read: () => T } {
-  const { session, ops, mode, settle, newAbortSignal } = ctx;
-  return wrapPromise(
-    ops
-      .subscribeStream(newAbortSignal())
-      .then((firstChunk) => {
-        ops.applyChunk(firstChunk);
-        settle();
-        // Collect-mode never populates `session.acc` (nothing folds into it);
-        // the client never reads this resolved value either way, so the raw
-        // first chunk is a fine stand-in.
-        return mode.kind === 'fold' ? (session.acc as T) : firstChunk;
-      })
-      .catch((err: unknown) => {
-        // State-based surfacing: the old Suspense reader propagated this
-        // rejection by throwing on read(); now nothing reads the reader, so push
-        // the error into state. A stream lifecycle failure is data, not an
-        // exception: it surfaces on the consumer's `status`, never on a boundary
-        // (`use-loader-runner.tsx`'s `setError` routes both streaming modes
-        // in-view).
-        ops.setError(err);
-        ops.setStatus('error');
-        settle();
-        throw err;
-      })
-  );
-}
-
 /**
  * A loader the server settled before the render: hand the value back, or
  * rethrow the failure, on the first read. Nothing is fetched and nothing
  * suspends, so the server render bakes it in one synchronous pass.
  */
 function buildPreResolvedReader<T>(settled: SettledLoader<T>): {
-  read: () => T;
+  read: () => T | typeof STREAM;
 } {
   return {
     read: () => {
@@ -237,13 +183,13 @@ function buildPreResolvedReader<T>(settled: SettledLoader<T>): {
 
 /**
  * SSR preload hit: adopt the server-baked `data-loader` payload as the
- * synchronous value and, in the browser, attach the live update channel.
+ * synchronous value.
  */
 function buildPreloadReader<T>(
   ctx: ReaderCtx<T>,
   preloaded: Extract<SyncValue<T>, { present: true }>
 ): { read: () => T } {
-  const { session, ops, loaderRef, locKey, id } = ctx;
+  const { session, loaderRef, locKey } = ctx;
   // Record that we consumed the SSR preload payload so the runner's effect can
   // clear the DOM attribute AFTER commit instead of mutating the DOM during
   // render. A PRESENT preload value of `null` / `undefined` is adopted exactly
@@ -252,29 +198,6 @@ function buildPreloadReader<T>(
   loaderRef.cache.set(preloaded.value, locKey);
   // Synchronously available (non-throwing): carry it structurally.
   session.sync = preloaded;
-  if (isBrowser()) {
-    const unsub = subscribeToLoaderStream(id, {
-      push: (value) => {
-        // `value` is an erased stream payload (`unknown`); reading it as `T` is
-        // the pre-existing stream boundary, not a phase coercion.
-        ops.setPhase({ tag: 'success', value: value as T });
-        loaderRef.cache.set(value as T, locKey);
-      },
-      end: () => {
-        /* nothing to do */
-      },
-      // Stale-while-error: a preload-hydrated loader keeps its phase at
-      // `loading` while the value lives on `session.sync`, so a live-channel
-      // error BEFORE any push has no phase value. `setError` consults
-      // `session.sync.present` and builds a `staleError` that retains the
-      // preloaded value, so it surfaces in-view as the error arm rather than
-      // unwinding the page as a cold error (R1R2 review).
-      error: (err) => ops.setError(err),
-    });
-    // Unsubscribe on unmount: attach to the session.abort signal.
-    if (!session.abort) session.abort = new AbortController();
-    session.abort.signal.addEventListener('abort', unsub);
-  }
   return { read: () => preloaded.value };
 }
 
@@ -297,52 +220,25 @@ function buildCacheReader<T>(ctx: ReaderCtx<T>): { read: () => T } {
 }
 
 /**
- * Cold fetch (no preload, no cache): run the loader, suspend on it, and drive
- * the resolved value into state so the view settles without reading the
- * throwing reader.
+ * Request the loader. On the server the reader suspends on it; in the browser
+ * nothing reads it, and `ops.open` drives the result into state.
  */
-function buildColdFetchReader<T>(ctx: ReaderCtx<T>): { read: () => T } {
-  const { ops, loaderRef, location, locKey, id, settle } = ctx;
-  const fetchPromise: Promise<T> = runLoader<T>(
-    loaderRef,
-    location,
-    id,
-    ctx.newAbortSignal(),
-    {
-      onChunk: (value) => {
-        ops.setPhase({ tag: 'success', value });
-        if (isBrowser()) loaderRef.cache.set(value, locKey);
-      },
-      onError: (err) => ops.setError(err),
-      onEnd: () => {
-        /* nothing to do */
-      },
-    }
-  );
-
+function buildColdFetchReader<T>(ctx: ReaderCtx<T>): {
+  read: () => T | typeof STREAM;
+} {
+  const { ops, settle } = ctx;
   return wrapPromise(
-    fetchPromise
-      .then((r) => {
-        if (isBrowser()) loaderRef.cache.set(r, locKey);
-        // Drive the resolved value into state so `data` is available without
-        // calling the throwing reader. For a non-streaming loader `runLoader`
-        // never fires `onChunk`, so this is the only place the single-value cold
-        // load surfaces its result as state. A fresh `success` object means a
-        // resolve-to-`undefined` still re-renders and clears loading (review #10).
-        ops.setPhase({ tag: 'success', value: r });
+    ops.open(ctx.newAbortSignal()).then(
+      (value) => {
         settle();
-        return r;
-      })
-      .catch((err: unknown) => {
-        // State-based surfacing, as above. This is the cold-fetch path (no
-        // preload, no cache), so `session.sync` is absent and the phase has no
-        // value (the fetch never resolved): `setError` builds a cold `error`
-        // phase, which `toLoaderView` reports as `coldError` and `LoaderHost`
-        // renders `errorFallback` / rethrows to an outer boundary.
+        return value;
+      },
+      (err: unknown) => {
         ops.setError(err);
         settle();
         throw err;
-      })
+      }
+    )
   );
 }
 
@@ -356,7 +252,7 @@ function buildColdFetchReader<T>(ctx: ReaderCtx<T>): { read: () => T } {
  * reader. They live in the factories, so the selection stays testable alone.
  */
 export function buildLoaderReader<T>(args: BuildReaderArgs<T>): {
-  read: () => T;
+  read: () => T | typeof STREAM;
 } {
   const ctx: ReaderCtx<T> = {
     ...args,
@@ -370,10 +266,10 @@ export function buildLoaderReader<T>(args: BuildReaderArgs<T>): {
   switch (selected.kind) {
     case 'bakedDeny':
       return buildDenyReader(ctx, selected);
-    case 'liveServer':
-      return buildLiveServerReader(ctx);
-    case 'streaming':
-      return buildStreamingReader(ctx);
+    case 'streamAnchor':
+      ctx.session.stream = true;
+      ctx.session.preloadConsumed = true;
+      return buildColdFetchReader(ctx);
     case 'preResolved':
       return buildPreResolvedReader(selected.settled);
     case 'preload':

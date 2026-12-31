@@ -18,6 +18,7 @@ import { env } from '../../is-browser.js';
 vi.mock('../preload.js', () => ({
   getPreloadedData: vi.fn(() => ({ present: false })),
   deletePreloadedData: vi.fn(),
+  hasStreamAnchor: () => false,
   getPreloadedDeny: vi.fn(() => ({ present: false })),
   deletePreloadedDeny: vi.fn(),
 }));
@@ -94,7 +95,7 @@ describe('useLoaderRunner exposes data/loading state without throwing', () => {
       location,
       'probe-id',
       {
-        kind: 'single',
+        kind: 'value',
       }
     );
     if (viewError(captured) !== null) everErrored = true;

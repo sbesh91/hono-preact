@@ -100,7 +100,7 @@ Every client with the counter page open receives the new count within millisecon
 Three pieces cooperate to wire up a live shared counter (or any data that changes on server events):
 
 1. **Define a channel** with `defineChannel`. The name uses the same `/:param` grammar as route paths; `channel.key(params)` builds a branded `Topic<Payload>` that ties publish and subscribe together at the type level.
-2. **Subscribe** from a `serverLoaders` entry by composing `liveStream({ topic, load })` into `route.loader(...)`. The loader runs `load` once on connect and again on every publish to `topic`. `liveStream` is inherently live, so no `{ live: true }` flag is needed. The framework streams the results to the client over SSE so you consume them with the accumulating `loader.View(render, { initial, reduce })` form.
+2. **Subscribe** from a `serverLoaders` entry by composing `liveStream({ topic, load })` into `route.loader(...)`. The loader runs `load` once on connect and again on every publish to `topic`. The framework streams the results to the client over SSE so you consume them with the accumulating `loader.View(render, { initial, reduce })` form.
 3. **Publish** from a server action by calling `publish(channel.key(params), message)`. Every connected live loader subscribed to that topic re-runs `load` and pushes the new value.
 
 ## Parameterized channels
@@ -186,7 +186,7 @@ publish(counterChannel.key()); // signal channel
 
 ### `liveStream({ topic, load })`
 
-A generator helper for channel-driven live loaders. Yields `load(ctx)` once on connect, then re-runs and pushes the result on every publish to `topic(ctx)`. Because `liveStream` produces an inherently unbounded subscription, liveness is implied: compose it directly as `route.loader(liveStream({ topic, load }))` without any `{ live: true }` flag.
+A generator helper for channel-driven live loaders. Yields `load(ctx)` once on connect, then re-runs and pushes the result on every publish to `topic(ctx)`. Pass it straight to `route.loader(liveStream({ topic, load }))`.
 
 | Option  | Type                                 | Description                                                                          |
 | ------- | ------------------------------------ | ------------------------------------------------------------------------------------ |
@@ -205,14 +205,11 @@ import { defineChannel, serverRoute, eventStream } from 'hono-preact';
 const activityChannel = defineChannel('activity')<ActivityEvent>();
 
 export const serverLoaders = {
-  activity: serverRoute('/activity').loader(
-    async function* ({ signal }) {
-      for await (const e of eventStream(activityChannel.key(), signal)) {
-        yield e;
-      }
-    },
-    { live: true }
-  ),
+  activity: serverRoute('/activity').loader(async function* ({ signal }) {
+    for await (const e of eventStream(activityChannel.key(), signal)) {
+      yield e;
+    }
+  }),
 };
 ```
 

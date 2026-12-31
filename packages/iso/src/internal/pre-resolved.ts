@@ -4,6 +4,7 @@ import type { RoutesManifest } from '../define-routes.js';
 import type { Outcome } from '../outcomes.js';
 import type { UseEntry } from './use-entry.js';
 import { getRequestStore } from '../cache.js';
+import type { STREAM } from './stream-result.js';
 import {
   globalRequestSlotKey,
   readRequestSlot,
@@ -28,7 +29,7 @@ export type SettledGuard =
 
 /** How a loader settled. */
 export type SettledLoader<T> =
-  | { kind: 'value'; value: T }
+  | { kind: 'value'; value: T | typeof STREAM }
   | { kind: 'error'; error: unknown };
 
 type GuardEntry = {

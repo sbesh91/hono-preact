@@ -2,7 +2,6 @@ import type { Context } from 'hono';
 import type { RouteLocation } from './router.js';
 import type { InternalLoaderRef } from '../define-loader.js';
 import { getRequestHonoContext } from '../cache.js';
-import { registerServerStreamingLoader } from './streaming-ssr.js';
 import type {
   ServerMiddleware,
   ServerLoaderCtx,
@@ -12,55 +11,36 @@ import { armTimeout, inheritedTimeouts } from './deadline.js';
 import { partitionUse } from './use-partitioner.js';
 import { coerceLoaderLocation, type LooseLoaderFn } from './loader-schema.js';
 import { callerFor } from '../server-caller.js';
-import {
-  fanStart,
-  fanChunk,
-  fanEnd,
-  fanError,
-  fanAbort,
-} from './stream-observer-runner.js';
 import { isAsyncGenerator } from './async-generator.js';
-import type { ServerStreamRest } from './loader-runner.js';
+import { STREAM } from './stream-result.js';
+import type { LoaderRunCallbacks } from './loader-runner.js';
 
 /**
- * Thrown by `runLoaderServer` under `rest: 'refuse'` when the loader's result
- * is a stream: the caller asked for a single value and has no reader for one.
- */
-export class StreamingLoaderResult extends Error {}
-
-/**
- * The direct-fn loader path: invoke the loader function in-process (SSR or
- * test), dispatch its server middleware, and register any streaming
- * async-generator with the per-request streaming-SSR registry. This module is
- * loaded lazily by runLoader (a dynamic import) precisely because everything it
- * imports (callerFor, dispatchServer, streaming-SSR, the partitioner, the
- * request scope) is server-only: a browser loader route takes the RPC-fetch
- * path and must never bundle this code. The dynamic import resolves from the
- * server/worker bundle; the client never reaches this branch, so it never
- * fetches the split chunk.
+ * The direct-fn loader path: run the loader's server middleware and invoke its
+ * function in-process (SSR or test). Everything this module imports is
+ * server-only, so `runLoader` pulls it in with a dynamic import that no browser
+ * loader route reaches.
  *
- * Result may be a Promise<T>, a Promise<ReadableStream<T>>, or an
- * AsyncGenerator<T>. For an async generator (server-side streaming loader),
- * take the first chunk for the Suspense render. With `rest: 'inline'` the
- * remainder is registered with the per-request streaming-ssr registry so
- * renderPage can flush further chunks; with `rest: 'close'` the generator ends
- * there. With `rest: 'refuse'` the generator is ended before its first chunk
- * and `StreamingLoaderResult` is thrown, with no observer notified.
+ * A loader that returns a generator or a `ReadableStream` resolves to `STREAM`
+ * without producing a value. With `callbacks` (a component test, where there is
+ * no server to stream from) a generator is read in place.
  */
 export async function runLoaderServer<T>(
   loaderRef: InternalLoaderRef<T, boolean>,
   location: RouteLocation,
-  id: string,
-  hostSignal: AbortSignal,
-  rest: ServerStreamRest = 'inline'
-): Promise<T> {
+  requestSignal: AbortSignal,
+  callbacks?: LoaderRunCallbacks<T>
+): Promise<T | typeof STREAM> {
+  // Aborted when the result turns out to be a stream, so a function that
+  // subscribed to something before returning its generator lets go of it.
+  const discard = new AbortController();
+  const discardForRequest = () => discard.abort(requestSignal.reason);
+  if (requestSignal.aborted) discardForRequest();
+  requestSignal.addEventListener('abort', discardForRequest, { once: true });
+  const hostSignal = discard.signal;
   const loaderName = loaderRef.__loaderName ?? 'default';
 
-  // Partition the loader's `use` array into middleware + observers. The
-  // dispatcher only consumes middleware; observers attach to the streaming
-  // pump below so chunks emitted during SSR flush observer hooks the same
-  // way the RPC/SSE path does.
-  const { middleware: allMiddleware, observers } = partitionUse(
+  const { middleware: allMiddleware } = partitionUse(
     loaderRef.use ?? [],
     `the loader's own \`use\` for ${loaderRef.__moduleKey ?? '<unkeyed>'}`
   );
@@ -92,7 +72,7 @@ export async function runLoaderServer<T>(
     },
   };
 
-  // Pre-build a ServerLoaderCtx so observers and middleware see the same
+  // Pre-build a ServerLoaderCtx so middleware sees the same
   // ctx shape they see on the RPC path. `c` proxies through the lazy
   // getter so test paths (no request scope) keep working when no consumer
   // reads it.
@@ -106,43 +86,6 @@ export async function runLoaderServer<T>(
       return ctx.c;
     },
   };
-
-  /**
-   * Wrap a generator that has already yielded its first chunk so that
-   * subsequent yields fire observer hooks. Index 0 has already fired
-   * before this wrapper runs (see runInner below), so we count from 1.
-   *
-   * Implemented as a real `async function*` (not a hand-rolled object)
-   * so the result conforms to AsyncGenerator's full structural contract
-   * (including `[Symbol.asyncDispose]` on newer libs).
-   */
-  function wrapGeneratorWithObservers(
-    gen: AsyncGenerator<unknown, unknown, unknown>,
-    startIndex: number
-  ): AsyncGenerator<unknown, unknown, unknown> {
-    async function* wrapped() {
-      let chunks = startIndex;
-      try {
-        while (true) {
-          const step = await gen.next();
-          if (step.done) {
-            fanEnd(observers, serverCtx, {
-              chunks,
-              result: step.value,
-            });
-            return step.value;
-          }
-          fanChunk(observers, serverCtx, step.value, chunks);
-          chunks += 1;
-          yield step.value;
-        }
-      } catch (err) {
-        fanError(observers, serverCtx, err, { chunks });
-        throw err;
-      }
-    }
-    return wrapped();
-  }
 
   const runInner = async (): Promise<unknown> => {
     // coerceLoaderLocation no-ops when both schemas are absent, so the same
@@ -181,72 +124,27 @@ export async function runLoaderServer<T>(
       },
     });
     if (isAsyncGenerator(result)) {
-      if (rest === 'refuse') {
-        await result.return(undefined);
-        throw new StreamingLoaderResult();
+      if (callbacks) {
+        // The erased loader type cannot say what a generator yields.
+        return readInPlace(result as AsyncGenerator<T>, callbacks);
       }
-      if (observers.length > 0) {
-        fanStart(observers, serverCtx);
-      }
-      const step = await result.next();
-      if (signal.aborted && !hostSignal.aborted) {
-        // The deadline passed first, and the document has moved on without
-        // this value: end the generator so its cleanup runs.
-        await result.return(undefined);
-        if (observers.length > 0) {
-          fanAbort(observers, serverCtx, { chunks: 0 });
-        }
-        throw signal.reason;
-      }
-      if (step.done) {
-        // Generator returned without yielding. Fire onEnd with chunks=0
-        // so observers see a clean lifecycle even on empty streams.
-        if (observers.length > 0) {
-          fanEnd(observers, serverCtx, {
-            chunks: 0,
-            result: step.value,
-          });
-        }
-        return undefined;
-      }
-      if (rest === 'close') {
-        // The host reconnects from the browser, so the remaining values have
-        // no reader. Ending the generator here runs its cleanup and lets the
-        // document finish instead of staying open for the whole stream.
-        if (observers.length > 0) {
-          fanChunk(observers, serverCtx, step.value, 0);
-        }
-        await result.return(undefined);
-        // Cut short, not finished: observers see an abort, never an `onEnd`
-        // carrying a result the loader did not produce.
-        if (observers.length > 0) {
-          fanAbort(observers, serverCtx, { chunks: 1 });
-        }
-        return step.value;
-      }
-      if (observers.length > 0) {
-        fanChunk(observers, serverCtx, step.value, 0);
-        // Register the OBSERVED wrapper so renderPage's drain fires
-        // onChunk for every subsequent yield and onEnd / onError at
-        // termination.
-        registerServerStreamingLoader(
-          id,
-          wrapGeneratorWithObservers(result, 1)
-        );
-      } else {
-        registerServerStreamingLoader(id, result);
-      }
-      return step.value;
+      // Never started, so this ends it without running any of its body.
+      await result.return(undefined);
+      discard.abort();
+      return STREAM;
+    }
+    if (result instanceof ReadableStream) {
+      await result.cancel();
+      discard.abort();
+      return STREAM;
     }
     return result;
   };
 
   // Empty middleware path bypasses the dispatcher so existing call sites
-  // keep their exact prior behavior. Observer fanout above still fires
-  // through runInner; the dispatcher is only about ordered middleware
-  // before/after the inner.
+  // keep their exact prior behavior.
   if (serverMw.length === 0) {
-    return (await runInner()) as T;
+    return (await runInner()) as T | typeof STREAM;
   }
 
   const dispatch = await dispatchServer<unknown, 'loader'>({
@@ -258,5 +156,25 @@ export async function runLoaderServer<T>(
   if (dispatch.kind === 'outcome') {
     throw dispatch.outcome;
   }
-  return dispatch.value as T;
+  return dispatch.value as T | typeof STREAM;
+}
+
+async function readInPlace<T>(
+  values: AsyncGenerator<T>,
+  callbacks: LoaderRunCallbacks<T>
+): Promise<T> {
+  callbacks.onStream();
+  const first = await values.next();
+  if (first.done) {
+    throw new Error('Streaming loader closed before emitting any data');
+  }
+  void (async () => {
+    try {
+      for await (const value of values) callbacks.onChunk(value);
+      callbacks.onEnd();
+    } catch (err) {
+      callbacks.onError(err instanceof Error ? err : new Error(String(err)));
+    }
+  })();
+  return first.value;
 }

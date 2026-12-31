@@ -7,6 +7,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import type { RouteLocation } from '@hono-preact/iso/internal/router';
 import { makeLoaderRef } from '../../define-loader.js';
 import { TimeoutError } from '../../action.js';
+import { runLoader } from '../loader-runner.js';
 import { createLoaderSession } from '../loader-session.js';
 import {
   buildLoaderReader,
@@ -28,9 +29,8 @@ function spyOps<T>(): LoaderPhaseOps<T> & { readonly log: string[] } {
     setPhase: () => log.push('setPhase'),
     setStatus: (s) => log.push(`setStatus:${s}`),
     setError: () => log.push('setError'),
-    applyChunk: () => log.push('applyChunk'),
-    subscribeStream: () => {
-      log.push('subscribeStream');
+    open: () => {
+      log.push('open');
       return new Promise<T>(() => {});
     },
   };
@@ -71,7 +71,7 @@ describe('buildLoaderReader: mode dispatch', () => {
       location: LOC,
       locKey: 'k',
       id: 'L1',
-      mode: { kind: 'single' },
+      mode: { kind: 'value' },
     });
 
     expect(session.denyConsumed).toBe(true);
@@ -94,7 +94,7 @@ describe('buildLoaderReader: mode dispatch', () => {
       location: LOC,
       locKey: 'k',
       id: 'LT',
-      mode: { kind: 'single' },
+      mode: { kind: 'value' },
     });
     expect(session.bakedDeny).toBeInstanceOf(TimeoutError);
     expect(session.bakedDeny).toMatchObject({ timeoutMs: 40 });
@@ -117,7 +117,7 @@ describe('buildLoaderReader: mode dispatch', () => {
       location: LOC,
       locKey: 'k2',
       id: 'L2',
-      mode: { kind: 'single' },
+      mode: { kind: 'value' },
     });
 
     expect(session.preloadConsumed).toBe(true);
@@ -142,7 +142,7 @@ describe('buildLoaderReader: mode dispatch', () => {
       location: LOC,
       locKey: 'k3',
       id: 'L3',
-      mode: { kind: 'single' },
+      mode: { kind: 'value' },
     });
 
     expect(session.sync).toEqual({ present: true, value: null });
@@ -165,7 +165,7 @@ describe('buildLoaderReader: mode dispatch', () => {
       location: LOC,
       locKey: 'k4',
       id: 'L4',
-      mode: { kind: 'single' },
+      mode: { kind: 'value' },
     });
 
     expect(session.sync).toEqual({ present: true, value: { n: 42 } });
@@ -193,7 +193,7 @@ describe('buildLoaderReader: mode dispatch', () => {
       location: LOC,
       locKey: 'k5',
       id: 'L5',
-      mode: { kind: 'single' },
+      mode: { kind: 'value' },
     });
 
     expect(session.inFlight).toBe(true);
@@ -221,6 +221,14 @@ describe('buildLoaderReader: mode dispatch', () => {
     const session = createLoaderSession<{ n: number }>();
     const ops = spyOps<{ n: number }>();
 
+    ops.open = (signal) =>
+      runLoader(ref, LOC, signal, {
+        onStream: () => {},
+        onChunk: () => {},
+        onError: () => {},
+        onEnd: () => {},
+      });
+
     buildLoaderReader({
       session,
       ops,
@@ -228,7 +236,7 @@ describe('buildLoaderReader: mode dispatch', () => {
       location: LOC,
       locKey: 'k5b',
       id: 'L5b',
-      mode: { kind: 'single' },
+      mode: { kind: 'value' },
     });
     session.abort?.abort();
     await new Promise((r) => setTimeout(r, 0));
@@ -257,7 +265,7 @@ describe('buildLoaderReader: mode dispatch', () => {
       mode: { kind: 'fold', initial: { n: 0 }, reduce: (_a, c) => c },
     });
 
-    expect(ops.log).toContain('subscribeStream');
+    expect(ops.log).toContain('open');
     expect(session.inFlight).toBe(true);
   });
 
@@ -282,7 +290,7 @@ describe('buildLoaderReader: mode dispatch', () => {
       location: LOC,
       locKey: 'k7',
       id: 'L7',
-      mode: { kind: 'single' },
+      mode: { kind: 'value' },
     });
 
     expect(session.bakedDeny?.message).toBe('denied');
@@ -311,7 +319,7 @@ describe('buildLoaderReader: mode dispatch', () => {
       location: LOC,
       locKey: 'k8',
       id: 'L8',
-      mode: { kind: 'single' },
+      mode: { kind: 'value' },
     });
 
     expect(reader.read()).toEqual({ n: 99 });
@@ -337,7 +345,7 @@ describe('selectReaderMode: the precedence table', () => {
     id: string,
     loaderRef: ReturnType<typeof ref>,
     locKey: string,
-    mode: Parameters<typeof selectReaderMode>[0]['mode'] = { kind: 'single' }
+    mode: Parameters<typeof selectReaderMode>[0]['mode'] = { kind: 'value' }
   ) =>
     selectReaderMode<{ n: number }>({
       session: createLoaderSession<{ n: number }>(),
@@ -347,21 +355,30 @@ describe('selectReaderMode: the precedence table', () => {
       mode,
     }).kind;
 
-  it('deny outranks everything, including a streaming mode', () => {
+  it('deny outranks everything, including a stream', () => {
     plantEnvelope('P1', {
       'data-loader': JSON.stringify({ n: 1 }),
       'data-loader-deny': JSON.stringify({ message: 'no' }),
     });
     const r = ref();
     r.cache.set({ n: 2 }, 'p1');
-    expect(pick('P1', r, 'p1', { kind: 'collect' })).toBe('bakedDeny');
+    expect(pick('P1', r, 'p1', { kind: 'value' })).toBe('bakedDeny');
   });
 
-  it('streaming outranks a preload and a cache hit', () => {
-    plantEnvelope('P2', { 'data-loader': JSON.stringify({ n: 1 }) });
+  const fold = { kind: 'fold', initial: 0, reduce: () => 0 } as const;
+
+  it('a stream anchor outranks a cache hit', () => {
+    plantEnvelope('P2', { 'data-loader': 'stream' });
     const r = ref();
     r.cache.set({ n: 2 }, 'p2');
-    expect(pick('P2', r, 'p2', { kind: 'collect' })).toBe('streaming');
+    expect(pick('P2', r, 'p2')).toBe('streamAnchor');
+  });
+
+  it('a fold host skips a preload and a cache hit', () => {
+    plantEnvelope('P2b', { 'data-loader': JSON.stringify({ n: 1 }) });
+    const r = ref();
+    r.cache.set({ n: 2 }, 'p2b');
+    expect(pick('P2b', r, 'p2b', fold)).toBe('cold');
   });
 
   it('preload outranks a cache hit', () => {
@@ -394,7 +411,7 @@ describe('selectReaderMode: the precedence table', () => {
         loaderRef: ref(),
         locKey: 'p6',
         id: 'P6',
-        mode: { kind: 'single' },
+        mode: { kind: 'value' },
       }).kind
     ).toBe('cold');
   });

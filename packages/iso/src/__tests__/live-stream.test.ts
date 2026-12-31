@@ -99,34 +99,10 @@ describe('liveStream', () => {
     ac.abort();
   });
 
-  // Marker-implied liveness: liveStream should tag its output so that
-  // serverRoute().loader and route.loader infer live: true without an explicit flag.
-  it('implies live: true on a serverRoute().loader ref without an explicit flag', () => {
-    const ref = serverRoute().loader(
-      liveStream({
-        topic: () => pingChannel.key(),
-        load: async () => 42,
-      })
+  it('keeps the route on a route-bound ref', () => {
+    const ref = serverRoute('/r/:id').loader(
+      liveStream({ topic: () => pingChannel.key(), load: async () => 42 })
     );
-    expect(toInternalLoaderRef(ref).live).toBe(true);
-  });
-
-  it('implies live: true and preserves __routeId on a route-bound ref', () => {
-    const route = serverRoute('/r/:id');
-    const ref = route.loader(
-      liveStream({
-        topic: () => pingChannel.key(),
-        load: async () => 42,
-      })
-    );
-    expect(toInternalLoaderRef(ref).live).toBe(true);
     expect(toInternalLoaderRef(ref).__routeId).toBe('/r/:id');
-  });
-
-  it('defaults live to false for a raw generator loader', () => {
-    const ref = serverRoute().loader(async function* () {
-      yield 1;
-    });
-    expect(toInternalLoaderRef(ref).live).toBe(false);
   });
 });

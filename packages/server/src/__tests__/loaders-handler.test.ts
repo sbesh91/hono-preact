@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { Hono } from 'hono';
 import {
+  deny,
   redirect,
   serverRoute,
   defineRoutes,
@@ -327,6 +328,7 @@ describe('loadersHandler', () => {
     };
     expect(body).toEqual({
       __outcome: 'deny',
+      status: 403,
       message: 'no',
       code: 'FORBIDDEN',
       data: { x: 1 },
@@ -573,6 +575,82 @@ describe('loadersHandler streaming error frames', () => {
     expect(body).toContain(
       '"message":"DB error: connection refused at 10.0.0.5"'
     );
+  });
+});
+
+describe('loadersHandler: outcomes thrown inside a stream', () => {
+  const streamThrowing = (outcome: () => unknown) =>
+    makeApp({
+      './pages/live.server.ts': {
+        __moduleKey: 'pages/live',
+        serverLoaders: {
+          feed: async function* () {
+            yield { tick: 1 };
+            throw outcome();
+          },
+        },
+      },
+    });
+  const errorFrame = async (outcome: () => unknown) => {
+    const res = await post(streamThrowing(outcome), {
+      module: 'pages/live',
+      loader: 'feed',
+      location: loc,
+    });
+    const frame = (await res.text()).split('event: error\ndata: ')[1];
+    return JSON.parse(frame);
+  };
+
+  it('a deny crosses unmasked, with its status, code and data', async () => {
+    const body = await errorFrame(() =>
+      deny('FORBIDDEN', 'Members only', { data: { plan: 'free' } })
+    );
+    expect(body).toMatchObject({
+      __outcome: 'deny',
+      status: 403,
+      message: 'Members only',
+      code: 'FORBIDDEN',
+      data: { plan: 'free' },
+    });
+  });
+
+  it('a redirect crosses as a redirect', async () => {
+    expect(await errorFrame(() => redirect('/login'))).toMatchObject({
+      __outcome: 'redirect',
+      to: '/login',
+    });
+  });
+
+  it('a stream response carries the headers and cookies its `use` set', async () => {
+    const app = makeApp({
+      './pages/live.server.ts': {
+        __moduleKey: 'pages/live',
+        serverLoaders: {
+          feed: serverRoute('/live').loader(
+            async function* () {
+              yield 1;
+            },
+            {
+              use: [
+                defineServerMiddleware<'loader'>(async (ctx, next) => {
+                  ctx.c.header('X-Trace', 'abc');
+                  ctx.c.header('Set-Cookie', 'seen=1');
+                  await next();
+                }),
+              ],
+            }
+          ),
+        },
+      },
+    });
+    const res = await post(app, {
+      module: 'pages/live',
+      loader: 'feed',
+      location: loc,
+    });
+    expect(res.headers.get('Content-Type')).toContain('text/event-stream');
+    expect(res.headers.get('X-Trace')).toBe('abc');
+    expect(res.headers.get('Set-Cookie')).toBe('seen=1');
   });
 });
 

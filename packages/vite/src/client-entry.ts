@@ -43,7 +43,7 @@ export function generateClientEntrySource(
     `import routes from '${opts.routesAbsPath}';\n` +
     `\n` +
     // bootClient() installs the client runtime services (history shim,
-    // nav-transition scheduler for view transitions, stream registry) before
+    // nav-transition scheduler for view transitions) before
     // hydrate, so the very first navigation already has direction tracking,
     // transitions, and live-loader stream wiring.
     `bootClient();\n` +

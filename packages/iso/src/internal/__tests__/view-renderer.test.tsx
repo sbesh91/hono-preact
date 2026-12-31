@@ -5,7 +5,11 @@ import type { ComponentChildren } from 'preact';
 import { render, cleanup, act } from '@testing-library/preact';
 import { signal } from '@preact/signals';
 import { ViewRenderer, type ViewState } from '../view-renderer.js';
-import type { LoaderState, StreamState } from '../../loader-state.js';
+import {
+  isLoaderState,
+  type LoaderState,
+  type StreamState,
+} from '../../loader-state.js';
 import { LoaderDataContext, type LoaderData } from '../contexts.js';
 
 afterEach(() => {
@@ -24,13 +28,14 @@ function renderViewRenderer(
     state: ViewState,
     props: Record<string, unknown>
   ) => ComponentChildren,
-  props: Record<string, unknown> = {}
+  props: Record<string, unknown> = {},
+  fold = !isLoaderState(state)
 ) {
   render(
     h(
       LoaderDataContext.Provider,
       { value: signal<LoaderData>(state) },
-      h(ViewRenderer, { props, render: renderFn })
+      h(ViewRenderer, { props, render: renderFn, fold })
     )
   );
 }
@@ -134,6 +139,7 @@ describe('ViewRenderer', () => {
         LoaderDataContext.Provider,
         { value: cell },
         h(ViewRenderer, {
+          fold: false,
           props: {},
           render: (s: ViewState) => {
             seen.push(s);
@@ -152,7 +158,7 @@ describe('ViewRenderer', () => {
 
   it('throws when rendered outside a Loader (no context)', () => {
     expect(() =>
-      render(h(ViewRenderer, { props: {}, render: () => null }))
+      render(h(ViewRenderer, { fold: false, props: {}, render: () => null }))
     ).toThrow(/loader\.View/);
   });
 });

@@ -13,7 +13,8 @@ import { buildLoaderReader, type LoaderPhaseOps } from './loader-readers.js';
 import { runReload, requestReload } from './loader-reload.js';
 import { runLoader } from './loader-runner.js';
 import { serializeLocationForCache } from './cache-key.js';
-import type { LoaderStreamValue } from './contexts.js';
+import { STREAM } from './stream-result.js';
+import { isBrowser } from '../is-browser.js';
 import type { LoaderMode } from './loader-mode.js';
 import type {
   LoaderPhase,
@@ -39,6 +40,7 @@ import {
   setCollectError,
   createAccumulatorGuard,
   type CollectSignals,
+  type CollectView,
 } from './loader-signal.js';
 
 /**
@@ -55,24 +57,20 @@ export type RunnerView<T> =
  * mode-exhaustive; extracted from the hook so the three arms are readable side
  * by side and testable without a renderer.
  *
- * `fold` is the only mode whose view is a `StreamState`: it is the only mode
- * that folds chunks INTO `phase`, so the accumulated value and the streaming
- * `status` both describe the same thing.
- *
- * `collect` is streaming yet deliberately takes the SINGLE-VALUE projection,
- * which is not an oversight. A collect host's chunks never enter `phase` (they
- * append to the collect signals that `useData(initial, reduce)` reads off
- * `LoaderStreamContext`), and neither do its errors (`setError` routes those to
- * the collect signals too, so a stream failure is always data on the consumer's
- * `status`). `phase` therefore only ever holds `loading` here, and this arm is
- * really "render the children and let the collect signals drive them". The whole
- * in-view streaming lifecycle comes from those signals, not from here.
+ * A value host whose loader streams renders `connecting` and leaves the rest to
+ * the collect signals: its chunks and errors never enter `phase`.
  */
+const STREAMING_VIEW: RunnerView<never> = {
+  kind: 'render',
+  state: { status: 'connecting' },
+};
+
 function projectRunnerView<T>(
   mode: LoaderMode,
   phase: LoaderPhase<T>,
   status: StreamStatus,
-  sync: SyncValue<T>
+  sync: SyncValue<T>,
+  streaming: boolean
 ): RunnerView<T> {
   switch (mode.kind) {
     case 'fold':
@@ -84,9 +82,8 @@ function projectRunnerView<T>(
           phaseError(phase)
         ),
       };
-    case 'single':
-    case 'collect':
-      return toLoaderView(phase, sync);
+    case 'value':
+      return streaming ? STREAMING_VIEW : toLoaderView(phase, sync);
     default: {
       const unreachable: never = mode;
       return unreachable;
@@ -95,27 +92,16 @@ function projectRunnerView<T>(
 }
 
 /**
- * Hold the host's mode IDENTITY stable for the host's lifetime. A host may
- * legitimately build a fresh `LoaderMode` object per render (a fold mode wraps
- * the caller's `accumulate`; a bare `<Loader>` host may write a literal), and
- * the runner's mode-keyed `useMemo`/`useCallback`s would then rebuild every
- * render.
- *
- * This used to memoize on `[kind, initial, reduce]`, which delivered nothing for
- * the host authored the natural way:
- *
- *     <loader.Boundary accumulate={{ initial: [], reduce: (a, c) => [...a, c] }} />
- *
- * Both fields are fresh objects on every render there, so the memo missed every
- * render and the identity churned. Every test that covered this hoisted its
- * `accumulate` to module scope, which is why it read as working.
- *
- * So the fold payload is held rather than compared:
+ * Hold the host's mode IDENTITY stable for the host's lifetime. A bare
+ * `<Loader>` host may write a fresh `LoaderMode` literal per render, and the
+ * runner's mode-keyed `useMemo`/`useCallback`s would then rebuild every render.
+ * Both fold fields are fresh objects in that case, so the payload is held
+ * rather than compared:
  *
  *  - `initial` is PINNED at the first render. It is the accumulator's starting
  *    value, so a later render's copy has no meaning, and pinning it is load
  *    bearing rather than cosmetic: `foldGuard` fingerprints `initial` once,
- *    while `subscribeFold` resets `session.acc = mode.initial` on every
+ *    while `openFold` resets `session.acc = mode.initial` on every
  *    resubscribe. If those two saw different objects the guard's
  *    `handedToReduce !== initial` test would early-return forever and a
  *    reducer corrupting `initial` would go undetected.
@@ -167,13 +153,12 @@ export type LoaderRunnerState<T> = {
    * (the hook owner) renders only once before the child throws, the reader
    * survives render-to-string's child-subtree replay.
    */
-  reader: { read: () => T };
+  reader: { read: () => T | typeof STREAM };
   /**
-   * Present only in collect-mode: the retained chunk log plus status/error, for
-   * `loader.tsx` to put on `LoaderStreamContext`. `undefined` in `single` and
-   * `fold` mode.
+   * A value host's retained chunk log plus status/error, for `loader.tsx` to put
+   * on `LoaderStreamContext`. `undefined` for a fold host.
    */
-  collect?: LoaderStreamValue;
+  collect?: CollectView;
 };
 
 export function useLoaderRunner<T>(
@@ -181,9 +166,7 @@ export function useLoaderRunner<T>(
   location: RouteLocation,
   id: string,
   /**
-   * How this host consumes the loader (`single` / `fold` / `collect`), built
-   * once by the host. See `loader-mode.ts`; the modes are mutually exclusive by
-   * construction, so nothing below re-derives or re-checks that.
+   * How this host consumes the loader (`value` / `fold`): see `loader-mode.ts`.
    */
   hostMode: LoaderMode
 ): LoaderRunnerState<T> {
@@ -193,6 +176,9 @@ export function useLoaderRunner<T>(
   // STRUCTURALLY from this phase below (value-presence = the variant tag).
   const [phase, setPhase] = useState<LoaderPhase<T>>({ tag: 'loading' });
   const [status, setStatus] = useState<StreamStatus>('connecting');
+  // Only re-renders the host when a response turns out to stream; the fact
+  // itself is `session.stream`.
+  const [, setStreaming] = useState(false);
   // All non-rendering bookkeeping for this loader instance lives in one named
   // value rather than ten sibling refs. See `loader-session.ts` for why.
   const sessionRef = useRef<LoaderSession<T> | null>(null);
@@ -203,14 +189,11 @@ export function useLoaderRunner<T>(
   }
   const session = sessionRef.current;
 
-  // Collect-mode's reactive output: created once, lazily, only in that mode,
-  // via `loader-signal.ts`'s factory (which pairs the signals with the batched
-  // mutators that keep them atomic). Writing these does NOT re-render this
-  // host, which is the point (a `useData` consumer reads them independently via
-  // `LoaderStreamContext`, granularly). See `applyCollectChunk` /
-  // `subscribeCollect` below.
+  // Where a value host puts a stream's chunks. Writing these does NOT re-render
+  // this host, which is the point: each `useData(initial, reduce)` reads them
+  // through `LoaderStreamContext` and re-renders on its own.
   const collectRef = useRef<CollectSignals | null>(null);
-  if (mode.kind === 'collect' && collectRef.current === null) {
+  if (mode.kind === 'value' && collectRef.current === null) {
     collectRef.current = createCollectSignals();
   }
 
@@ -255,26 +238,16 @@ export function useLoaderRunner<T>(
   // value-presence test.
   //
   // A STREAMING failure is data, not an exception: it belongs on the consumer's
-  // `status`, never on an error boundary. Fold-mode has always worked that way,
-  // and it is what `live-loaders.mdx` promises ("errorFallback does not catch a
-  // stream connect failure"). Collect-mode routes here too, so it does the same:
-  // every collect failure goes in-view via the collect signals, whether it
-  // rejected before the first chunk or after ten minutes of healthy streaming.
-  //
-  // Both cases used to land on the cold `error` tag, because collect-mode
-  // presence is NOT in `phase` (chunks append to the collect signals that
-  // `useData()` reads and never settle into a phase value), so the structural
-  // test below saw "no value" however long the stream had run. That unwound the
-  // subtree to the boundary: destructive for a warm failure, and for a cold one
-  // it made `StreamState`'s own error arm unreachable in this mode.
-  //
-  // A mid-stream error never reaches this function at all -- `subscribeCollect`'s
-  // own `onError` calls `setCollectError` directly -- so all three collect
-  // failure paths now converge on the same in-view surface.
+  // `status`, never on an error boundary, whether it rejected before the first
+  // chunk or after ten minutes of healthy streaming. A value host's chunks are
+  // NOT in `phase`, so the structural test below cannot see them; the collect
+  // signals carry the error there.
   const setError = (err: unknown) => {
     const error = toError(err);
     const collect = collectRef.current;
-    if (mode.kind === 'collect' && collect) {
+    // With a stream on record, or a reader of one mounted, the failure is that
+    // stream's. Otherwise nothing says this loader streams, and it is cold.
+    if (collect && (session.stream || collect.hasReader)) {
       setCollectError(collect, error);
       return;
     }
@@ -284,19 +257,9 @@ export function useLoaderRunner<T>(
         ? { tag: 'staleError', error, value: current.value }
         : { tag: 'error', error };
     });
+    if (mode.kind === 'fold') setStatus('error');
   };
 
-  // Append one chunk to the retained collect-mode log and flip status to
-  // `open`, WITHOUT folding (that is `useData`'s job, via `foldStream`).
-  const applyCollectChunk = useCallback((chunk: unknown) => {
-    const c = collectRef.current;
-    if (c) appendCollectChunk(c, chunk);
-  }, []);
-
-  // Apply one chunk, per mode. Shared by the initial subscribe and by reload()
-  // so a streaming reload re-folds through `reduce` rather than overwriting the
-  // accumulator with a raw chunk. Exhaustive on the mode union: a new mode
-  // cannot be added without deciding what a chunk does here.
   // One guard per fold host, fingerprinting `initial` BEFORE any chunk folds.
   // Must not be built per chunk: a fingerprint taken after a mutation already
   // happened would match, and the guard would never fire. `mode` is pinned by
@@ -311,141 +274,88 @@ export function useLoaderRunner<T>(
     [mode]
   );
 
-  const applyChunk = useCallback(
+  const applyFold = useCallback(
     (chunk: unknown) => {
-      switch (mode.kind) {
-        case 'collect':
-          applyCollectChunk(chunk);
-          return;
-        case 'fold':
-          {
-            // Same mutation guard as collect-mode's `foldStream`, sharing one
-            // implementation. The resubscribe reset below
-            // (`session.acc = mode.initial`) restores an object the reducer has
-            // already filled if it mutated `initial`, so the next stream folds
-            // onto the last one.
-            const handed = session.acc;
-            const next = mode.reduce(session.acc, chunk);
-            foldGuard.check(handed);
-            session.acc = next;
-          }
-          // A fresh `success` object per chunk; streaming already re-renders.
-          // The accumulator is `unknown` by design (erased-ref boundary), so
-          // reading it as `T` here is the ONE sanctioned cast (not a
-          // phase-variant coercion).
-          setPhase({ tag: 'success', value: session.acc as T });
-          setStatus('open');
-          return;
-        case 'single':
-          // A single-value host never subscribes to a stream, so nothing ever
-          // calls this. It stays a no-op rather than a throw because `ops` is
-          // built for every mode.
-          return;
-        default: {
-          const unreachable: never = mode;
-          return unreachable;
-        }
-      }
+      if (mode.kind !== 'fold') return;
+      const handed = session.acc;
+      const next = mode.reduce(session.acc, chunk);
+      foldGuard.check(handed);
+      session.acc = next;
+      // The accumulator is `unknown` by design (erased-ref boundary), so reading
+      // it as `T` here is the one sanctioned cast.
+      setPhase({ tag: 'success', value: session.acc as T });
+      setStatus('open');
     },
-    [mode, session, applyCollectChunk, foldGuard]
+    [mode, session, foldGuard]
   );
 
-  // (Re)subscribe a FOLD-mode stream: reset the accumulator to `initial` and
-  // open a fresh stream that folds every chunk through `applyChunk`. Returns the
-  // first-chunk promise (the Suspense reader on first mount; reload awaits it to
-  // clear in-flight tracking). It does not `setStatus('connecting')` itself: the
-  // initial subscribe runs during render (where setState is unsafe) and relies
-  // on the 'connecting' default, while reload sets it explicitly first.
-  //
-  // The `fold` narrow below is a real guard, not a type formality: this is also
-  // the subscriber `single` mode gets in the `ops` slot (only `collect` swaps
-  // it), and a single-value host has no accumulator to seed. It replaces the
-  // `accumulate!.initial` non-null assertion, which was held up by nothing but
-  // which guards happened to precede it.
-  const subscribeFold = useCallback(
-    (signal: AbortSignal): Promise<T> => {
+  const openFold = useCallback(
+    async (signal: AbortSignal) => {
       if (mode.kind === 'fold') session.acc = mode.initial;
-      return runLoader<T>(
-        loaderRef,
-        locationRef.current,
-        id,
-        signal,
-        {
-          onChunk: (value) => applyChunk(value),
-          onError: (err) => {
-            // Retain prior chunks (stale-while-error) by carrying the prior value.
-            setError(err);
-            setStatus('error');
-          },
-          onEnd: () => setStatus('closed'),
-        },
-        'close'
-      );
+      const first = await runLoader<T>(loaderRef, locationRef.current, signal, {
+        onStream: () => {},
+        onChunk: applyFold,
+        onError: (err) => setError(err),
+        onEnd: () => setStatus('closed'),
+      });
+      if (first !== STREAM) applyFold(first);
+      return first;
     },
-    [mode, session, applyChunk, loaderRef, id]
+    [mode, session, applyFold, loaderRef]
   );
 
-  // (Re)subscribe the collect-mode stream. The retained chunks are NOT dropped
-  // here: `beginCollectResubscribe` reports `connecting` and arms the truncate,
-  // which the first chunk of the new connection performs. A resubscribing
-  // consumer still never folds the prior connection's chunks into the new
-  // stream (the delivering chunk mints a new generation before it is
-  // appended), but it keeps showing them while the reconnect is in flight, and
-  // keeps them if it fails. Mirrors `subscribeFold`, for the non-folding form.
-  const subscribeCollect = useCallback(
-    (signal: AbortSignal): Promise<T> => {
-      const c = collectRef.current;
-      if (c) beginCollectResubscribe(c);
-      return runLoader<T>(
-        loaderRef,
-        locationRef.current,
-        id,
-        signal,
-        {
-          onChunk: (value) => applyCollectChunk(value),
-          onError: (err) => {
-            if (c) setCollectError(c, toError(err));
-          },
-          onEnd: () => {
-            if (c) closeCollectSignals(c);
-          },
+  // The response, not the loader's definition, says whether this is a stream:
+  // the browser's copy of a loader is a stub with no function to inspect.
+  const openValue = useCallback(
+    async (signal: AbortSignal) => {
+      const collect = collectRef.current!;
+      // Retains the previous connection's chunks until the new one delivers, so
+      // a reconnect that fails does not take them with it.
+      if (session.stream || collect.run.peek().status === 'error') {
+        beginCollectResubscribe(collect);
+      }
+      let streams = false;
+      const requested = locationRef.current;
+      const first = await runLoader<T>(loaderRef, requested, signal, {
+        onStream: () => {
+          streams = true;
+          session.stream = true;
+          setStreaming(true);
         },
-        'close'
-      );
+        onChunk: (chunk) => appendCollectChunk(collect, chunk),
+        onError: (err) => setCollectError(collect, err),
+        onEnd: () => closeCollectSignals(collect),
+      });
+      if (streams) {
+        appendCollectChunk(collect, first);
+      } else if (first !== STREAM) {
+        session.stream = false;
+        setStreaming(false);
+        if (isBrowser()) {
+          loaderRef.cache.set(
+            first,
+            serializeLocationForCache(requested, loaderRef.cacheKeyParams)
+          );
+        }
+        setPhase({ tag: 'success', value: first });
+      }
+      return first;
     },
-    [loaderRef, id, applyCollectChunk]
+    [session, loaderRef]
   );
 
   // The write surface shared by the reader factories and the reload state
-  // machine: one way to move the phase, and both go through it. Built fresh each
-  // render so it closes over the current mode-dependent callbacks; every member
-  // is either a stable `useState` setter or a `useCallback`.
-  //
-  // `subscribeStream` is the MODE-AGNOSTIC subscribe slot, resolved here:
-  // collect-mode uses `subscribeCollect` (append, no fold), every other mode
-  // uses `subscribeFold`. `applyChunk` is already mode-aware internally, so it
-  // needs no such selection.
+  // machine: one way to move the phase, and both go through it.
   const ops: LoaderPhaseOps<T> = {
     setPhase,
     setStatus,
     setError,
-    applyChunk,
-    subscribeStream: mode.kind === 'collect' ? subscribeCollect : subscribeFold,
+    open: mode.kind === 'fold' ? openFold : openValue,
   };
 
   // The reload state machine lives in `loader-reload.ts`. Rebind the session's
-  // bound entry each render so it closes over the latest ops/mode, and read the
-  // location through a thunk so a reload uses the location as of when it runs,
-  // not when it was wired.
-  session.runReload = () =>
-    runReload<T>({
-      session,
-      ops,
-      loaderRef,
-      currentLocation: () => locationRef.current,
-      id,
-      mode,
-    });
+  // bound entry each render so it closes over the latest ops.
+  session.runReload = () => runReload<T>({ session, ops });
 
   const reload = useCallback(() => requestReload(session), [session]);
 
@@ -474,12 +384,11 @@ export function useLoaderRunner<T>(
     session.loaderId = loaderRef.__id;
     if (locationChanged || loaderChanged) {
       setPhase({ tag: 'loading' });
-      // Collect-mode's equivalent of the `setPhase({ tag: 'loading' })` above
-      // and of `subscribeFold`'s `session.acc = mode.initial`. Its chunks live
-      // outside `phase` (that is the point of the mode), so nothing else here
-      // clears them, and `subscribeCollect` deliberately RETAINS them because it
-      // cannot tell a navigation from a reconnect. This is the site that can.
+      // A stream's chunks live outside `phase`, so nothing else here clears
+      // them, and `openValue` deliberately RETAINS them because it cannot tell a
+      // navigation from a reconnect. This is the site that can.
       if (collectRef.current) resetCollectRun(collectRef.current);
+      if (loaderChanged) session.stream = false;
       // A client navigation supersedes the SSR-baked deny exactly like a
       // reload does: preact-iso does not remount on a location/param change,
       // so without this the stale seed would keep overriding `finalView`
@@ -517,10 +426,9 @@ export function useLoaderRunner<T>(
   // value-presence is the phase's variant tag / `session.sync`'s `present` flag
   // throughout. `projectRunnerView` above owns the per-mode dispatch;
   // `loader.tsx` only ROUTES the result and never re-projects it.
-  // Single-value and fold hosts only, deliberately. Collect-mode chunks never
-  // enter `phase`, so this is structurally false there, and making it reactive
-  // would mean THIS host subscribing to the collect run -- the re-render collect
-  // mode exists to avoid (see `collectRef` above). A collect consumer branches
+  // Not true for a stream under a value host, deliberately. Its chunks never
+  // enter `phase`, and making this reactive would mean THIS host subscribing to
+  // them (see `collectRef` above). A `useData(initial, reduce)` reader branches
   // on its own `StreamState.status`, which now reports `reconnecting` while a
   // resubscribe is in flight and re-renders only that consumer.
   const reloading = phase.tag === 'revalidating';
@@ -529,7 +437,8 @@ export function useLoaderRunner<T>(
     mode,
     phase,
     status,
-    session.sync
+    session.sync,
+    session.stream
   );
 
   // While the baked-deny seed is active, project it over whatever `view` would

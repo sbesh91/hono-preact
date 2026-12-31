@@ -130,7 +130,7 @@ export default MovieDetail;
 
 A streaming loader does not bake chunk data into the SSR HTML; it reconnects on the client.
 
-1. The server starts each streaming loader, so its middleware runs and a deny or redirect still shapes the response, then ends the generator after its first value. It renders the page with the loader in its `connecting` state: the render function runs with the `initial` accumulator and `status === 'connecting'`, and the loader's element carries no baked value (`data-loader="null"`).
+1. The server runs each streaming loader up to the point where it returns its stream: the `use` chain, the schemas, and any plain code around the generator. A `deny` or `redirect` there still shapes the response. The generator itself does not start (see [What runs with the page](/docs/loaders#what-runs-with-the-page)). The page renders with the loader in its `connecting` state: the render function runs with `status === 'connecting'`, and the loader's element carries `data-loader="stream"` and no value.
 2. On hydration the client adopts that server-rendered node and opens the loader's stream (an SSE request). It then folds each arriving chunk through `reduce`, moving `status` from `connecting` to `open` and re-rendering as the accumulator fills.
 3. When the stream ends cleanly `status` becomes `closed`; if it drops, `status` becomes `error` (carrying the last accumulator, if any).
 
@@ -159,7 +159,7 @@ const StatsView = dataLoader.View<Snapshot | null>(
 );
 ```
 
-A mid-stream throw reaches the client as a terminal error event on the wire. In production its message is masked as `Stream failed`, mirroring the non-streaming `Loader failed` and `Action failed` masking; in dev the real message and error name pass through. An expected, user-facing terminal state should be yielded as data the consumer understands rather than thrown.
+A mid-stream throw reaches the client as a terminal error event on the wire. In production its message is masked as `Stream failed`, mirroring the non-streaming `Loader failed` and `Action failed` masking; in dev the real message and error name pass through. A `deny` is the exception: it is written for the visitor, so it arrives unmasked, as a [`LoaderDenyError`](/docs/loaders) on `error` with its status, code and data. A `redirect` thrown inside the generator navigates.
 
 ## Abort and cleanup
 
