@@ -481,14 +481,7 @@ export declare function ContextMenuRoot(props: ContextMenuRootProps): VNode<impo
 ### ContextMenu.RootProps
 
 ```ts
-export interface ContextMenuRootProps {
-    open?: boolean;
-    defaultOpen?: boolean;
-    onOpenChange?: (open: boolean, details: OpenChangeDetails) => void;
-    loop?: boolean;
-    typeahead?: boolean;
-    children?: ComponentChildren;
-}
+export type ContextMenuRootProps = MenuRootProps;
 ```
 
 ### ContextMenu.Separator
@@ -2484,7 +2477,6 @@ export interface SelectContextValue {
     disabled: boolean;
     required: boolean;
     loop: boolean;
-    typeahead: boolean;
 }
 ```
 
@@ -2499,7 +2491,6 @@ export interface SelectRootOwnProps {
     disabled?: boolean;
     required?: boolean;
     loop?: boolean;
-    typeahead?: boolean;
     children?: ComponentChildren;
 }
 ```
