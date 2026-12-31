@@ -81,7 +81,6 @@ function usePresence(
 
 interface UsePresenceOptions {
   onExitComplete?: () => void; // fires when the exit resolves, before unmount
-  timeoutCap?: number; // ms cap on the exit wait (default 3000)
 }
 
 interface UsePresenceResult {
@@ -100,7 +99,6 @@ object:
 | Option           | Type         | Default | Notes                                                                 |
 | ---------------- | ------------ | ------- | --------------------------------------------------------------------- |
 | `onExitComplete` | `() => void` | none    | Runs when the exit resolves, immediately before `isPresent` is false. |
-| `timeoutCap`     | `number`     | `3000`  | Safety cap (ms) so a stuck animation can never block teardown.        |
 
 Gate rendering on `isPresent` and attach `ref` to the element that carries the
 exit animation (or an ancestor of it, but never a sibling) merged with your
@@ -109,8 +107,10 @@ own ref via [mergeRefs](/docs/components/merge-refs). Drive `data-state` from
 `[data-state="closed"]` rule styles the exit), or equivalently from your own
 open flag; the library's own components do the latter. It reads
 `Element.getAnimations({ subtree: true })` after a forced reflow, waits for every
-exit animation to finish (with a `timeoutCap` safety net), and short-circuits
-under `prefers-reduced-motion`. There is no exit on first mount or during SSR.
+animation that starts with the close to finish, and short-circuits under `prefers-reduced-motion`. An
+animation that gets stuck is given up on shortly after its own end time, or
+after 3 seconds if the browser reports none. There is no exit on first mount or
+during SSR.
 
 ## Transition or keyframes
 
@@ -153,5 +153,6 @@ child whose `data-state` flips a render-tick later still animates.
 
 **Exit animations must be finite.** An `animation-iteration-count: infinite`
 exit is ignored (it would never resolve, blocking teardown), so the element
-finalizes as if there were no exit, use a finite count with `forwards`. Entry
-animations may loop freely; only the closing animation is awaited.
+finalizes as if there were no exit, use a finite count with `forwards`. Only
+animations that start with the close are awaited: a spinner or a countdown bar
+already running inside the element, or a paused animation, never holds it open.

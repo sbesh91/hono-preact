@@ -4,7 +4,7 @@ import { render, act, cleanup, fireEvent } from '@testing-library/preact';
 import * as Select from '../select/index.js';
 import { makeAnimation, installGetAnimations } from './presence-helpers.js';
 
-// Fake timers so usePresence's internal safety-cap timer (a real setTimeout)
+// Fake timers so usePresence's internal exit timer (a real setTimeout)
 // cannot fire mid-test under CPU contention and prematurely finalize the exit;
 // the exit is driven deterministically by resolving the fake animation instead.
 // restore is held here and undone in afterEach so a failing assertion can never

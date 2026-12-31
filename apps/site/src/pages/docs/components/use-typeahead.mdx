@@ -57,16 +57,16 @@ import { useTypeahead } from 'hono-preact-ui';
 function useTypeahead(opts?: UseTypeaheadOptions): (char: string) => string;
 
 interface UseTypeaheadOptions {
-  idleMs?: number; // reset the buffer after this idle gap, default 500
+  resetDelay?: number; // reset the buffer after this idle gap, default 500
 }
 ```
 
-Call the returned function with each printable character (for example from a `keydown` handler, skipping non-printable keys); it appends the character to the buffer, schedules a reset after `idleMs` of no input, and returns the current query.
+Call the returned function with each printable character (for example from a `keydown` handler, skipping non-printable keys); it appends the character to the buffer, schedules a reset after `resetDelay` of no input, and returns the current query.
 
 ## Options
 
-| Option   | Type     | Default | Notes                                            |
-| -------- | -------- | ------- | ------------------------------------------------ |
-| `idleMs` | `number` | `500`   | Reset the accumulated query after this idle gap. |
+| Option       | Type     | Default | Notes                                            |
+| ------------ | -------- | ------- | ------------------------------------------------ |
+| `resetDelay` | `number` | `500`   | Reset the accumulated query after this idle gap. |
 
 Returns `(char: string) => string`: a stable callback that accumulates `char` into the query and returns it.

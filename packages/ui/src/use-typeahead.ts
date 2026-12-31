@@ -2,16 +2,16 @@
 import { useCallback, useEffect, useRef } from 'preact/hooks';
 
 export interface UseTypeaheadOptions {
-  idleMs?: number; // reset the buffer after this idle gap, default 500
+  resetDelay?: number; // reset the buffer after this idle gap, default 500
 }
 
 // Returns an onChar(char) callback that accumulates printable characters into a
-// query string and returns the current query. The buffer resets after idleMs of
-// no input. The caller matches the returned query against item labels.
+// query string and returns the current query. The buffer resets after resetDelay
+// of no input. The caller matches the returned query against item labels.
 export function useTypeahead(
   opts: UseTypeaheadOptions = {}
 ): (char: string) => string {
-  const { idleMs = 500 } = opts;
+  const { resetDelay = 500 } = opts;
   const bufferRef = useRef('');
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -31,9 +31,9 @@ export function useTypeahead(
       timerRef.current = setTimeout(() => {
         bufferRef.current = '';
         timerRef.current = null;
-      }, idleMs);
+      }, resetDelay);
       return bufferRef.current;
     },
-    [clear, idleMs]
+    [clear, resetDelay]
   );
 }

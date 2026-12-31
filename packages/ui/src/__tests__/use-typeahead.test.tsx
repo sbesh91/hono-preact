@@ -11,8 +11,8 @@ afterEach(() => {
 });
 
 let api: { onChar: (c: string) => string } | null = null;
-function Harness({ idleMs }: { idleMs?: number }) {
-  const fn = useTypeahead({ idleMs });
+function Harness({ resetDelay }: { resetDelay?: number }) {
+  const fn = useTypeahead({ resetDelay });
   const ref = useRef(fn);
   ref.current = fn;
   api = { onChar: (c) => ref.current(c) };
@@ -21,14 +21,14 @@ function Harness({ idleMs }: { idleMs?: number }) {
 
 describe('useTypeahead', () => {
   it('accumulates characters within the idle window', () => {
-    render(<Harness idleMs={500} />);
+    render(<Harness resetDelay={500} />);
     expect(api!.onChar('p')).toBe('p');
     expect(api!.onChar('a')).toBe('pa');
     expect(api!.onChar('s')).toBe('pas');
   });
 
   it('resets the buffer after the idle gap', () => {
-    render(<Harness idleMs={500} />);
+    render(<Harness resetDelay={500} />);
     expect(api!.onChar('p')).toBe('p');
     vi.advanceTimersByTime(500);
     expect(api!.onChar('c')).toBe('c');

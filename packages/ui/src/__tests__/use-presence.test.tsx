@@ -5,6 +5,7 @@ import { usePresence } from '../use-presence.js';
 import {
   makeAnimation,
   installGetAnimations,
+  installTimeline,
   installReducedMotion,
 } from './presence-helpers.js';
 
@@ -227,6 +228,78 @@ describe('usePresence', () => {
     expect(queryByTestId('box')).toBeNull();
     restore();
     vi.useRealTimers();
+  });
+
+  it('lets a long exit run for its full length, then finalizes if it is stuck', async () => {
+    vi.useFakeTimers();
+    const restore = installGetAnimations([makeAnimation({ endTime: 5000 })]);
+    const { rerender, queryByTestId } = render(<Harness present />);
+    rerender(<Harness present={false} />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(4900);
+    });
+    expect(queryByTestId('box')).not.toBeNull();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300);
+    });
+    expect(queryByTestId('box')).toBeNull();
+    restore();
+    vi.useRealTimers();
+  });
+
+  it('waits 3 seconds for an animation with no finite end time', async () => {
+    vi.useFakeTimers();
+    const restore = installGetAnimations([
+      makeAnimation({ endTime: Infinity }),
+    ]);
+    const { rerender, queryByTestId } = render(<Harness present />);
+    rerender(<Harness present={false} />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2900);
+    });
+    expect(queryByTestId('box')).not.toBeNull();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(200);
+    });
+    expect(queryByTestId('box')).toBeNull();
+    restore();
+    vi.useRealTimers();
+  });
+
+  it('gives an end time too long for a timer the same 3 seconds', async () => {
+    vi.useFakeTimers();
+    const restore = installGetAnimations([makeAnimation({ endTime: 3e9 })]);
+    const { rerender, queryByTestId } = render(<Harness present />);
+    rerender(<Harness present={false} />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2900);
+    });
+    expect(queryByTestId('box')).not.toBeNull();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(200);
+    });
+    expect(queryByTestId('box')).toBeNull();
+    restore();
+    vi.useRealTimers();
+  });
+
+  it.each([
+    ['already running at the close', { startTime: 500 }],
+    ['paused', { playState: 'paused' as const }],
+  ])('does not wait for an animation that is %s', async (_, opts) => {
+    const restoreTimeline = installTimeline(1000);
+    const decoration = makeAnimation({ endTime: 60_000, ...opts });
+    const exit = makeAnimation({ startTime: 1000 });
+    const restore = installGetAnimations([decoration, exit]);
+    const { rerender, queryByTestId } = render(<Harness present />);
+    await act(async () => rerender(<Harness present={false} />));
+    expect(queryByTestId('box')).not.toBeNull();
+    await act(async () => {
+      exit.resolve();
+    });
+    expect(queryByTestId('box')).toBeNull();
+    restore();
+    restoreTimeline();
   });
 
   it('does not finalize twice when the timeout fires then a late animation settles', async () => {
