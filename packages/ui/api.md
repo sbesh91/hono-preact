@@ -223,11 +223,7 @@ export declare function ComboboxRoot<Value extends {} = string>(props: ComboboxR
 ### Combobox.RootProps
 
 ```ts
-export type ComboboxRootProps<Value extends {} = string> = ComboboxRootOwnProps & SelectionProps<Value> & {
-    itemToString?: (value: Value) => string;
-    isValueEqual?: (a: Value, b: Value) => boolean;
-    serializeValue?: (value: Value) => string;
-};
+export type ComboboxRootProps<Value extends {} = string> = ComboboxRootOwnProps & SelectionProps<Value> & Pick<UseListboxSelectionOptions<Value>, 'isValueEqual' | 'serializeValue' | 'itemToString'>;
 ```
 
 ### Combobox.Status
@@ -1547,10 +1543,7 @@ export declare function SelectRoot<Value extends {} = string>(props: SelectRootP
 ### Select.RootProps
 
 ```ts
-export type SelectRootProps<Value extends {} = string> = SelectRootOwnProps & SelectionProps<Value> & {
-    isValueEqual?: (a: Value, b: Value) => boolean;
-    serializeValue?: (value: Value) => string;
-};
+export type SelectRootProps<Value extends {} = string> = SelectRootOwnProps & SelectionProps<Value> & Pick<UseListboxSelectionOptions<Value>, 'isValueEqual' | 'serializeValue'>;
 ```
 
 ### Select.Trigger
@@ -1737,7 +1730,6 @@ export interface ToastRecord {
     action?: ToastAction;
     onDismiss?: (toast: ToastRecord) => void;
     onAutoClose?: (toast: ToastRecord) => void;
-    createdAt: number;
 }
 ```
 

@@ -40,6 +40,7 @@ import {
   useStableOnValuesChange,
   OPTION_SELECTOR,
   type SelectionProps,
+  type UseListboxSelectionOptions,
 } from '../listbox/selection.js';
 import type { OptionEntry } from '../listbox/selection.js';
 import {
@@ -85,11 +86,11 @@ export interface ComboboxRootOwnProps {
 // `Value extends {}` keeps null out of Value so null-as-empty is unambiguous.
 export type ComboboxRootProps<Value extends {} = string> =
   ComboboxRootOwnProps &
-    SelectionProps<Value> & {
-      itemToString?: (value: Value) => string;
-      isValueEqual?: (a: Value, b: Value) => boolean;
-      serializeValue?: (value: Value) => string;
-    };
+    SelectionProps<Value> &
+    Pick<
+      UseListboxSelectionOptions<Value>,
+      'isValueEqual' | 'serializeValue' | 'itemToString'
+    >;
 
 export function ComboboxRoot<Value extends {} = string>(
   props: ComboboxRootProps<Value>
