@@ -1,8 +1,9 @@
 // The one module that touches preact-iso. It renames the router's `query` and
 // `params` to the framework's `searchParams` and `pathParams`, so the names an
 // app reads do not depend on the installed router.
-import { h, isValidElement, toChildArray } from 'preact';
+import { createContext, h, isValidElement, toChildArray } from 'preact';
 import type { AnyComponent, ComponentChildren, VNode } from 'preact';
+import { useContext, useRef } from 'preact/hooks';
 import {
   exec as isoExec,
   LocationProvider,
@@ -70,9 +71,39 @@ type IsoRouteProps = {
   params?: Params;
 };
 
+// The location the enclosing route was last matched for.
+const MatchedContext = createContext<LocationHook | undefined>(undefined);
+
+/**
+ * While the next route loads, the Router keeps the one being left on screen
+ * with its props untouched. A layout being left still has a Router inside it,
+ * and that one hears the new URL and hands its page new props. So a route whose
+ * enclosing route has not moved to the current URL keeps the props it had:
+ * otherwise its loaders would run against a URL that is not its own.
+ */
 export function Route<P>(props: RouteProps<P> & Partial<P>): VNode;
-export function Route({ component, query, params, ...rest }: IsoRouteProps) {
-  return h(component, { ...rest, searchParams: query, pathParams: params });
+export function Route(props: IsoRouteProps) {
+  const now = useLocation();
+  const enclosing = useContext(MatchedContext);
+  const held = useRef<{
+    props: IsoRouteProps;
+    at: LocationHook;
+    page: VNode;
+  }>();
+  if (
+    !held.current ||
+    (held.current.props !== props && (!enclosing || enclosing === now))
+  ) {
+    const { component, query, params, ...rest } = props;
+    const page = h(component, {
+      ...rest,
+      searchParams: query,
+      pathParams: params,
+    });
+    held.current = { props, at: now, page };
+  }
+  const { at, page } = held.current;
+  return h<any>(MatchedContext.Provider, { value: at }, page);
 }
 
 /**
