@@ -13,7 +13,7 @@ export type Align = 'start' | 'center' | 'end';
 ### ClientRectGetter
 
 ```ts
-export type ClientRectGetter = () => ClientRectObject | null;
+export type ClientRectGetter = () => Omit<DOMRectReadOnly, 'toJSON'> | null;
 ```
 
 ### Combobox.Anchor

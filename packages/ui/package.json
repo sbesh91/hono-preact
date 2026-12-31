@@ -50,7 +50,7 @@
     "prepublishOnly": "tsc"
   },
   "peerDependencies": {
-    "@tanstack/preact-table": ">=9.3.1",
+    "@tanstack/preact-table": ">=9.3.1 <10",
     "@tanstack/virtual-core": ">=3.22.2 <4",
     "preact": ">=10.28.0 <11"
   },
