@@ -1,7 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, cleanup, fireEvent, waitFor } from '@testing-library/preact';
-import * as hp from 'hono-preact';
 import { TableOfContents } from '../TableOfContents.js';
 import type { DocHeading } from '../../../llms/generate-docs-index.js';
 
@@ -59,11 +58,7 @@ describe('TableOfContents', () => {
     target.remove();
   });
 
-  it('writes the section hash on a plain left-click without arming the framework skip', () => {
-    // Hash-only URL changes are outside the view-transition machinery (the
-    // framework classifies navigations by pathname + search), so the TOC never
-    // calls skipNextNavTransition.
-    const skipSpy = vi.spyOn(hp, 'skipNextNavTransition');
+  it('writes the section hash on a plain left-click', () => {
     // Stub scrollHeight so the scroll-spy's "at bottom" fallback (which reads
     // happy-dom's all-zero layout metrics as "scrolled to the end") doesn't
     // force activeId to the last heading; activeId settles on headings[0]
@@ -82,15 +77,10 @@ describe('TableOfContents', () => {
     fireEvent.click(getByRole('link', { name: 'Options' }), { button: 0 });
 
     expect(location.hash).toBe('#options');
-    expect(skipSpy).not.toHaveBeenCalled();
     target.remove();
   });
 
   it('still writes the hash when clicking the already-active section', () => {
-    // Regression guard for the deferred-flash defect: the write is
-    // unconditional on the active section, and no arming accompanies it.
-    const skipSpy = vi.spyOn(hp, 'skipNextNavTransition');
-
     const { getByRole } = render(<TableOfContents headings={headings} />);
 
     const target = document.createElement('h2');
@@ -103,7 +93,6 @@ describe('TableOfContents', () => {
     });
 
     expect(location.hash).toBe('#how-it-works');
-    expect(skipSpy).not.toHaveBeenCalled();
     target.remove();
   });
 

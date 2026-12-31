@@ -34,35 +34,6 @@ export type ActionResult<TPayload, TResult> = {
 } | null;
 ```
 
-### ActionResultContext
-
-```ts
-export declare const ActionResultContext: import("preact").Context<ActionResultContextValue>;
-```
-
-### ActionResultContextValue
-
-```ts
-export type ActionResultContextValue = {
-    module: string;
-    action: string;
-    kind: 'success';
-    data: unknown;
-    submittedPayload: unknown;
-} | (DenyRecord & {
-    module: string;
-    action: string;
-    kind: 'deny';
-    submittedPayload: unknown;
-}) | {
-    module: string;
-    action: string;
-    kind: 'error';
-    message: string;
-    submittedPayload: unknown;
-} | null;
-```
-
 ### AnyLoaderRef
 
 ```ts
@@ -1384,12 +1355,6 @@ export declare function eventStream<P>(topic: Topic<P>, signal: AbortSignal): As
 export declare function getValidationIssues(input: unknown): ValidationIssue[] | null;
 ```
 
-### isBrowser
-
-```ts
-export declare function isBrowser(): boolean;
-```
-
 ### isDeny
 
 ```ts
@@ -1472,12 +1437,6 @@ export declare function serverRoute<const RouteId extends RegisteredPaths | Regi
 
 signal (re-export from '@preact/signals')
 
-### skipNextNavTransition
-
-```ts
-export declare function skipNextNavTransition(target?: string): void;
-```
-
 ### subscribeViewTransitionTypes
 
 ```ts
@@ -1488,12 +1447,6 @@ export declare function subscribeViewTransitionTypes(input: ViewTransitionTypesI
 
 ```ts
 export declare function timeout(ms: number | false): ServerMiddleware<Scope, never>;
-```
-
-### timeoutOutcome
-
-```ts
-export declare function timeoutOutcome(timeoutMs: number): TimeoutOutcome;
 ```
 
 ### untracked

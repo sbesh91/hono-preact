@@ -104,6 +104,12 @@ export {
   type ValidationResult,
 } from './validate.js';
 export { env } from './is-browser.js';
+// Provided by @hono-preact/server's render so `useActionResult` and `<Form>` can
+// show the outcome of a form posted without JavaScript.
+export {
+  ActionResultContext,
+  type ActionResultContextValue,
+} from './action-result-context.js';
 export {
   coerceLoaderLocation,
   coerceActionInput,

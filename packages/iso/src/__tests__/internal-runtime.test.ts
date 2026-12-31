@@ -51,6 +51,8 @@ describe('iso /internal/runtime door', () => {
     const expected = new Set<string>([
       ...PLUMBING,
       'env',
+      // Provided by @hono-preact/server's render for the no-JS form path.
+      'ActionResultContext',
       ...Object.keys(contract),
       'validateWithSchema',
       'normalizeIssues',

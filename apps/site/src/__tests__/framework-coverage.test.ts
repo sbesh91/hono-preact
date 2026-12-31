@@ -39,13 +39,8 @@ const ALLOWLIST: Record<string, string> = {
     'free-function form; the demo uses the ref-method serverSockets.x.useSocket',
   useRoom:
     'free-function form; the demo uses the ref-method serverRooms.x.useRoom',
-  skipNextNavTransition:
-    'exercised through NavLink transition={false} in the board chips',
   prefetch: 'imperative form; the demo covers usePrefetch',
   createCaller: 'exercised by the demo server tests, not shipped demo code',
-  isBrowser: 'internal-leaning helper with no natural demo surface',
-  ActionResultContext:
-    'low-level SSR context; the demo uses useActionResult (login.tsx) as the documented API',
   DENY_CODE_STATUS:
     'internal status-code lookup behind deny(); the demo calls deny() directly and never inspects the code table',
   LoaderValidationError:
@@ -62,12 +57,9 @@ const ALLOWLIST: Record<string, string> = {
     'generic outcome-shape predicate; the demo always narrows with the specific isDeny/isRedirect/isRender predicates',
   isRedirect: 'exercised by the demo server tests, not shipped demo code',
   isRender: 'exercised by the demo server tests, not shipped demo code',
-  isTimeout:
-    'advanced timeout-outcome predicate; no demo loader or action times out',
+  isTimeout: 'timeout-outcome predicate; no demo loader or action times out',
   subscribeViewTransitionTypes:
     'used by the site-wide docs-transition.ts subscriber, outside the demo surface',
-  timeoutOutcome:
-    'advanced timeout-outcome constructor; no demo loader or action times out',
   useLang:
     'head hook for switching <html lang>; the demo is single-language and never calls it',
   useRouteActive:

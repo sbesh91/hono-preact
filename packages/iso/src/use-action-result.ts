@@ -1,5 +1,5 @@
 import { useContext } from 'preact/hooks';
-import { useComputed, useSignal } from '@preact/signals';
+import { useComputed } from '@preact/signals';
 import type { ReadonlySignal } from '@preact/signals';
 import { ActionResultContext } from './action-result-context.js';
 import {
@@ -85,20 +85,14 @@ function projectActionResult<TPayload, TResult>(
  * only re-evaluates when a TRACKED signal changes, so `stub` is mirrored into
  * tracked signals below rather than merely captured -- a call site that swaps
  * actions (`mode === 'create' ? createTodo : updateTodo`) must not keep
- * reporting the previous action's result. The context value is mirrored for the
- * same reason: `ActionResultContext` is a PUBLIC export, so an app can provide
- * it on the client and update it, and a plain capture would pin this reader to
- * whatever was provided on the mount render.
+ * reporting the previous action's result.
  */
 export function useActionResult<TPayload = unknown, TResult = unknown>(
   stub?: ActionRef<TPayload, TResult, never>
 ): ReadonlySignal<ActionResult<TPayload, TResult>> {
-  // Mirrored, not captured. A same-reference write is a no-op (signals dedupe
-  // by `===`), so the SSR case -- one value for the whole page render -- costs
-  // nothing, while a client-side provider update is actually followed.
-  const ssrValue = useContext(ActionResultContext);
-  const ssr = useSignal(ssrValue);
-  ssr.value = ssrValue;
+  // Only the server render provides this, once for the whole page, so a plain
+  // capture cannot go stale.
+  const ssr = useContext(ActionResultContext);
   const stubKey = useStubKey(stub);
 
   // Two-stage projection. The inner computed yields the STORED ENTRY, whose
@@ -120,7 +114,7 @@ export function useActionResult<TPayload = unknown, TResult = unknown>(
       : null;
     // Client store wins when populated: a JS-on submit has produced a result.
     // SSR context is the fallback for the PE deny re-render path (no JS state).
-    const source = client ?? ssr.value;
+    const source = client ?? ssr;
     if (!source) return null;
     if (
       ref &&

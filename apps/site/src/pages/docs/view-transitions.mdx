@@ -149,28 +149,26 @@ as a module side effect.
 The transition is on by default for every route change (a path or query
 change). A hash-only URL change is not a route change: writing `#section` to
 the URL, whether via `navigate('#section')`, a plain anchor click, or a raw
-`history.pushState`, never animates and needs no opt-out. Three opt-outs
+`history.pushState`, never animates and needs no opt-out. Two opt-outs
 update the URL without animating (the render still commits):
 
 - `navigate(href, { transition: false })` from `useNavigate`, for programmatic
   navigations (reflecting a tab, filter, or sort into the query string).
 - `<NavLink href="..." transition={false}>`: the declarative form of the same.
-- `skipNextNavTransition(target?)`: a one-shot escape hatch for code that
-  drives a navigation outside `useNavigate` and `<NavLink>`. Call it
-  immediately before the navigation. Pass the destination URL to key the skip
-  to it: the skip applies only when the next navigation commits at that path
-  and query, and expires without applying when the next navigation goes
-  anywhere else. With no argument the skip applies to the next navigation
-  whatever its destination.
 
-  ```ts
-  import { skipNextNavTransition } from 'hono-preact';
+Each applies to that navigation only.
 
-  skipNextNavTransition('/inbox?folder=archive');
-  history.pushState(null, '', '/inbox?folder=archive'); // URL updates, no transition
-  ```
+For a navigation your code does not start, such as the browser's back button, call `event.skip()` from a component that stays mounted across it, such as the root layout:
 
-Each opt-out applies to the next navigation only.
+```tsx
+import { useViewTransitionLifecycle } from 'hono-preact';
+
+useViewTransitionLifecycle({
+  onBeforeTransition: (event) => {
+    if (event.direction === 'back') event.skip();
+  },
+});
+```
 
 ## See also
 

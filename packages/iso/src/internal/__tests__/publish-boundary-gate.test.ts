@@ -75,11 +75,6 @@ const INVENTORY: Record<string, { writes: number; kind: Kind; why: string }> = {
     kind: 'event-driven',
     why: 'self id from a presence snapshot, a primitive',
   },
-  'iso/src/use-action-result.ts': {
-    writes: 1,
-    kind: 'render-driven',
-    why: 'mirrors a context value, so === dedupe suffices',
-  },
   'iso/src/internal/field-error-signal.ts': {
     writes: 1,
     kind: 'event-driven',
