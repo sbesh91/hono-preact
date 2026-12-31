@@ -246,8 +246,9 @@ styles below; copy a starting point in either flavor:
 Focus stays on the trigger the whole time; navigation moves the active option
 via `aria-activedescendant` rather than moving DOM focus. Disabled options are
 skipped by arrow keys and typeahead. Set `loop={false}` on `Select.Root` to stop
-arrow navigation from wrapping, and `typeahead={false}` to disable
-type-to-activate.
+arrow navigation from wrapping. To handle a key yourself, call
+`event.preventDefault()` in `onKeyDown` on `Select.Trigger`; the listbox then
+ignores that key.
 
 ## Data attributes
 
@@ -293,7 +294,6 @@ to the parts. Generic over the value type (`Select.Root<Value>`); defaults to
 | `isValueEqual`   | `(a: Value, b: Value) => boolean`                                            | `Object.is` | Compare values for selection matching (use for object values).                                                                      |
 | `serializeValue` | `(value: Value) => string`                                                   | `String`    | Stringify a value for the hidden form field.                                                                                        |
 | `loop`           | `boolean`                                                                    | `true`      | Wrap arrow navigation at the first / last option.                                                                                   |
-| `typeahead`      | `boolean`                                                                    | `true`      | Activate options by typing their leading characters.                                                                                |
 | `children`       | `ComponentChildren`                                                          | -           | The trigger and positioner.                                                                                                         |
 
 The Root reports `trigger`, `item-select`, `focus`, `escape` and

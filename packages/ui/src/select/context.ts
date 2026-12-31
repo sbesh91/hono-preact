@@ -25,7 +25,6 @@ export interface SelectContextValue {
   disabled: boolean;
   required: boolean;
   loop: boolean;
-  typeahead: boolean;
 }
 
 export const SelectContext = createContext<SelectContextValue | null>(null);

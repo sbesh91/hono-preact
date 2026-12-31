@@ -7,19 +7,15 @@ import {
   type TargetedMouseEvent,
 } from 'preact';
 import { renderElement, type RenderProp } from '../render-element.js';
-import type { OpenChangeDetails } from '../open-change.js';
 import { MenuContext, useMenuContext } from '../menu/context.js';
 import { useMenuCore } from '../menu/use-menu-core.js';
-import { MenuPositioner, type MenuPositionerProps } from '../menu/menu.js';
+import {
+  MenuPositioner,
+  type MenuPositionerProps,
+  type MenuRootProps,
+} from '../menu/menu.js';
 
-export interface ContextMenuRootProps {
-  open?: boolean;
-  defaultOpen?: boolean;
-  onOpenChange?: (open: boolean, details: OpenChangeDetails) => void;
-  loop?: boolean;
-  typeahead?: boolean;
-  children?: ComponentChildren;
-}
+export type ContextMenuRootProps = MenuRootProps;
 
 export function ContextMenuRoot(props: ContextMenuRootProps) {
   const {

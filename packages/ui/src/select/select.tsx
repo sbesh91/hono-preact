@@ -39,7 +39,6 @@ export interface SelectRootOwnProps {
   disabled?: boolean;
   required?: boolean;
   loop?: boolean; // default true
-  typeahead?: boolean; // default true
   children?: ComponentChildren;
 }
 
@@ -66,7 +65,6 @@ export function SelectRoot<Value extends {} = string>(
     isValueEqual,
     serializeValue,
     loop = true,
-    typeahead = true,
     children,
   } = props;
 
@@ -135,7 +133,6 @@ export function SelectRoot<Value extends {} = string>(
       disabled,
       required,
       loop,
-      typeahead,
     }),
     [
       open,
@@ -150,7 +147,6 @@ export function SelectRoot<Value extends {} = string>(
       disabled,
       required,
       loop,
-      typeahead,
     ]
   );
 
@@ -180,7 +176,6 @@ export function SelectTrigger(props: SelectTriggerProps): VNode {
     setActiveId: ctx.setActiveId,
     mode: 'activedescendant',
     loop: ctx.loop,
-    typeahead: ctx.typeahead,
   });
 
   useHighlightSelectedOnOpen(nav, ctx.open);

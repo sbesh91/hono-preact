@@ -18,10 +18,12 @@ function Harness(props: {
   multiple?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: SetOpen;
+  onTriggerKeyDown?: (event: KeyboardEvent) => void;
 }) {
+  const { onTriggerKeyDown, ...rootProps } = props;
   return (
-    <SelectRoot {...props}>
-      <SelectTrigger>
+    <SelectRoot {...rootProps}>
+      <SelectTrigger onKeyDown={onTriggerKeyDown}>
         <SelectValue placeholder="Pick" />
       </SelectTrigger>
       <SelectPositioner>
@@ -57,6 +59,25 @@ describe('Select navigation', () => {
     expect(document.activeElement).toBe(trigger);
     const active = trigger.getAttribute('aria-activedescendant');
     expect(active).toBeTruthy();
+  });
+
+  it('typing activates the option whose label starts with the text', () => {
+    const { getByRole } = render(<Harness defaultOpen />);
+    const trigger = getByRole('combobox');
+    fireEvent.keyDown(trigger, { key: 'c' });
+    expect(trigger.getAttribute('aria-activedescendant')).toBe(
+      getByRole('option', { name: 'Cherry' }).id
+    );
+  });
+
+  it('ignores a typed key the app has prevented', () => {
+    const { getByRole } = render(
+      <Harness defaultOpen onTriggerKeyDown={(e) => e.preventDefault()} />
+    );
+    const trigger = getByRole('combobox');
+    const before = trigger.getAttribute('aria-activedescendant');
+    fireEvent.keyDown(trigger, { key: 'c' });
+    expect(trigger.getAttribute('aria-activedescendant')).toBe(before);
   });
 
   describe('open-change reasons', () => {
