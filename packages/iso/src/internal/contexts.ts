@@ -47,14 +47,18 @@ export const ActiveLoaderIdContext = createContext<symbol | null>(null);
 export const LoaderErrorContext = createContext<Error | null>(null);
 
 /**
- * The runner's COLLECT-mode state for a live loader hosted for `useData`
- * (not `.View` accumulate): the retained chunk log plus status/error, as
- * reactive signals. `loader.tsx` provides this when the host runs collect-mode;
- * the live `useData(initial, reduce)` arm in `define-loader.ts` reads it and
- * folds the log through the caller's `reduce`. `null` outside a collect host,
- * which is how `useData`'s live arm detects a missing host and throws.
+ * A value host's stream, for `useData(initial, reduce)` to fold: the retained
+ * chunk log plus status/error, as reactive signals. Every value host provides
+ * it, because only the response says whether the loader streams. `null` with no
+ * such host above, which is how `useData` detects a missing one and throws.
  */
-export type LoaderStreamValue = CollectView;
+export type LoaderStreamValue = {
+  signals: CollectView;
+  /** The loader whose stream this is. */
+  loaderId: symbol;
+  /** The enclosing host, for a read of an outer loader's stream. */
+  parent: LoaderStreamValue | null;
+};
 export const LoaderStreamContext = createContext<LoaderStreamValue | null>(
   null
 );

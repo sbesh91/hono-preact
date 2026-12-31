@@ -8,6 +8,8 @@ import { PAYLOAD_ATTR } from './preload.js';
 /** What the envelope hands to hydration. Discriminated + extensible. */
 export type HydrationAnchor =
   | { kind: 'none' }
+  /** The loader streams: the browser opens it and waits for a first value. */
+  | { kind: 'stream' }
   | { kind: 'data'; value: unknown }
   | { kind: 'deny'; message: string; timeoutMs?: number };
 
@@ -97,6 +99,14 @@ export const Envelope: FunctionComponent<EnvelopeProps> = ({
   const attrs: Record<string, unknown> =
     anchor.kind === 'deny'
       ? { id, 'data-loader-deny': denyAttr, ref: setLive }
-      : { id, 'data-loader': payload ? '' : 'null', ref: setLive };
+      : {
+          id,
+          'data-loader': payload
+            ? ''
+            : anchor.kind === 'stream'
+              ? 'stream'
+              : undefined,
+          ref: setLive,
+        };
   return payload ? h(as, attrs, children, payload) : h(as, attrs, children);
 };

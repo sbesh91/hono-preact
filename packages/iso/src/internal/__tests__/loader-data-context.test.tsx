@@ -35,7 +35,7 @@ describe('LoaderDataContext provision', () => {
     }
 
     render(
-      <Loader mode={{ kind: 'single' }} loader={loader} location={loc}>
+      <Loader mode={{ kind: 'value' }} loader={loader} location={loc}>
         <Probe />
       </Loader>
     );

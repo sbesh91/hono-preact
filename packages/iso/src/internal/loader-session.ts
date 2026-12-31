@@ -1,4 +1,5 @@
 import type { SyncValue } from '../loader-state.js';
+import type { STREAM } from './stream-result.js';
 
 /**
  * The mutable state of ONE loader instance, for as long as it stays mounted.
@@ -26,6 +27,9 @@ export type LoaderSession<T> = {
    * absent whenever a reader is rebuilt, so a cold load reports no value.
    */
   sync: SyncValue<T>;
+
+  /** The latest response, or the server's render, says the loader streams. */
+  stream: boolean;
 
   /** Accumulated value for the streaming consumption form. */
   acc: unknown;
@@ -69,7 +73,7 @@ export type LoaderSession<T> = {
    * would fire a duplicate request and throw a fresh promise into Suspense,
    * unmounting the children.
    */
-  reader: { read: () => T } | null;
+  reader: { read: () => T | typeof STREAM } | null;
 
   /**
    * The location key and loader id the current `reader` was built for. The
@@ -90,6 +94,7 @@ export type LoaderSession<T> = {
 export function createLoaderSession<T>(): LoaderSession<T> {
   return {
     sync: { present: false },
+    stream: false,
     acc: undefined,
     bakedDeny: null,
     inFlight: false,

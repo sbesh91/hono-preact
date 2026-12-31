@@ -47,7 +47,7 @@ function onMovieCreated(movie: { id: number; title: string }) {
 
 The destination renders the value immediately and refetches in the background, like any warm destination. `data` replaces a value already cached for that location. It does not update a component already showing the location; use [optimistic UI](/docs/optimistic-ui) or [reload](/docs/reloading) there.
 
-`data` has the full type that `useData()` reads, so a list row missing fields the destination needs is a type error. When `data` is `undefined`, `prefetch` fetches as usual, so the result of a lookup can be passed directly. `data` needs a `url` or a `location`; without one, `prefetch` rejects. Streaming loaders do not read the cache, so `data` has no effect on them.
+`data` has the full type that `useData()` reads, so a list row missing fields the destination needs is a type error. When `data` is `undefined`, `prefetch` fetches as usual, so the result of a lookup can be passed directly. `data` needs a `url` or a `location`; without one, `prefetch` rejects. Streaming loaders do not read the cache, so `data` has no effect on them. Without `data`, prefetching one resolves to its first value and closes the connection; it works in the browser only.
 
 ## Why pass `url` and `route`?
 

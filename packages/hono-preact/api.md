@@ -367,12 +367,8 @@ export interface LoaderRef<T, Live extends boolean = false> {
     useData: Live extends true ? <Acc>(initial: Acc, reduce: (acc: Acc, chunk: Serialize<T>) => Acc) => ReadonlySignal<StreamState<Acc>> : () => ReadonlySignal<LoaderState<Serialize<T>>>;
     useError(): Error | null;
     invalidate(): void;
-    Boundary: Live extends true ? ComponentType<{
+    Boundary: ComponentType<{
         errorFallback?: ComponentChildren | ((err: Error, reset: () => void) => ComponentChildren);
-        children: ComponentChildren;
-    }> : ComponentType<{
-        errorFallback?: ComponentChildren | ((err: Error, reset: () => void) => ComponentChildren);
-        accumulate?: AccumulateOptions;
         children: ComponentChildren;
     }>;
     View: Live extends true ? AccumulatingView<T> : SingleValueView<T>;
@@ -1751,15 +1747,6 @@ export type AbsolutePaths<T extends readonly unknown[], Parent extends string = 
 ] ? NodePaths<Head, Parent> | AbsolutePaths<Tail, Parent> : never;
 ```
 
-### AccumulateOptions
-
-```ts
-export type AccumulateOptions = {
-    initial: unknown;
-    reduce: (acc: unknown, chunk: unknown) => unknown;
-};
-```
-
 ### AccumulatingView
 
 ```ts
@@ -1893,7 +1880,6 @@ export type DefineActionOptions<TChunk = never, TResult = unknown, U extends Act
 
 ```ts
 export type DefineLoaderOptions<T> = {
-    live?: boolean;
     use?: LoaderUse<T, boolean>;
     cacheKeyParams?: string[] | '*';
     searchSchema?: StandardSchemaV1;

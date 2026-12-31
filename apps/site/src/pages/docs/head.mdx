@@ -78,7 +78,7 @@ A CDN can store these headers and replay them to other visitors. Do not pass a U
 
 The head is part of the document shell: the server finishes it before it sends anything, and [streaming](/docs/streaming) only adds loader data after it. That is what lets a crawler, a link preview, or the browser's preload scanner read your title, social tags, and preloads without running a script.
 
-A title or meta tag that crawlers should see comes from data the page has when it renders on the server, such as a loader's first value. Later values of a [live loader](/docs/live-loaders) update the head in the browser only.
+A title or meta tag that crawlers should see comes from data the page has when it renders on the server, such as a loader's value. The values of a [streaming loader](/docs/streaming) update the head in the browser only.
 
 Late head changes that only matter in a running browser, like an analytics tag or a theme color read from local storage, belong in an effect. If the effect never runs, the page is missing an enhancement and its metadata is still correct.
 

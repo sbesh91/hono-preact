@@ -9,7 +9,7 @@ afterEach(() => {
 });
 
 describe('<Envelope> data-loader serialization', () => {
-  it('anchor kind="none" emits data-loader="null" regardless of value', () => {
+  it('anchor kind="none" emits no data-loader attribute', () => {
     const { container } = render(
       <LoaderIdContext.Provider value="loader-1">
         <Envelope anchor={{ kind: 'none' }}>
@@ -17,8 +17,21 @@ describe('<Envelope> data-loader serialization', () => {
         </Envelope>
       </LoaderIdContext.Provider>
     );
-    const el = container.querySelector('[data-loader]')!;
-    expect(el.getAttribute('data-loader')).toBe('null');
+    expect(container.querySelector('#loader-1')).not.toBeNull();
+    expect(container.querySelector('[data-loader]')).toBeNull();
+  });
+
+  it('anchor kind="stream" marks the element for the browser to open', () => {
+    const { container } = render(
+      <LoaderIdContext.Provider value="loader-1s">
+        <Envelope anchor={{ kind: 'stream' }}>
+          <span>child</span>
+        </Envelope>
+      </LoaderIdContext.Provider>
+    );
+    const el = container.querySelector('#loader-1s')!;
+    expect(el.getAttribute('data-loader')).toBe('stream');
+    expect(el.querySelector('script')).toBeNull();
   });
 
   it('anchor kind="data" with undefined value serializes as null', () => {

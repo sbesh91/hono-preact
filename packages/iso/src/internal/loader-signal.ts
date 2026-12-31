@@ -5,7 +5,7 @@ import { toStreamState } from '../loader-state.js';
 import { retainEquivalent } from './publish.js';
 
 /**
- * One collect-mode subscription, as a single immutable record.
+ * One stream subscription under a value host, as a single immutable record.
  *
  * Everything a `useData(initial, reduce)` consumer observes lives here, so the
  * whole state moves in ONE signal write and is atomic by construction. There is
@@ -48,19 +48,27 @@ export type CollectRun = {
 };
 
 /**
- * A live loader's collect-mode state. One signal, because the fields have to
+ * A live loader's stream under a value host. One signal, because the fields have to
  * move together and a single immutable record is how that is guaranteed rather
  * than remembered. Callers get the signal plus the mutators below, so the
  * transition rules have exactly one implementation.
  */
-export type CollectSignals = { readonly run: Signal<CollectRun> };
+export type CollectSignals = {
+  readonly run: Signal<CollectRun>;
+  /** Set once anything folds the log, so a failure has a reader to reach. */
+  hasReader: boolean;
+};
 
 /** The read side: the same run, without the ability to write it. */
-export type CollectView = { readonly run: ReadonlySignal<CollectRun> };
+export type CollectView = {
+  readonly run: ReadonlySignal<CollectRun>;
+  hasReader: boolean;
+};
 
 /** A fresh subscription: no chunks, `connecting`, no error. */
 export function createCollectSignals(): CollectSignals {
   return {
+    hasReader: false,
     run: signal<CollectRun>({
       chunks: [],
       length: 0,
@@ -301,7 +309,7 @@ export function appendCollectChunk(s: CollectSignals, chunk: unknown): void {
  * the same across a NAVIGATION is not: `/stock/AAPL` -> `/stock/MSFT` would keep
  * serving AAPL's chunks, labelled `reconnecting`, until MSFT's first chunk
  * lands, which for a quiet stream is indefinitely. Fold-mode never had this
- * because `subscribeFold` reseeds `session.acc = mode.initial` on every
+ * because `openFold` reseeds `session.acc = mode.initial` on every
  * subscribe; the two streaming modes simply disagreed.
  *
  * A fresh `chunks` array is what resets every retained fold's cursor, the same

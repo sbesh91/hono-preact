@@ -27,8 +27,6 @@ import {
 import {
   HonoRequestContext,
   runRequestScope,
-  captureRequestScope,
-  takeServerStreamingLoaders,
   takeServerDeny,
   takeChannelSnapshot,
   CHANNEL_HEADER,
@@ -45,12 +43,10 @@ import {
 } from '@hono-preact/iso/internal';
 import type {
   ServerDenyRecord,
-  ServerLoaderStream,
   ChannelSnapshot,
 } from '@hono-preact/iso/internal';
 import { assembleDocument } from './document-shell.js';
 import { resolveAssetHints } from './asset-hints.js';
-import { streamDocumentResponse } from './stream-pump.js';
 import {
   applyOutcomeHeaders,
   translateRootOutcome,
@@ -119,17 +115,6 @@ export async function renderPage(
   env.current = 'server';
 
   let html: string;
-  let streamingLoaders: ServerLoaderStream[];
-  // Binder that re-enters the per-request ALS store; populated inside the
-  // scope below. Streaming loaders that yield, then resume from outside
-  // `runRequestScope` (the ReadableStream.start callback runs after this
-  // frame returns) lose ALS propagation on V8. Wrapping the drain in this
-  // binder restores per-request isolation for `getRequestStore` /
-  // `getRequestHonoContext` reads from generator continuations.
-  let bindRequestScope: <R>(fn: () => R | Promise<R>) => R | Promise<R> = (
-    fn
-  ) => fn();
-
   // Sentinel returned by the root chain when middleware short-circuits with
   // a redirect or deny outcome. We translate to a Response outside the scope
   // (after env.current restoration) so the abort-before-render path stays
@@ -138,7 +123,6 @@ export async function renderPage(
   type RootValue = {
     kind: 'value';
     html: string;
-    streamingLoaders: ServerLoaderStream[];
     serverDeny: ServerDenyRecord | null;
   };
   let rootResult: RootOutcome | RootValue;
@@ -221,7 +205,6 @@ export async function renderPage(
               // safe even if another request resets `globalThis.location`
               // while we await suspended children.
               locationStub(reqUrl.pathname + reqUrl.search);
-              bindRequestScope = captureRequestScope();
               // Constraint: the head stays in this buffered shell. A Suspense
               // boundary streamed into <head> is moved into place by a script,
               // so with scripting off the document keeps the fallback <title>
@@ -243,7 +226,6 @@ export async function renderPage(
               );
               const settled = settledRoutes();
               if (root && settled) routesByRoot.set(root, settled);
-              const loaders = takeServerStreamingLoaders();
               // A loader that denied during SSR rendered its errorFallback
               // in-tree (see iso's DataReader / ErrorCatcher) and recorded
               // the response facts here. Must be read now, still inside
@@ -253,7 +235,6 @@ export async function renderPage(
               return {
                 kind: 'value',
                 html,
-                streamingLoaders: loaders,
                 serverDeny,
               };
             },
@@ -282,7 +263,6 @@ export async function renderPage(
     return withChannelHeader(translateRootOutcome(c, rootResult.outcome));
   }
   html = rootResult.html;
-  streamingLoaders = rootResult.streamingLoaders;
 
   // Apply the recorded deny (captured above, still inside runRequestScope) to
   // the assembled document so the branded page ships at the deny status with
@@ -329,40 +309,11 @@ export async function renderPage(
   const hasSnapshot = channels !== null && Object.keys(channels).length > 0;
   const appSetCacheControl = c.res.headers.get('Cache-Control') !== null;
 
-  // Non-streaming case: preserve existing single-shot behavior. Only set the
-  // directive when the application has not already written one: an app that
-  // has decided how its pages cache owns that decision here, and this must not
-  // silently replace it.
-  if (streamingLoaders.length === 0) {
-    if (hasSnapshot && !appSetCacheControl) {
-      c.header('Cache-Control', 'private, no-store');
-    }
-    return c.html(`<!doctype html>${fullHtml}`);
+  // Only set the directive when the application has not already written one: an
+  // app that has decided how its pages cache owns that decision here, and this
+  // must not silently replace it.
+  if (hasSnapshot && !appSetCacheControl) {
+    c.header('Cache-Control', 'private, no-store');
   }
-
-  // Streaming case: interleave per-loader chunk script tags into the document
-  // and stream with multi-producer backpressure. See `stream-pump.ts`.
-  return streamDocumentResponse(c, {
-    fullHtml,
-    streamingLoaders,
-    requestSignal: c.req.raw.signal,
-    bindRequestScope,
-    dev: options?.dev ?? false,
-    status: serverDeny ? serverDeny.status : undefined,
-    denyHeaders: serverDeny ? serverDeny.headers : undefined,
-    // `no-transform` is kept alongside `private, no-store`: it is structural
-    // for a streamed document (it stops middleboxes rebuffering the stream),
-    // while the private/no-store pair is what keeps a per-visitor snapshot out
-    // of a shared cache.
-    //
-    // Unlike the single-shot path above, a snapshot forces the private
-    // directive even when the application wrote its own `Cache-Control`. The
-    // streamed response sets `Cache-Control` from a header literal that
-    // overwrites whatever the app wrote, so the app's value cannot survive
-    // this path either way; the only two reachable outcomes are "per-visitor
-    // document marked private" and "per-visitor document shared-cacheable",
-    // and correctness wins. An app that wants to own caching on a streamed
-    // page must not publish on that page.
-    cacheControl: hasSnapshot ? 'private, no-store, no-transform' : undefined,
-  });
+  return c.html(`<!doctype html>${fullHtml}`);
 }

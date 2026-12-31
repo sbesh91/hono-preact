@@ -2,8 +2,11 @@ import type { RouteLocation } from './router.js';
 import type { InternalLoaderRef } from '../define-loader.js';
 import { isBrowser } from '../is-browser.js';
 import { fetchLoaderData } from './loader-fetch.js';
+import type { STREAM } from './stream-result.js';
 
 export type LoaderRunCallbacks<T> = {
+  /** The response is a stream. Called before its first value is read. */
+  onStream: () => void;
   onChunk: (value: T) => void;
   onError: (err: Error) => void;
   onEnd: () => void;
@@ -14,29 +17,18 @@ export type LoaderRunCallbacks<T> = {
  * (when in browser + has __moduleKey) and direct fn invocation (SSR
  * or test).
  *
- * The direct-fn path is server-only (it dispatches server middleware, calls
- * `createCaller`, and registers streaming with the SSR registry), so it lives
- * in `loader-runner-server.ts` and is pulled in via a dynamic `import()`. A
+ * The direct-fn path is server-only (it dispatches server middleware and calls
+ * `createCaller`), so it lives in `loader-runner-server.ts` and is pulled in
+ * via a dynamic `import()`. A
  * browser loader route always takes the fetch path, so it never bundles or
  * fetches that server chunk (REVIEW.md §5, "server stays off the client").
  */
-/**
- * What a server render does with a streaming loader's values after the first.
- * `inline` writes them into the document for a single-value host, which adopts
- * the first value and subscribes to the rest. `close` ends the generator: a
- * streaming host bakes nothing and reconnects from the browser, so nothing
- * would read them (#438).
- */
-export type ServerStreamRest = 'inline' | 'close' | 'refuse';
-
 export function runLoader<T>(
   loaderRef: InternalLoaderRef<T, boolean>,
   location: RouteLocation,
-  id: string,
   signal: AbortSignal,
-  callbacks: LoaderRunCallbacks<T>,
-  serverRest: ServerStreamRest = 'inline'
-): Promise<T> {
+  callbacks: LoaderRunCallbacks<T>
+): Promise<T | typeof STREAM> {
   const useFetchPath =
     isBrowser() &&
     typeof fetch === 'function' &&
@@ -52,7 +44,8 @@ export function runLoader<T>(
         pathParams: (location.pathParams ?? {}) as Record<string, string>,
         searchParams: (location.searchParams ?? {}) as Record<string, string>,
       },
-      signal
+      signal,
+      callbacks.onStream
     );
     // Stream subsequent chunks to the caller's callbacks. Teardown is driven by
     // the request `signal` (abort stops the pump), so the unsubscribe handle is
@@ -69,7 +62,12 @@ export function runLoader<T>(
   // (AsyncLocalStorage) persists across the dynamic import.
   return dropIfAborted(
     import('./loader-runner-server.js').then((m) =>
-      m.runLoaderServer<T>(loaderRef, location, id, signal, serverRest)
+      m.runLoaderServer<T>(
+        loaderRef,
+        location,
+        signal,
+        isBrowser() ? callbacks : undefined
+      )
     ),
     signal
   );

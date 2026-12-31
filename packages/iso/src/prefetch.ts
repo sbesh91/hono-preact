@@ -4,6 +4,7 @@ import type { LoaderRef } from './define-loader.js';
 import { toInternalLoaderRef } from './internal/loader-ref.js';
 import { isBrowser } from './is-browser.js';
 import { runLoader } from './internal/loader-runner.js';
+import { STREAM } from './internal/stream-result.js';
 import { serializeLocationForCache } from './internal/cache-key.js';
 import type { Serialize } from './internal/serialize.js';
 
@@ -39,8 +40,6 @@ function buildLocation(opts: { url?: string; route?: string }): RouteLocation {
   return { path, searchParams, pathParams };
 }
 
-let prefetchSeq = 0;
-
 /**
  * Prefetch a loader's data and write the result into its cache. Pass `data` to
  * store a value you already have instead of requesting it.
@@ -51,8 +50,8 @@ let prefetchSeq = 0;
  * dispatch and means consumers do not need to know which side they are on.
  *
  * For non-streaming loaders the returned promise resolves with the final
- * value. For streaming loaders it resolves with the first chunk; subsequent
- * chunks update the cache as they arrive.
+ * value. For streaming loaders it resolves with the first value and caches
+ * nothing: a stream's page always opens its own connection.
  */
 export async function prefetch<T>(
   ref: LoaderRef<T, boolean>,
@@ -86,19 +85,27 @@ export async function prefetch<T>(
     if (cached !== null) return cached;
   }
 
-  const id = `prefetch:${++prefetchSeq}`;
-  const signal = new AbortController().signal;
-
-  const result = await runLoader<T>(loaderRef, location, id, signal, {
-    onChunk: (v) => {
-      cache.set(v, locKey);
+  // A streaming loader's page always opens its own stream, so there is nothing
+  // to warm: keep the first value for the caller and drop the connection.
+  const connection = new AbortController();
+  let streams = false;
+  const result = await runLoader<T>(loaderRef, location, connection.signal, {
+    onStream: () => {
+      streams = true;
     },
-    onError: () => {
-      // Errors after the first chunk are swallowed: prefetch is best-effort
-      // and the page itself will see the same failure when it actually loads.
-    },
+    onChunk: () => {},
+    onError: () => {},
     onEnd: () => {},
   });
+  if (result === STREAM) {
+    throw new Error(
+      'hono-preact: a streaming loader can only be prefetched in the browser.'
+    );
+  }
+  if (streams) {
+    connection.abort();
+    return result;
+  }
 
   // Key the final write on locKey so two prefetches for different URLs
   // (hovering /movies/41 then /movies/42) each keep their own entry.

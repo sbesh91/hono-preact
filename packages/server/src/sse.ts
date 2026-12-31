@@ -1,4 +1,9 @@
-import type { StreamObserver, ServerStreamCtx } from '@hono-preact/iso';
+import {
+  isOutcome,
+  type Outcome,
+  type StreamObserver,
+  type ServerStreamCtx,
+} from '@hono-preact/iso';
 import {
   fanStart,
   fanChunk,
@@ -49,6 +54,12 @@ export type SseResponseOptions = {
    * masking).
    */
   dev?: boolean;
+  /**
+   * Encodes a `deny`, `redirect` or timeout the source threw, which the
+   * `event: error` frame then carries unmasked: the author wrote it for the
+   * client. Without it an outcome is masked like any other throw.
+   */
+  outcomeBody?: (outcome: Outcome) => unknown;
 };
 
 type SSEFrame = { event?: string; id?: string; data: string };
@@ -66,7 +77,12 @@ function sseEncodeTransform(): TransformStream<SSEFrame, Uint8Array> {
   });
 }
 
-function encodeErrorPayload(err: unknown, dev: boolean): string {
+function encodeErrorPayload(
+  err: unknown,
+  dev: boolean,
+  outcomeBody?: SseResponseOptions['outcomeBody']
+): string {
+  if (outcomeBody && isOutcome(err)) return JSON.stringify(outcomeBody(err));
   return JSON.stringify(maskStreamError(err, dev));
 }
 
@@ -110,6 +126,7 @@ function buildSseResponse(
     observerCtx,
     dev = false,
     channelHeader,
+    outcomeBody,
   } = options;
   const obs = observers ?? [];
   let chunks = 0;
@@ -145,7 +162,7 @@ function buildSseResponse(
       if (started && observerCtx) {
         fanError(obs, observerCtx, err, { chunks });
       }
-      yield { event: 'error', data: encodeErrorPayload(err, dev) };
+      yield { event: 'error', data: encodeErrorPayload(err, dev, outcomeBody) };
       finished = true;
     }
   }

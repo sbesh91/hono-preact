@@ -2,8 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { build } from 'esbuild';
 
 // The loader client entry (loader-runner) must not eagerly bundle the
-// server-side direct-dispatch path (createCaller / dispatchServer /
-// streaming-SSR registration). That path only ever runs during SSR; a browser
+// server-side direct-dispatch path (createCaller / dispatchServer). That path only ever runs during SSR; a browser
 // loader route takes the RPC-fetch path. Bundling the client loader entry for
 // the browser with code-splitting, the server branch must land in a SPLIT
 // (dynamically-imported) chunk, never the eager entry chunk, so a loader route

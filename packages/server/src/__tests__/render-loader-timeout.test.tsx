@@ -5,7 +5,6 @@ import {
   defineApp,
   defineRoutes,
   defineServerMiddleware,
-  defineStreamObserver,
   isTimeout,
   timeout,
   TimeoutError,
@@ -140,26 +139,19 @@ describe('timeout() during the document render', () => {
     expect(isTimeout(seen)).toBe(true);
   });
 
-  it('limits the wait for a streaming loader first value, not its stream', async () => {
-    const render = async (firstMs: number, gapMs: number) => {
-      const log: string[] = [];
+  it("limits a streaming loader's `use`, not its first value", async () => {
+    const render = async (useMs: number) => {
       const stream = serverRoute().loader<number>(
         async function* () {
-          try {
-            await sleep(firstMs);
-            yield 1;
-            await sleep(gapMs);
-            yield 2;
-          } finally {
-            log.push('closed');
-          }
+          await sleep(70);
+          yield 1;
         },
         {
           use: [
             timeout(30),
-            defineStreamObserver({
-              onEnd: () => log.push('end'),
-              onAbort: () => log.push('abort'),
+            defineServerMiddleware<'loader'>(async (_ctx, next) => {
+              await sleep(useMs);
+              await next();
             }),
           ],
         }
@@ -168,24 +160,16 @@ describe('timeout() during the document render', () => {
         renderPage(
           c,
           <Layout>
-            <Loader mode={{ kind: 'single' }} loader={stream}>
+            <Loader mode={{ kind: 'value' }} loader={stream}>
               <p>view</p>
             </Loader>
           </Layout>
         )
       );
-      const res = await app.request('/');
-      const body = await res.text();
-      await sleep(80);
-      return { status: res.status, body, log };
+      return (await app.request('/')).status;
     };
 
-    const late = await render(70, 0);
-    expect(late.status).toBe(504);
-    expect(late.log).toEqual(['closed', 'abort']);
-
-    const onTime = await render(0, 70);
-    expect(onTime.status).toBe(200);
-    expect(onTime.log).toEqual(['closed', 'end']);
+    expect(await render(70)).toBe(504);
+    expect(await render(0)).toBe(200);
   });
 });

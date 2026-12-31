@@ -46,6 +46,36 @@ export function translateRootOutcome(c: Context, outcome: Outcome): Response {
 }
 
 /**
+ * The loader RPC's envelope for an outcome: the body of a JSON response, or the
+ * payload of a stream's `error` frame, which has no HTTP status of its own.
+ */
+export function loaderOutcomeBody(outcome: Outcome): Record<string, unknown> {
+  switch (outcome.__outcome) {
+    case 'redirect':
+      return {
+        __outcome: 'redirect',
+        to: outcome.to,
+        status: outcome.status,
+      };
+    case 'deny':
+      return {
+        __outcome: 'deny',
+        status: outcome.status,
+        message: outcome.message,
+        // The typed reason an `errorFallback` switches on; reconstructing it
+        // from `status` alone is lossy.
+        ...(outcome.code !== undefined ? { code: outcome.code } : {}),
+        ...(outcome.data !== undefined ? { data: outcome.data } : {}),
+      };
+    case 'timeout':
+      return { __outcome: 'timeout', timeoutMs: outcome.timeoutMs };
+    default:
+      // Unreachable by contract: a render outcome is page-scope only.
+      return { __outcome: 'error', message: RENDER_PAGE_SCOPE_MESSAGE };
+  }
+}
+
+/**
  * Translate a middleware/loader outcome into the loader RPC's JSON envelope
  * response.
  */
@@ -59,41 +89,15 @@ export function translateOutcomeForLoader(
     // reads `to` and calls `window.location.assign(to)`; any embedded
     // headers would be dead bytes the client never inspects.
     applyOutcomeHeaders(c, outcome.headers);
-    return c.json(
-      {
-        __outcome: 'redirect',
-        to: outcome.to,
-        status: outcome.status,
-      },
-      200
-    );
+    return c.json(loaderOutcomeBody(outcome), 200);
   }
   if (outcome.__outcome === 'deny') {
     applyOutcomeHeaders(c, outcome.headers);
-    return c.json(
-      {
-        __outcome: 'deny',
-        message: outcome.message,
-        // `code` rides the envelope for the same reason the action envelope
-        // carries it: it is the typed reason an `errorFallback` switches on,
-        // and reconstructing it from `status` alone is lossy (403 could be
-        // FORBIDDEN or a bespoke deny). Omitted when the deny declared none,
-        // so the wire shape does not grow a `code: undefined` key.
-        ...(outcome.code !== undefined ? { code: outcome.code } : {}),
-        ...(outcome.data !== undefined ? { data: outcome.data } : {}),
-      },
-      outcome.status
-    );
+    return c.json(loaderOutcomeBody(outcome), outcome.status);
   }
   if (outcome.__outcome === 'timeout') {
-    return c.json({ __outcome: 'timeout', timeoutMs: outcome.timeoutMs }, 504);
+    return c.json(loaderOutcomeBody(outcome), 504);
   }
   // render outcome should never reach the loader RPC; this is defense in depth.
-  return c.json(
-    {
-      __outcome: 'error',
-      message: RENDER_PAGE_SCOPE_MESSAGE,
-    },
-    500
-  );
+  return c.json(loaderOutcomeBody(outcome), 500);
 }

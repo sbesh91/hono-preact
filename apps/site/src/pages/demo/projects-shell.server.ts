@@ -54,7 +54,7 @@ export const serverLoaders = {
     }));
     return { user, projects } satisfies ShellData;
   }),
-  activity: route.loader(activityStream, { live: true }),
+  activity: route.loader(activityStream),
 };
 
 export const serverActions = {

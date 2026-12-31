@@ -35,7 +35,7 @@ const route = serverRoute('/demo/projects/*');
 
 export const serverLoaders = {
   default: route.loader(shellLoader),
-  activity: route.loader(activityStream, { live: true }),
+  activity: route.loader(activityStream),
 };
 ```
 
@@ -111,11 +111,11 @@ Navigating between `/demo/projects/alpha` and `/demo/projects/beta` does not rem
 
 ## How it works
 
-Persistent UI is expressed as a child of a layout. A layout stays mounted across navigations between its child routes, so anything rendered inside the layout survives those navigations too. Attach a `live` loader to the layout's server module to connect a long-lived stream to that layout, and consume the stream with `loader.View(render, { initial, reduce })` inside a layout component. The stream connects once when the layout mounts and reconnects only when the user leaves the layout's scope entirely.
+Persistent UI is expressed as a child of a layout. A layout stays mounted across navigations between its child routes, so anything rendered inside the layout survives those navigations too. Add a streaming loader to the layout's server module to connect a long-lived stream to that layout, and consume the stream with `loader.View(render, { initial, reduce })` inside a layout component. The stream connects once when the layout mounts and reconnects only when the user leaves the layout's scope entirely.
 
 Two pieces of the same loader API drive this pattern:
 
-- `route.loader(fn, { live: true })` marks a loader as live. A live loader is never invoked during SSR (an infinite generator cannot hang the document response). A [`timeout`](/docs/middleware#timeouts) does not cut its stream off. A live loader is consumed with the accumulating `loader.View(render, { initial, reduce })` form, or with `loader.useData(initial, reduce)` inside `loader.Boundary` (collect-mode; see [Server Loaders](/docs/loaders#loaderusedata-and-loaderboundary)) for descendants that fold the same stream independently. The single-value `.View(render)` form (no `reduce`) is not available on a live loader (it has no single value): the form is fixed by the loader's type (`{ live: true }` returns a `LoaderRef<T, true>`), so using the wrong form is a compile error.
+- `route.loader(fn)` with an `async function*` makes a streaming loader. The browser opens the stream, so a generator that never ends does not hold up the page: the server renders the `connecting` state and never starts it (see [What runs with the page](/docs/loaders#what-runs-with-the-page)). A [`timeout`](/docs/middleware#timeouts) does not cut the stream off. Consume it with the accumulating `loader.View(render, { initial, reduce })` form, or with `loader.useData(initial, reduce)` inside `loader.Boundary` (see [Server Loaders](/docs/loaders#loaderusedata-and-loaderboundary)) for descendants that fold the same stream independently. The single-value `.View(render)` form (no `reduce`) is a compile error on a streaming loader, which has no single value.
 - `loader.View(render, { initial, reduce })` is the accumulating form of the standard consumption convention. It folds every chunk into accumulated state, and the render function receives a `StreamState<Acc>` discriminated union to match on `status`. `status === 'connecting'` on SSR and before the first chunk arrives (this arm carries no data); after the first chunk `status` is `'open'`, with the accumulator on `data`. A `.Boundary` consumer additionally sees `'reconnecting'` while a `reload()` resubscribes over chunks it already has. Switch on `status` inside the render function to show a connecting affordance.
 
 ## On Cloudflare
@@ -170,13 +170,7 @@ Because the cold-connect error surfaces in-view, the reconnect-on-error pattern 
 
 ## API reference
 
-### `route.loader(fn, { live })`
-
-| Option | Type      | Default | Description                                                                                                             |
-| ------ | --------- | ------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `live` | `boolean` | `false` | Marks this loader as a long-lived client subscription. Skipped on SSR. Consume via the accumulating `loader.View` form. |
-
-All other loader options (`cacheKeyParams`, `use`) work the same for live loaders. See [Server Loaders](/docs/loaders) for the full option table.
+A live loader takes the same options as any other loader. See [Server Loaders](/docs/loaders#options) for the table.
 
 ### `loader.View(render, { initial, reduce })` (accumulating form)
 
@@ -233,9 +227,9 @@ The `connecting` arm declares `data?: never`, so `data` is readable on the un-na
 
 The first replaces a live fold with a spinner on every `reload()`, which is exactly what `reconnecting` exists to prevent. Narrow on the arm that has no data, not on the one that does.
 
-### `loader.useData(initial, reduce)` and `loader.Boundary` (collect-mode)
+### `loader.useData(initial, reduce)` and `loader.Boundary`
 
-`loader.Boundary` on a live loader hosts the stream in collect-mode: it renders its children eagerly and puts the raw chunk stream on context. Each descendant calls `loader.useData(initial, reduce)` with its own `reduce`, folding the same underlying subscription independently:
+`loader.Boundary` on a live loader renders its children at once and shares the stream's chunks with them. Each descendant calls `loader.useData(initial, reduce)` with its own `reduce`, folding the same underlying subscription independently:
 
 ```tsx
 function EventCount() {

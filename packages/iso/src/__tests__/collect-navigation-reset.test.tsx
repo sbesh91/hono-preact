@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
 // Collect-mode retains its chunks across a resubscribe on purpose: a failed
-// reconnect must not take the user's fold with it. But `subscribeCollect` runs
-// for a NAVIGATION too, and there retaining is wrong: `/stock/AAPL` ->
+// reconnect must not take the user's fold with it. But a NAVIGATION resubscribes
+// too, and there retaining is wrong: `/stock/AAPL` ->
 // `/stock/MSFT` kept serving AAPL's chunks, labelled `reconnecting`, until
 // MSFT's first chunk landed, which for a quiet stream is indefinitely.
 //
-// Fold-mode never had this, because `subscribeFold` reseeds `session.acc =
+// Fold-mode never had this, because `reset` reseeds `session.acc =
 // mode.initial` on every subscribe. The two streaming modes disagreed, which is
 // the recurring shape of defects in this data layer: one branch carries a reset
 // the other does not.
@@ -14,12 +14,12 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { render, cleanup, waitFor } from '@testing-library/preact';
 
 import { useLoaderRunner } from '../internal/use-loader-runner.js';
-import { resolveLoaderMode } from '../internal/loader-mode.js';
+import { VALUE_MODE, type LoaderMode } from '../internal/loader-mode.js';
 import type { RouteLocation } from '@hono-preact/iso/internal/router';
 
 afterEach(cleanup);
 
-const COLLECT = resolveLoaderMode(undefined, true);
+const COLLECT = VALUE_MODE;
 const locFor = (path: string) =>
   ({ path, pathParams: {}, searchParams: {} }) as unknown as RouteLocation;
 
@@ -116,13 +116,11 @@ describe('a streaming host whose connecting stream is interrupted by a navigatio
 
   it('fold: the old target’s late first chunk never enters the new fold', async () => {
     const { ref, release } = gatedStream();
-    const FOLD = resolveLoaderMode(
-      {
-        initial: [] as string[],
-        reduce: (acc, c) => (Array.isArray(acc) ? [...acc, c] : [c]),
-      },
-      true
-    );
+    const FOLD: LoaderMode = {
+      kind: 'fold',
+      initial: [],
+      reduce: (acc, c) => (Array.isArray(acc) ? [...acc, c] : [c]),
+    };
     type Captured = ReturnType<typeof useLoaderRunner<string[]>>;
     let captured: Captured;
     const folded = (): unknown =>

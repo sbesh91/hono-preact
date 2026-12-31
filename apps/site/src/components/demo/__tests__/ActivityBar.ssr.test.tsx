@@ -1,6 +1,7 @@
-// @vitest-environment happy-dom
+// @vitest-environment node
 import { describe, it, expect, afterEach } from 'vitest';
-import { render } from 'preact';
+import { Hono } from 'hono';
+import { renderPage } from 'hono-preact/server';
 import { LocationProvider } from 'hono-preact/internal/runtime';
 import {
   RouteLocationsProvider,
@@ -12,12 +13,9 @@ import { renderActivityBar, accumulateActivity } from '../ActivityBar.js';
 import type { ActivityEvent } from '../../../demo/activity-stream.js';
 import { serverLoaders } from '../../../pages/demo/projects-shell.server.js';
 
-// Regression guard for the live-loader SSR 500 (review #8 follow-up). On every
-// `/demo/projects*` request the projects shell SSRs `<ActivityBar />`. A live
-// loader never runs on the server, so its accumulator is undefined and the
-// union resolves to `{ status: 'connecting' }`. Before the union migration the
-// render fn handed that undefined straight to `<Feed>`, which dereferences
-// `events[0]`/`events.map`, throwing during the SSR render.
+// Every `/demo/projects*` request server-renders `<ActivityBar />`. The browser
+// opens its stream, so the server's render fn sees `connecting` with no events
+// and must not reach `<Feed>`, which dereferences `events[0]`.
 //
 // This drives the REAL render fn (`renderActivityBar`) and the REAL `Feed`/
 // `ConnectingBar` it closes over through the REAL `LoaderRef.View` path
@@ -30,14 +28,12 @@ import { serverLoaders } from '../../../pages/demo/projects-shell.server.js';
 
 const MODULE_KEY = 'apps/site/src/components/demo/ActivityBar.ssr.test';
 
-// Never yields: a live loader is skipped on the server, and we assert the
-// pre-first-chunk frame, so the body is unused by this test.
+// Never runs: a server render does not start the generator.
 async function* activityStream(): AsyncGenerator<ActivityEvent, void, unknown> {
   return;
 }
 
 const activityLoader = makeLoaderRef<ActivityEvent>(activityStream, {
-  live: true,
   __moduleKey: MODULE_KEY,
 });
 
@@ -58,7 +54,7 @@ afterEach(() => {
 });
 
 describe('ActivityBar SSR (real .View path, connecting arm)', () => {
-  it('renders the connecting fallback on the server without dereferencing undefined stream data', () => {
+  it('renders the connecting fallback on the server without dereferencing undefined stream data', async () => {
     const App = () => (
       <LocationProvider>
         <RouteLocationsProvider moduleKey={MODULE_KEY} location={LOC}>
@@ -68,17 +64,14 @@ describe('ActivityBar SSR (real .View path, connecting arm)', () => {
     );
 
     env.current = 'server';
-    const container = document.createElement('div');
-    // The pre-migration `({ data }) => <Feed events={data} />` threw here
-    // (`events[0]` on undefined). The connecting arm must render the fallback.
-    expect(() => render(<App />, container)).not.toThrow();
-    expect(container.textContent).toContain('Listening for activity');
+    const app = new Hono();
+    app.get('/', (c) => renderPage(c, <App />));
+    const html = await (await app.request('/')).text();
+    expect(html).toContain('Listening for activity');
     // The connecting fallback carries no toggle button, which distinguishes it
     // from the Feed empty-state (that always renders the expand/collapse
     // control). Proves the connecting arm rendered, not a data-bearing Feed.
-    expect(container.querySelector('button')).toBeNull();
-
-    render(null, container);
+    expect(html).not.toContain('<button');
   });
 });
 
@@ -86,17 +79,12 @@ describe('ActivityBar SSR (real .View path, connecting arm)', () => {
 // layout's SUBTREE pattern via serverRoute('/demo/projects/*'), so its RPC
 // composes the layout node's own use chain (requireSession on the projects
 // node in routes.ts) from the declared pattern. The layout host supplies the
-// derived layout location to route-bound loaders consumed inside the layout,
-// and { live: true } keeps the stream off the SSR path.
+// derived layout location to route-bound loaders consumed inside the layout.
 describe('ActivityBar: activity loader route-binding contract', () => {
   it('is bound to the projects layout subtree', () => {
     expect(toInternalLoaderRef(serverLoaders.activity).__routeId).toBe(
       '/demo/projects/*'
     );
     expect(toInternalLoaderRef(serverLoaders.activity).__routeBound).toBe(true);
-  });
-
-  it('carries live: true so it is never SSR-pumped', () => {
-    expect(toInternalLoaderRef(serverLoaders.activity).live).toBe(true);
   });
 });

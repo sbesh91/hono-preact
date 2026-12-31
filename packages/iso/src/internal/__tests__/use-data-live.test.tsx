@@ -1,10 +1,13 @@
 // @vitest-environment happy-dom
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, waitFor, act, cleanup } from '@testing-library/preact';
 import { useComputed } from '@preact/signals';
 // A live loader test harness that lets the test push chunks. The exact harness
 // mirrors the existing streaming loader tests (loader-streaming.test.tsx);
 // reuse their chunk-driving helper for the underlying stream source.
+import { LocationProvider } from '@hono-preact/iso/internal/router';
+import { makeLoaderRef, type LoaderRef } from '../../define-loader.js';
+import { RouteLocationsProvider } from '../route-locations.js';
 import { makeLiveLoaderHarness } from './helpers/live-harness.js'; // create alongside, factoring the existing streaming test's driver
 
 afterEach(cleanup);
@@ -171,8 +174,8 @@ describe('live useData(initial, reduce)', () => {
   // produced. Presence is now gated on "has this generation folded any chunk"
   // (`index > 0`).
   //
-  // This drives the REAL host end to end. It could not, once: collect-mode used
-  // to route a cold connect failure to `errorFallback`, which unmounted the
+  // This drives the REAL host end to end. It could not, once: a boundary
+  // host used to route a cold connect failure to `errorFallback`, which unmounted the
   // `useData()` consumer before it could render anything, so the test reached
   // for `createCollectSignals` / `setCollectError` directly instead. Both
   // reasons are gone -- collect-mode surfaces stream failures in-view like
@@ -202,5 +205,94 @@ describe('live useData(initial, reduce)', () => {
 
     // `error:none`, never `error:0`: the caller's `initial` is not data.
     expect(screen.getByTestId('v').textContent).toBe('error:none');
+  });
+
+  it('folds through a client stub, whose function shape says nothing about streaming', async () => {
+    // The browser bundle holds a stub in place of the `.server` module. Only the
+    // response tells it that the loader streams.
+    const encoder = new TextEncoder();
+    let controller!: ReadableStreamDefaultController<Uint8Array>;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(
+            new ReadableStream<Uint8Array>({
+              start(c) {
+                controller = c;
+              },
+            }),
+            { headers: { 'Content-Type': 'text/event-stream' } }
+          )
+      )
+    );
+    const stub = makeLoaderRef(
+      async (): Promise<never> => {
+        throw new Error('a stub is never called');
+      },
+      { __moduleKey: 'stubbed-stream' }
+    ) as unknown as LoaderRef<number, true>;
+    function View() {
+      const total = stub.useData(0, (acc, n) => acc + n).value;
+      return (
+        <p data-testid="stub">
+          {total.status}:{String(total.data)}
+        </p>
+      );
+    }
+    render(
+      <LocationProvider>
+        <RouteLocationsProvider
+          moduleKey="stubbed-stream"
+          location={{ path: '/', pathParams: {}, searchParams: {} }}
+        >
+          <stub.Boundary>
+            <View />
+          </stub.Boundary>
+        </RouteLocationsProvider>
+      </LocationProvider>
+    );
+    expect(screen.getByTestId('stub').textContent).toBe('connecting:undefined');
+    await waitFor(() => expect(controller).toBeDefined());
+    controller.enqueue(encoder.encode('data: 2\n\ndata: 3\n\n'));
+    await waitFor(() =>
+      expect(screen.getByTestId('stub').textContent).toBe('open:5')
+    );
+  });
+
+  it('a consumer under two nested hosts reads the loader it names', async () => {
+    const outer = makeLiveLoaderHarness<number>();
+    const outerPush = outer.push;
+    function Both() {
+      const a = outer.loader.useData('', (acc, n) => `${acc}a${n}`).value;
+      return <p data-testid="outer">{String(a.data)}</p>;
+    }
+    // Rendering the outer host first pins its connection before the inner
+    // harness replaces the fetch stub.
+    const { rerender } = render(
+      <outer.Host>
+        <Both />
+      </outer.Host>
+    );
+    await act(async () => outerPush(1));
+    const inner = makeLiveLoaderHarness<number>();
+    function Inner() {
+      const b = inner.loader.useData('', (acc, n) => `${acc}b${n}`).value;
+      return <p data-testid="inner">{String(b.data)}</p>;
+    }
+    rerender(
+      <outer.Host>
+        <inner.Host>
+          <Both />
+          <Inner />
+        </inner.Host>
+      </outer.Host>
+    );
+    await act(async () => {
+      await inner.push(7);
+      await outerPush(2);
+    });
+    expect(screen.getByTestId('outer').textContent).toBe('a1a2');
+    expect(screen.getByTestId('inner').textContent).toBe('b7');
   });
 });

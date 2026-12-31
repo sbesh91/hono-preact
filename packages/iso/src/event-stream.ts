@@ -37,8 +37,7 @@ function warnQueueOverflowOnce(topic: string): void {
  *       for await (const e of eventStream(activityChannel.key(), signal)) {
  *         yield e;
  *       }
- *     },
- *     { live: true }
+ *     }
  *   ),
  * };
  * ```

@@ -105,7 +105,7 @@ async function* gen(): AsyncGenerator<number, void, unknown> {
   yield 1;
 }
 function _accumulatingNoFallback() {
-  const live = serverRoute().loader(gen, { live: true });
+  const live = serverRoute().loader(gen);
   live.View(
     () => null,
     // @ts-expect-error `fallback` is not accepted in accumulating .View() opts

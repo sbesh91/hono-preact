@@ -16,7 +16,6 @@ function _probes() {
   const route = serverRoute('/board/:projectId');
   const boardChannel = defineChannel('board/:projectId')<{ n: number }>();
 
-  // liveStream implies live: true; no explicit flag needed.
   const ref = route.loader(
     liveStream({
       topic: (_ctx) => boardChannel.key({ projectId: 'p1' }),

@@ -349,7 +349,7 @@ The clock starts at the first `timeout()` in the chain. Middleware listed after 
 
 During the first page load each loader has its own limit. Page guards and the render have none.
 
-The limit covers the wait for a result, not the life of a stream. Once a streaming loader or action returns its generator or `ReadableStream`, the limit no longer applies. During the first page load the document waits for a streaming loader's first value, so there the limit covers that value. To cap a whole stream, pass the work inside it a signal of its own:
+The limit covers the wait for a result, not the life of a stream. Once a streaming loader or action returns its generator or `ReadableStream`, the limit no longer applies. It does not cover a slow first value. To cap a whole stream, pass the work inside it a signal of its own:
 
 ```ts
 export const serverLoaders = {
@@ -362,19 +362,19 @@ export const serverLoaders = {
 
 ## Stream observers
 
-Streaming loaders and actions accept `defineStreamObserver` entries in the same `use` array. Observers are passive: they see lifecycle events but never short-circuit. The dispatcher fires `onStart` before the first chunk, `onChunk` for each chunk in order, `onEnd` once the stream completes, `onError` if it throws, and `onAbort` if the request signal aborts.
+Streaming loaders and actions accept `defineStreamObserver` entries in the same `use` array. Observers are passive: they see lifecycle events but never short-circuit. The dispatcher fires `onStart` before the first chunk, `onChunk` for each chunk in order, `onEnd` once the stream completes, `onError` if it throws, and `onAbort` if the request signal aborts. The server does not start a loader's stream while it renders a page, so observers fire only for the stream the browser opens.
 
 Failure isolation: if one observer's callback throws, the framework logs it and continues firing the remaining observers and the stream itself. Observers cannot break the stream.
 
 ### Callbacks
 
-| Callback  | Signature                           | Description                                                                                      |
-| --------- | ----------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `onStart` | `(ctx) => void`                     | The stream opened.                                                                               |
-| `onChunk` | `(ctx, chunk, index) => void`       | Each chunk, with its zero-based index.                                                           |
-| `onEnd`   | `(ctx, { chunks, result }) => void` | The stream completed.                                                                            |
-| `onError` | `(ctx, err, { chunks }) => void`    | The stream threw.                                                                                |
-| `onAbort` | `(ctx, { chunks }) => void`         | The client navigated away or aborted, or a server render ended the stream after its first value. |
+| Callback  | Signature                           | Description                            |
+| --------- | ----------------------------------- | -------------------------------------- |
+| `onStart` | `(ctx) => void`                     | The stream opened.                     |
+| `onChunk` | `(ctx, chunk, index) => void`       | Each chunk, with its zero-based index. |
+| `onEnd`   | `(ctx, { chunks, result }) => void` | The stream completed.                  |
+| `onError` | `(ctx, err, { chunks }) => void`    | The stream threw.                      |
+| `onAbort` | `(ctx, { chunks }) => void`         | The client navigated away or aborted.  |
 
 ```ts
 import { defineStreamObserver, serverRoute } from 'hono-preact';

@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import { setCookie } from 'hono/cookie';
 import type { Context } from 'hono';
 import type { RouteLocation } from '@hono-preact/iso/internal/router';
-import { serverRoute } from '@hono-preact/iso';
+import { defineServerMiddleware, serverRoute } from '@hono-preact/iso';
 import { Loader } from '@hono-preact/iso/internal';
 import { loadersHandler } from '../loaders-handler.js';
 import { renderPage } from '../render.js';
@@ -65,7 +65,7 @@ describe('V3 - loader can set a response cookie', () => {
       return (
         <html>
           <body>
-            <Loader mode={{ kind: 'single' }} loader={ref} location={loc}>
+            <Loader mode={{ kind: 'value' }} loader={ref} location={loc}>
               <div>ok</div>
             </Loader>
           </body>
@@ -92,89 +92,60 @@ describe('V3 - loader can set a response cookie', () => {
     }
   });
 
-  it('streaming SSR path: Set-Cookie written before the first yield survives', async () => {
-    // A streaming loader's body runs up to its first `yield` during prerender
-    // (runLoader pulls the first step before renderPage builds the response),
-    // so a cookie set before that yield is still recoverable. The streaming
-    // branch routes the response through `c.body()` so Hono merges the
-    // prepared headers, just as the non-streaming branch does via `c.html()`.
-    const ref = serverRoute().loader(async function* (ctx) {
+  it("a streaming loader's `use` can set a cookie on the page and on the stream", async () => {
+    const rotate = defineServerMiddleware<'loader'>(async (ctx, next) => {
       setCookie(ctx.c, 'rotated-stream', 'stream-value');
-      yield { progress: 50 };
-      yield { progress: 100 };
+      await next();
     });
-
+    async function* progress() {
+      yield { progress: 50 };
+    }
+    const ref = serverRoute().loader(progress, { use: [rotate] });
     const loc: RouteLocation = {
       path: '/x',
-      url: 'http://localhost/x',
       searchParams: {},
       pathParams: {},
-    } as unknown as RouteLocation;
-
-    function Page() {
-      return (
+    };
+    const app = new Hono();
+    app.post(
+      '/__loaders',
+      loadersHandler(
+        {
+          './x.server.ts': {
+            __moduleKey: 'x',
+            serverLoaders: { default: ref },
+          },
+        },
+        { resolvePageUse: async () => [] }
+      )
+    );
+    app.get('*', (c) =>
+      renderPage(
+        c,
         <html>
           <body>
-            <Loader mode={{ kind: 'single' }} loader={ref} location={loc}>
+            <Loader mode={{ kind: 'value' }} loader={ref} location={loc}>
               <div>ok</div>
             </Loader>
           </body>
         </html>
-      );
-    }
+      )
+    );
 
-    const app = new Hono();
-    app.get('*', (c) => renderPage(c, <Page />));
+    const page = await app.request('http://localhost/x');
+    expect(page.headers.get('set-cookie')).toContain(
+      'rotated-stream=stream-value'
+    );
 
-    const res = await app.request('http://localhost/x');
-
-    // Verify this is the streaming path.
-    const contentType = res.headers.get('content-type') ?? '';
-    const transferEncoding = res.headers.get('transfer-encoding') ?? '';
-    const isStreaming =
-      contentType.includes('text/html') &&
-      (transferEncoding.includes('chunked') || res.body !== null);
-    expect(isStreaming).toBe(true);
-
-    const setCookieHeader = res.headers.get('set-cookie');
-    expect(setCookieHeader).toContain('rotated-stream=stream-value');
-  });
-
-  it('streaming SSR path: Set-Cookie written after a yield is dropped', async () => {
-    // The inherent constraint: once the streaming response is committed, the
-    // pump advances generators with the headers already sent. A cookie set
-    // between yields never reaches the response. Rotate sessions from an
-    // action (or before the first yield) when the page streams.
-    const ref = serverRoute().loader(async function* (ctx) {
-      yield { progress: 50 };
-      setCookie(ctx.c, 'too-late', 'nope');
-      yield { progress: 100 };
+    const stream = await app.request('http://localhost/__loaders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ module: 'x', loader: 'default', location: loc }),
     });
-
-    const loc: RouteLocation = {
-      path: '/x',
-      url: 'http://localhost/x',
-      searchParams: {},
-      pathParams: {},
-    } as unknown as RouteLocation;
-
-    function Page() {
-      return (
-        <html>
-          <body>
-            <Loader mode={{ kind: 'single' }} loader={ref} location={loc}>
-              <div>ok</div>
-            </Loader>
-          </body>
-        </html>
-      );
-    }
-
-    const app = new Hono();
-    app.get('*', (c) => renderPage(c, <Page />));
-
-    const res = await app.request('http://localhost/x');
-
-    expect(res.headers.get('set-cookie')).toBeNull();
+    expect(stream.headers.get('content-type')).toContain('text/event-stream');
+    expect(stream.headers.get('set-cookie')).toContain(
+      'rotated-stream=stream-value'
+    );
+    expect(await stream.text()).toContain('"progress":50');
   });
 });

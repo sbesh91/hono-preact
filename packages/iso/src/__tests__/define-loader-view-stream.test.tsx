@@ -66,7 +66,6 @@ describe('loader.View (accumulating / streaming form)', () => {
       },
       {
         __moduleKey: 'test-view-stream',
-        live: true,
       }
     );
     const Feed = ref.View<number[]>(
@@ -112,7 +111,6 @@ describe('loader.View (accumulating / streaming form)', () => {
       },
       {
         __moduleKey: 'test-view-reload',
-        live: true,
       }
     );
     const Feed = ref.View<number[]>(
@@ -167,7 +165,7 @@ describe('loader.View (accumulating / streaming form)', () => {
   });
 
   it('reload() reconnect projects connecting BEFORE the next chunk arrives', async () => {
-    // Finding 1: a live reload surfaces data = accumulate.initial ([]) together
+    // Finding 1: a live reload surfaces data = `initial` ([]) together
     // with status 'connecting'. The render fn must observe `connecting`
     // (mirroring a fresh mount), not `open` with the empty seed. Hold the
     // reload's fetch pending so the reconnect stays in the connecting window for
@@ -189,7 +187,6 @@ describe('loader.View (accumulating / streaming form)', () => {
       },
       {
         __moduleKey: 'test-view-reload-connecting',
-        live: true,
       }
     );
     const Feed = ref.View<number[]>(
@@ -270,7 +267,6 @@ describe('loader.View (accumulating / streaming form)', () => {
       },
       {
         __moduleKey: 'test-view-queued-reload',
-        live: true,
       }
     );
 

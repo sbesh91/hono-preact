@@ -41,9 +41,13 @@ describe('loader middleware runs around the loader fn (SSR-inline path)', () => 
         runLoader(
           ref,
           { path: '/', pathParams: {}, searchParams: {} } as never,
-          'test-id',
           new AbortController().signal,
-          { onChunk: () => {}, onError: () => {}, onEnd: () => {} }
+          {
+            onStream: () => {},
+            onChunk: () => {},
+            onError: () => {},
+            onEnd: () => {},
+          }
         ),
       { honoContext: fakeC }
     );
@@ -70,9 +74,13 @@ describe('loader middleware runs around the loader fn (SSR-inline path)', () => 
           runLoader(
             ref,
             { path: '/', pathParams: {}, searchParams: {} } as never,
-            'test-id',
             new AbortController().signal,
-            { onChunk: () => {}, onError: () => {}, onEnd: () => {} }
+            {
+              onStream: () => {},
+              onChunk: () => {},
+              onError: () => {},
+              onEnd: () => {},
+            }
           ),
         { honoContext: fakeC }
       )

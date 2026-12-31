@@ -3,11 +3,11 @@
 // `useMemo`/`useCallback`s are built once. It memoizes on `[kind, initial,
 // reduce]`, and a host authored the natural way
 //
-//     <loader.Boundary accumulate={{ initial: [], reduce: (a, c) => [...a, c] }} />
+//     loader.View(render, { initial: [], reduce: (a, c) => [...a, c] })
 //
 // hands it a fresh `initial` and `reduce` on every render, so the memo misses
 // every time and the mode identity churns. The existing guard test hoists its
-// `accumulate` to module scope, which is what let this go unnoticed.
+// reducer to module scope, which is what let this go unnoticed.
 //
 // The consequence that matters is `foldGuard`: it is `useMemo(..., [mode])` and
 // captures a fingerprint of `initial` at construction, so rebuilding it mid
@@ -19,13 +19,12 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { render, cleanup, waitFor } from '@testing-library/preact';
 
 import { useLoaderRunner } from '../internal/use-loader-runner.js';
-import { resolveLoaderMode } from '../internal/loader-mode.js';
 
 afterEach(cleanup);
 
 const LOC = { path: '/', params: {}, search: '' } as never;
 
-describe('a fold host whose `accumulate` is authored inline', () => {
+describe('a fold host whose reducer is authored inline', () => {
   it('still rejects a reducer that mutates `initial`, past the first chunk', async () => {
     // Streams several chunks, so the guard has to survive the re-renders the
     // chunks themselves cause.
@@ -43,16 +42,16 @@ describe('a fold host whose `accumulate` is authored inline', () => {
         ref as never,
         LOC,
         'inline-acc-mutating',
-        resolveLoaderMode(
-          {
+        {
+          kind: 'fold',
+          ...{
             initial: [] as unknown,
             reduce: (acc: unknown, chunk: unknown) => {
               (acc as number[]).push(chunk as number);
               return acc;
             },
           },
-          true
-        )
+        }
       );
       return null;
     }
@@ -89,16 +88,16 @@ describe('a fold host whose inline `reduce` closes over changing props', () => {
         ref as never,
         LOC,
         'inline-acc-latest',
-        resolveLoaderMode(
-          {
+        {
+          kind: 'fold',
+          ...{
             initial: [] as unknown,
             reduce: (acc: unknown, chunk: unknown) => [
               ...(acc as number[]),
               (chunk as number) * mult,
             ],
           },
-          true
-        )
+        }
       );
       return null;
     }

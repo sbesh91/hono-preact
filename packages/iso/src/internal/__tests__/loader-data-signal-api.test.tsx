@@ -32,7 +32,7 @@ describe('useData (always-on signal cell)', () => {
     }
 
     render(
-      <Loader mode={{ kind: 'single' }} loader={loader} location={loc}>
+      <Loader mode={{ kind: 'value' }} loader={loader} location={loc}>
         <View />
       </Loader>
     );
