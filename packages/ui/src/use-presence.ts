@@ -36,6 +36,8 @@ const NO_ANIMATION_FALLBACK_MS = 250;
 const TIMEOUT_SLACK_MS = 100;
 // How long to wait for running animations that report no usable end time.
 const UNKNOWN_LENGTH_TIMEOUT_MS = 3000;
+// setTimeout stores its delay in 32 bits; a longer one wraps and can fire at once.
+const MAX_TIMER_MS = 2 ** 31 - 1;
 
 function prefersReducedMotion(): boolean {
   return (
@@ -45,14 +47,29 @@ function prefersReducedMotion(): boolean {
   );
 }
 
+// Whether an animation belongs to the exit, so the close waits for it. Anything
+// already running when the close began is decoration (a spinner, a countdown
+// bar), and an infinite or paused one never finishes. A null startTime means it
+// has not started yet; a non-number one follows scrolling, not time.
+function isExit(animation: Animation, closedAt: CSSNumberish | null): boolean {
+  if (animation.effect?.getComputedTiming().iterations === Infinity)
+    return false;
+  if (animation.playState === 'paused') return false;
+  const { startTime } = animation;
+  if (startTime === null) return true;
+  if (typeof startTime !== 'number') return false;
+  return typeof closedAt !== 'number' || startTime >= closedAt;
+}
+
 // How long to wait before finalizing without the given animations: the longest
-// end time + slack. Only finite end times count, since setTimeout(Infinity)
-// fires at once.
+// end time a timer can hold + slack.
 function exitTimeout(animations: Animation[]): number {
   let max = 0;
   for (const a of animations) {
     const end = a.effect?.getComputedTiming().endTime;
-    if (typeof end === 'number' && Number.isFinite(end) && end > max) max = end;
+    if (typeof end !== 'number' || end + TIMEOUT_SLACK_MS > MAX_TIMER_MS)
+      continue;
+    if (end > max) max = end;
   }
   return max > 0 ? max + TIMEOUT_SLACK_MS : UNKNOWN_LENGTH_TIMEOUT_MS;
 }
@@ -70,6 +87,8 @@ export function usePresence(
   const nodeRef = useRef<Element | null>(null);
   const prevPresent = useRef(present);
   const genRef = useRef(0);
+  // Animation clock reading when the close began.
+  const closedAtRef = useRef<CSSNumberish | null>(null);
 
   // Keep the latest callback without re-running the exit effect.
   const onExitCompleteRef = useRef(onExitComplete);
@@ -85,6 +104,8 @@ export function usePresence(
     if (present === prevPresent.current) return;
     prevPresent.current = present;
     genRef.current++;
+    // happy-dom and other DOM stand-ins have no timeline.
+    closedAtRef.current = document.timeline?.currentTime ?? null;
     setStatus(present ? 'open' : 'closing');
   }, [present]);
 
@@ -98,8 +119,8 @@ export function usePresence(
   // transitionrun/animationstart listeners attached and collect each animation
   // as it starts (they bubble up from the child), so staggered or
   // different-duration exits are all awaited. We finalize when every tracked
-  // animation has settled, fall back to finalizing if none ever starts, and cap
-  // the total wait as a stuck-animation safety net.
+  // animation has settled, fall back to finalizing if none ever starts, and give
+  // up on a stuck one after exitTimeout.
   //
   // Locals: track() collects newly-started exit animations; onSettled finalizes
   // once all tracked ones end; finalize is the single-fire, generation-guarded
@@ -153,7 +174,7 @@ export function usePresence(
     const track = () => {
       const active = node
         .getAnimations({ subtree: true })
-        .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity);
+        .filter((a) => isExit(a, closedAtRef.current));
       for (const a of active) {
         if (tracked.has(a)) continue;
         tracked.add(a);
@@ -162,7 +183,7 @@ export function usePresence(
       }
       if (tracked.size > 0) {
         // An exit animation is running: drop the no-animation fallback and
-        // (re)arm the safety cap to cover the longest tracked animation.
+        // (re)arm the timeout to cover the longest tracked animation.
         if (fallbackTimer !== undefined) {
           clearTimeout(fallbackTimer);
           fallbackTimer = undefined;

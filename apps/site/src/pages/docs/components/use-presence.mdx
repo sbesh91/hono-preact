@@ -107,7 +107,7 @@ own ref via [mergeRefs](/docs/components/merge-refs). Drive `data-state` from
 `[data-state="closed"]` rule styles the exit), or equivalently from your own
 open flag; the library's own components do the latter. It reads
 `Element.getAnimations({ subtree: true })` after a forced reflow, waits for every
-exit animation to finish, and short-circuits under `prefers-reduced-motion`. An
+animation that starts with the close to finish, and short-circuits under `prefers-reduced-motion`. An
 animation that gets stuck is given up on shortly after its own end time, or
 after 3 seconds if the browser reports none. There is no exit on first mount or
 during SSR.
@@ -153,5 +153,6 @@ child whose `data-state` flips a render-tick later still animates.
 
 **Exit animations must be finite.** An `animation-iteration-count: infinite`
 exit is ignored (it would never resolve, blocking teardown), so the element
-finalizes as if there were no exit, use a finite count with `forwards`. Entry
-animations may loop freely; only the closing animation is awaited.
+finalizes as if there were no exit, use a finite count with `forwards`. Only
+animations that start with the close are awaited: a spinner or a countdown bar
+already running inside the element, or a paused animation, never holds it open.

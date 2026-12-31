@@ -23,12 +23,16 @@ can be raised on the hook, but not on the components that use it.
 
 ### How long an exit may take
 
-`usePresence` waits for the exit animations to finish. A timer closes anyway if
-one never reports that it finished:
+`usePresence` waits for the exit animations to finish. An exit animation is one
+inside the element that starts when the close begins or later. An animation that
+was already running, is paused, repeats forever or follows scrolling is
+decoration and is not waited for.
 
-- The timer is the longest finite end time the browser reports, plus 100 ms.
-- When no animation reports a finite end time above zero, the timer is 3000 ms.
-  This includes an infinite duration, which `setTimeout` would treat as 0.
+A timer closes anyway if an exit animation never reports that it finished:
+
+- The timer is the longest end time the browser reports, plus 100 ms.
+- When no animation reports an end time above zero that `setTimeout` can hold
+  (about 24 days), the timer is 3000 ms.
 
 This applies to every component built on `usePresence`. An app that wants a
 shorter exit shortens its CSS animation.

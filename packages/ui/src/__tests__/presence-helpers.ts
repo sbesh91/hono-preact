@@ -7,10 +7,17 @@ export interface FakeAnimation {
   resolve: () => void;
   reject: (reason?: unknown) => void;
   effect: { getComputedTiming: () => { endTime: number; iterations: number } };
+  startTime: number | null;
+  playState: AnimationPlayState;
 }
 
 export function makeAnimation(
-  opts: { endTime?: number; iterations?: number } = {}
+  opts: {
+    endTime?: number;
+    iterations?: number;
+    startTime?: number | null;
+    playState?: AnimationPlayState;
+  } = {}
 ): FakeAnimation {
   let resolve!: () => void;
   let reject!: (reason?: unknown) => void;
@@ -25,6 +32,9 @@ export function makeAnimation(
     finished,
     resolve,
     reject,
+    // null: just created, not started yet, as an exit is on the first read.
+    startTime: opts.startTime ?? null,
+    playState: opts.playState ?? 'running',
     effect: {
       getComputedTiming: () => ({
         endTime: opts.endTime ?? 200,
@@ -46,6 +56,18 @@ export function installGetAnimations(animations: FakeAnimation[]): () => void {
   });
   return () => {
     Reflect.deleteProperty(Element.prototype, 'getAnimations');
+  };
+}
+
+// happy-dom has no document.timeline either. Pins its clock, which startTime is
+// measured on. Returns a restore() to remove it.
+export function installTimeline(currentTime: number): () => void {
+  Object.defineProperty(document, 'timeline', {
+    value: { currentTime },
+    configurable: true,
+  });
+  return () => {
+    Reflect.deleteProperty(document, 'timeline');
   };
 }
 
