@@ -233,6 +233,12 @@ describe.each(CELLS)('packed-package smoke: $adapter app, $pm', (cell) => {
       await expectBootGraphLoads(port, 2);
     });
 
+    // The manifest is a build output; reading it in dev can only fail.
+    it('does not look for the preload manifest', async () => {
+      await fetch(`http://localhost:${port}/`);
+      expect(server.output()).not.toContain('preload manifest');
+    });
+
     // A first-visit discovery re-optimize reloads a page that is already
     // running the previous bundle; the browser then holds two
     // `@preact/signals` copies and hydration throws `reading '__$f'`. The boot

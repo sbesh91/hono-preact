@@ -33,7 +33,9 @@ describe('cloudflareAdapter', () => {
 
   it('wrapEntry installs the ASSETS-backed preload-closure reader', () => {
     const tail = cloudflareAdapter().wrapEntry(ctx);
-    expect(tail).toContain('installPreloadModules');
+    expect(tail).toContain(
+      'if (import.meta.env.PROD) installPreloadModules(makeAssetsPreloadReader());'
+    );
     expect(tail).toContain('makeAssetsPreloadReader');
   });
 

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { makeAssetsPreloadReader } from '../preload-reader.js';
 import { runWithRealtimeRuntime, type RealtimeRuntime } from '../cf-pubsub.js';
 
@@ -17,21 +17,6 @@ async function runReader(runtime: RealtimeRuntime): Promise<unknown> {
   const reader = makeAssetsPreloadReader();
   return runWithRealtimeRuntime(runtime.env, runtime.ctx, () => reader());
 }
-
-// import.meta.env.PROD is a real, mutable property under vitest (Vite's
-// define replacement produces a plain object here, not a frozen one); each
-// PROD-gating test restores it so the default (false, matching `vite dev`)
-// doesn't leak across tests.
-//
-// `ImportMetaEnv` (src/types.d.ts) declares the flags `readonly` because
-// production code only ever reads them. Binding one mutable view here is what
-// lets the tests flip the gate without a cast at each write site; `readonly`
-// does not affect assignability, so this needs no cast at all.
-const env: { PROD: boolean } = import.meta.env;
-
-afterEach(() => {
-  env.PROD = false;
-});
 
 describe('makeAssetsPreloadReader', () => {
   it('resolves the parsed JSON body on a successful fetch', async () => {
@@ -52,7 +37,7 @@ describe('makeAssetsPreloadReader', () => {
     await expect(runReader(runtime)).resolves.toEqual({});
   });
 
-  it('degrades to {} on a 404 (no manifest exists, e.g. wrangler dev or nothing deployed yet)', async () => {
+  it('degrades to {} on a 404 (no manifest exists, e.g. nothing deployed yet)', async () => {
     const runtime = runtimeWith(
       fakeAssets(async () => new Response(null, { status: 404 }))
     );
@@ -83,20 +68,7 @@ describe('makeAssetsPreloadReader', () => {
   });
 
   describe('absence observability (the reader itself warns; transport failures are warned by resolvePreloadManifest instead)', () => {
-    it('stays silent in dev (import.meta.env.PROD false, matching wrangler dev)', async () => {
-      env.PROD = false;
-      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-      try {
-        const runtime = runtimeWith(undefined);
-        await runReader(runtime);
-        expect(warn).not.toHaveBeenCalled();
-      } finally {
-        warn.mockRestore();
-      }
-    });
-
-    it('warns once per failure mode in prod: no binding', async () => {
-      env.PROD = true;
+    it('warns once per failure mode: no binding', async () => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       try {
         await runReader(runtimeWith(undefined));
@@ -107,8 +79,7 @@ describe('makeAssetsPreloadReader', () => {
       }
     });
 
-    it('warns once in prod: a 404 (no manifest)', async () => {
-      env.PROD = true;
+    it('warns once: a 404 (no manifest)', async () => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       try {
         await runReader(
@@ -123,8 +94,7 @@ describe('makeAssetsPreloadReader', () => {
       }
     });
 
-    it('does not warn in prod on a successful read', async () => {
-      env.PROD = true;
+    it('does not warn on a successful read', async () => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       try {
         await runReader(
@@ -137,7 +107,6 @@ describe('makeAssetsPreloadReader', () => {
     });
 
     it('does not warn locally on a transport failure; the reader only throws', async () => {
-      env.PROD = true;
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       try {
         await expect(
