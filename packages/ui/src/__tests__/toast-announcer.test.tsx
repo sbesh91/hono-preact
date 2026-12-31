@@ -65,7 +65,6 @@ describe('announcementText', () => {
       duration: 4000,
       important: false,
       dismissed: false,
-      createdAt: 0,
     });
     expect(result).toBe('Saved');
   });
@@ -79,7 +78,6 @@ describe('announcementText', () => {
       duration: 4000,
       important: false,
       dismissed: false,
-      createdAt: 0,
     });
     expect(result).toBe('Saved All good');
   });
@@ -92,7 +90,6 @@ describe('announcementText', () => {
       duration: 4000,
       important: false,
       dismissed: false,
-      createdAt: 0,
     });
     expect(result).toBe('');
   });

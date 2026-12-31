@@ -27,6 +27,7 @@ import {
   useStableOnValuesChange,
   OPTION_SELECTOR,
   type SelectionProps,
+  type UseListboxSelectionOptions,
 } from '../listbox/selection.js';
 import { useFormReset } from '../use-form-reset.js';
 import { SelectContext, useSelectContext } from './context.js';
@@ -47,10 +48,8 @@ export interface SelectRootOwnProps {
 // shape: single mode deals in `Value | null`, multiple mode in arrays.
 // `Value extends {}` keeps null out of Value so null-as-empty is unambiguous.
 export type SelectRootProps<Value extends {} = string> = SelectRootOwnProps &
-  SelectionProps<Value> & {
-    isValueEqual?: (a: Value, b: Value) => boolean;
-    serializeValue?: (value: Value) => string;
-  };
+  SelectionProps<Value> &
+  Pick<UseListboxSelectionOptions<Value>, 'isValueEqual' | 'serializeValue'>;
 
 export function SelectRoot<Value extends {} = string>(
   props: SelectRootProps<Value>

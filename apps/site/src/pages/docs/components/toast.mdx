@@ -262,6 +262,26 @@ to the region. `Toaster` always sets `popover`, `role`, and `tabIndex` itself.
 | `toast`  | `ToastRecord` | required  | The record from the render prop. |
 | `render` | `RenderProp`  | undefined | Replace the rendered element.    |
 
+### `ToastRecord`
+
+What the `Toaster` render prop, `onDismiss`, and `onAutoClose` receive.
+
+| Field         | Type                              | Description                                                                                           |
+| ------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `id`          | `string \| number`                | The id `toast(...)` returned.                                                                         |
+| `type`        | `ToastType`                       | `default`, `success`, `error`, `info`, `warning`, `loading`, or `custom`.                             |
+| `title`       | `ComponentChildren`               | The message. Unset for `toast.custom`.                                                                |
+| `description` | `ComponentChildren`               | From `opts`.                                                                                          |
+| `jsx`         | `(id: string \| number) => VNode` | The function given to `toast.custom`. `Toast.Root` renders its result in place of its children.       |
+| `duration`    | `number`                          | Milliseconds before auto-dismiss; `Infinity` is sticky.                                               |
+| `important`   | `boolean`                         | Announced assertively.                                                                                |
+| `dismissed`   | `boolean`                         | `true` while the exit animation plays. Use it to stop work in the toast body, such as a progress bar. |
+| `action`      | `ToastActionData`                 | From `opts`.                                                                                          |
+| `onDismiss`   | `(toast: ToastRecord) => void`    | From `opts`.                                                                                          |
+| `onAutoClose` | `(toast: ToastRecord) => void`    | From `opts`.                                                                                          |
+
+### Parts
+
 `Toast.Title`, `Toast.Description`, `Toast.Action`, and `Toast.Close` each accept
 the standard `render` prop and read the active toast from context; `Description`
 and `Action` render nothing when the record has no description / action.

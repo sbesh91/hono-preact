@@ -42,14 +42,15 @@ export interface ToastRecord {
   type: ToastType;
   title?: ComponentChildren;
   description?: ComponentChildren;
-  jsx?: (id: string | number) => VNode; // toast.custom render fn
+  /** The function given to `toast.custom`. `Toast.Root` renders its result. */
+  jsx?: (id: string | number) => VNode;
   duration: number;
   important: boolean;
+  /** True once dismissed, while the exit animation plays. */
   dismissed: boolean;
   action?: ToastAction;
   onDismiss?: (toast: ToastRecord) => void;
   onAutoClose?: (toast: ToastRecord) => void;
-  createdAt: number;
 }
 
 // What add() accepts: any record field plus an optional id.
@@ -100,7 +101,6 @@ export class ToastStore {
       action: input.action,
       onDismiss: input.onDismiss,
       onAutoClose: input.onAutoClose,
-      createdAt: Date.now(),
     };
     this.toasts = [record, ...this.toasts];
     this.emit();

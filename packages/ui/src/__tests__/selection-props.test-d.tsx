@@ -52,6 +52,39 @@ describe('SelectionProps discrimination', () => {
     });
   });
 
+  it('types the value callbacks from the value alone on both Roots', () => {
+    void (
+      <SelectRoot
+        value={{ id: 1 }}
+        isValueEqual={(a, b) => {
+          expectTypeOf(a).toEqualTypeOf<{ id: number }>();
+          return a.id === b.id;
+        }}
+        serializeValue={(v) => {
+          expectTypeOf(v).toEqualTypeOf<{ id: number }>();
+          return String(v.id);
+        }}
+      />
+    );
+    void (
+      <ComboboxRoot
+        value={{ id: 1 }}
+        isValueEqual={(a, b) => {
+          expectTypeOf(a).toEqualTypeOf<{ id: number }>();
+          return a.id === b.id;
+        }}
+        serializeValue={(v) => {
+          expectTypeOf(v).toEqualTypeOf<{ id: number }>();
+          return String(v.id);
+        }}
+        itemToString={(v) => {
+          expectTypeOf(v).toEqualTypeOf<{ id: number }>();
+          return String(v.id);
+        }}
+      />
+    );
+  });
+
   it('rejects shape mismatches across the discriminant', () => {
     // @ts-expect-error multiple:true requires an array value, not a scalar
     h(SelectRoot<string>, { multiple: true, value: 'a' });
