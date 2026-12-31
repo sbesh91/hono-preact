@@ -9,11 +9,11 @@
         "seo": 100
       },
       "metrics": {
-        "lcp": 1683,
+        "lcp": 1677,
         "tbt": 0,
         "cls": 0
       },
-      "reportUrl": "https://storage.googleapis.com/lighthouse-infrastructure.appspot.com/reports/1798733872712-43439.report.html"
+      "reportUrl": "https://storage.googleapis.com/lighthouse-infrastructure.appspot.com/reports/1798734349780-72862.report.html"
     },
     "/docs/quick-start": {
       "scores": {
@@ -23,11 +23,11 @@
         "seo": 90
       },
       "metrics": {
-        "lcp": 2173,
-        "tbt": 20,
+        "lcp": 2165,
+        "tbt": 7,
         "cls": 0
       },
-      "reportUrl": "https://storage.googleapis.com/lighthouse-infrastructure.appspot.com/reports/1798733873291-39502.report.html"
+      "reportUrl": "https://storage.googleapis.com/lighthouse-infrastructure.appspot.com/reports/1798734350059-47644.report.html"
     },
     "/demo": {
       "scores": {
@@ -37,11 +37,11 @@
         "seo": 100
       },
       "metrics": {
-        "lcp": 2004,
+        "lcp": 1850,
         "tbt": 0,
         "cls": 0
       },
-      "reportUrl": "https://storage.googleapis.com/lighthouse-infrastructure.appspot.com/reports/1798733873781-18539.report.html"
+      "reportUrl": "https://storage.googleapis.com/lighthouse-infrastructure.appspot.com/reports/1798734350438-40951.report.html"
     }
   }
 }
