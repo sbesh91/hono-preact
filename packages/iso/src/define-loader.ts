@@ -317,7 +317,7 @@ export interface InternalLoaderRef<
    * Per-loader middleware and (for streaming loaders) stream observers,
    * exactly as authored in the loader's `use` option. The handler-side
    * dispatcher calls `partitionUse(ref.use)` to split middleware from
-   * observers; both partitions flow through the SSR/RPC streaming pump.
+   * observers; the observers watch the stream the browser opens.
    * Typed as the union the partitioner accepts so the contract is
    * advertised at the consumer rather than hidden behind `unknown`.
    */

@@ -29,8 +29,8 @@ import { createCollectSignals } from './loader-signal.js';
 export { serializeLocationForCache } from './cache-key.js';
 
 // What `useData(initial, reduce)` reads during a server render: `connecting`
-// with an empty log, since the browser opens the stream. Never mutated, so one
-// instance is safe to share across every request.
+// with an empty log, since the browser opens the stream. Nothing writes to its
+// run, so one instance is safe to share across every request.
 const SSR_SIGNALS = createCollectSignals();
 
 // A route-independent loader runs with no location. Its zero-value location is

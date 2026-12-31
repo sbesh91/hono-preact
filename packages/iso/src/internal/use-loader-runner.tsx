@@ -456,7 +456,7 @@ export function useLoaderRunner<T>(
     reload,
     reloading,
     // Non-null here: every branch above assigns `session.reader` before
-    // this point (preload/cache stub, live-on-server stub, or wrapPromise).
+    // this point.
     reader: session.reader,
     collect: collectRef.current ?? undefined,
   };

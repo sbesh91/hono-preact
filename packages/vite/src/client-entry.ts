@@ -44,8 +44,8 @@ export function generateClientEntrySource(
     `\n` +
     // bootClient() installs the client runtime services (history shim,
     // nav-transition scheduler for view transitions) before
-    // hydrate, so the very first navigation already has direction tracking,
-    // transitions, and live-loader stream wiring.
+    // hydrate, so the very first navigation already has direction tracking and
+    // transitions.
     `bootClient();\n` +
     `\n` +
     // The matched route's layout and page modules load before hydrate, so
