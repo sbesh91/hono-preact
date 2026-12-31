@@ -32,7 +32,6 @@ describe('hono-preact root export (iso runtime)', () => {
     // Iso runtime exports added by Spec C
     expect(typeof m.useActionResult).toBe('function');
     expect(typeof m.useFormStatus).toBe('function');
-    expect(m.ActionResultContext).toBeTruthy();
   });
 
   it('surfaces the outcome predicates at the root', async () => {
@@ -41,6 +40,16 @@ describe('hono-preact root export (iso runtime)', () => {
     expect(typeof m.isRedirect).toBe('function');
     expect(typeof m.isDeny).toBe('function');
     expect(typeof m.isRender).toBe('function');
+    expect(typeof m.isTimeout).toBe('function');
+  });
+
+  it.each([
+    'ActionResultContext',
+    'isBrowser',
+    'skipNextNavTransition',
+    'timeoutOutcome',
+  ])('does NOT surface framework plumbing at the root: %s', async (name) => {
+    expect(await import('hono-preact')).not.toHaveProperty(name);
   });
 
   it('does NOT surface server-only symbols at the root', async () => {

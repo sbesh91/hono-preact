@@ -173,7 +173,16 @@ Returns a `ServerCaller` with a `call` method that accepts the same arguments as
 type CallResult<T> = { ok: true; value: T } | { ok: false; outcome: Outcome };
 ```
 
-Narrow on `ok` to access `value` or inspect `outcome`. The `outcome` type is `Outcome` (one of `redirect | deny | timeout | render`). Re-throw it to propagate to the outer handler, or inspect `outcome.__outcome` to handle specific cases.
+Narrow on `ok` to access `value` or inspect `outcome`. The `outcome` type is `Outcome` (one of `redirect | deny | timeout | render`). Re-throw it to propagate to the outer handler, or narrow it with `isRedirect`, `isDeny` or `isTimeout` to handle a specific case:
+
+```ts
+import { isTimeout } from 'hono-preact';
+
+const reviews = await ctx.call(reviewsLoader);
+if (reviews.ok) return { movie, reviews: reviews.value };
+if (isTimeout(reviews.outcome)) return { movie, reviews: [] };
+throw reviews.outcome;
+```
 
 ### `CallLoaderLocation`
 

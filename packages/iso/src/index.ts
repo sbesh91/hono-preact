@@ -103,10 +103,6 @@ export { getValidationIssues } from './get-validation-issues.js';
 export type { ValidationIssue } from './validate.js';
 export { LoaderValidationError } from './loader-validation-error.js';
 export { LoaderDenyError } from './loader-deny-error.js';
-export {
-  ActionResultContext,
-  type ActionResultContextValue,
-} from './action-result-context.js';
 export { useFormStatus, type FormStatus } from './use-form-status.js';
 export {
   useFieldErrors,
@@ -185,7 +181,6 @@ export type { RouteUseElement } from './internal/use-types.js';
 export {
   redirect,
   deny,
-  timeoutOutcome,
   isOutcome,
   isRedirect,
   isDeny,
@@ -211,7 +206,6 @@ export { Show, type ShowProps } from './show.js';
 // Utilities.
 export { prefetch } from './prefetch.js';
 export { usePrefetch } from './use-prefetch.js';
-export { isBrowser } from './is-browser.js';
 
 // Client entry primitives (item 4 of v0.1).
 export { Head } from './head.js';
@@ -276,7 +270,6 @@ export {
   type ViewTransitionLifecycle,
   type ViewTransitionPhaseCallback,
 } from './view-transition-lifecycle.js';
-export { skipNextNavTransition } from './internal/route-change.js';
 export type {
   ViewTransitionEvent,
   NavDirection,
