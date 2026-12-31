@@ -1,6 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
-import { Page, defineServerMiddleware, redirect, deny } from '@hono-preact/iso';
+import {
+  ErrorBoundary,
+  defineServerMiddleware,
+  redirect,
+  deny,
+} from '@hono-preact/iso';
 import { PageMiddlewareHost } from '@hono-preact/iso/internal';
 import type { RouteLocation } from '@hono-preact/iso/internal/router';
 import { renderPage } from '../render.js';
@@ -79,14 +84,14 @@ describe('renderPage installs HonoRequestContext.Provider', () => {
   // B6: deny() thrown by a page-scope server middleware during SSR must
   // produce an HTTP error response (not an HTML fallback). The path goes:
   // dispatchServer returns { kind: 'outcome', outcome: deny(...) }, the
-  // HostConsumer rethrows the outcome, RouteBoundary's ErrorBoundary must
+  // HostConsumer rethrows the outcome, ErrorBoundary must
   // detect isOutcome and rethrow (rather than coercing to new Error and
   // rendering errorFallback), and renderPage's outer catch translates to
   // a status-coded text response.
   //
-  // <Page> is in the tree to supply RouteBoundary; an explicit
+  // <ErrorBoundary> is in the tree as it is around every page; an explicit
   // <PageMiddlewareHost> is nested inside it to run the gate middleware.
-  // Without the RouteBoundary rethrow the deny outcome would be coerced
+  // Without that rethrow the deny outcome would be coerced
   // to `new Error('[object Object]')` by getDerivedStateFromError, the
   // boundary would render its null errorFallback, and the response would
   // arrive as 200 with empty body instead of 403 with the deny message.
@@ -98,11 +103,11 @@ describe('renderPage installs HonoRequestContext.Provider', () => {
     const Layout = () => (
       <html>
         <body>
-          <Page>
+          <ErrorBoundary>
             <PageMiddlewareHost use={[gate]} location={loc}>
               <div>secret</div>
             </PageMiddlewareHost>
-          </Page>
+          </ErrorBoundary>
         </body>
       </html>
     );
@@ -134,11 +139,11 @@ describe('renderPage installs HonoRequestContext.Provider', () => {
     const Layout = () => (
       <html>
         <body>
-          <Page>
+          <ErrorBoundary>
             <PageMiddlewareHost use={[bad]} location={loc}>
               <div>secret</div>
             </PageMiddlewareHost>
-          </Page>
+          </ErrorBoundary>
         </body>
       </html>
     );

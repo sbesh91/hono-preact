@@ -1,4 +1,4 @@
-import { definePage, useTitle } from 'hono-preact';
+import { useTitle } from 'hono-preact';
 import type { FunctionComponent } from 'preact';
 import { serverLoaders as auditLoaders } from '../../server/audit/log.server.js';
 
@@ -92,4 +92,4 @@ const DemoIndex: FunctionComponent = () => {
 };
 DemoIndex.displayName = 'DemoIndex';
 
-export default definePage(DemoIndex, {});
+export default DemoIndex;

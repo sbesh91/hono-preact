@@ -16,7 +16,7 @@ import { LoaderDataProvider } from './loader-data-provider.js';
 import type { LoaderRef } from '../define-loader.js';
 import { toInternalLoaderRef } from './loader-ref.js';
 import { RouteLocationsContext } from './route-locations.js';
-import { ErrorBoundary } from './route-boundary.js';
+import { ErrorCatcher } from './route-boundary.js';
 import { Envelope } from './envelope.js';
 import type { HydrationAnchor } from './envelope.js';
 import { TimeoutError } from '../action.js';
@@ -297,7 +297,7 @@ export function LoaderHost<T>({
   // Server-only: `view.kind` is always `render` on the first (and only) server
   // render of `LoaderHost`, because runner state has not updated yet. A cold
   // failure on the server surfaces by `reader.read()` rethrowing the rejection
-  // from inside `DataReader`, which the `ErrorBoundary` wrap below (or an outer
+  // from inside `DataReader`, which the `ErrorCatcher` wrap below (or an outer
   // page boundary) catches, mirroring the client's `throw` propagation.
 
   // SERVER (`!isBrowser()`): suspend on the stable reader from a SEPARATE child
@@ -345,17 +345,16 @@ export function LoaderHost<T>({
           ? errorFallback(view.error, reload)
           : errorFallback;
     } else {
-      // No local handler: re-throw so an OUTER boundary (a page-level
-      // `errorFallback` / `RouteBoundary`) catches it, exactly as the thrown
-      // Suspense reader propagated up the tree before.
+      // No local handler: re-throw so an outer boundary (an `ErrorBoundary`, or
+      // the page's automatic one) catches it.
       throw view.error;
     }
   } else if (errorFallback != null) {
     // No cold error (loading, resolved, or a stale post-chunk error): render the
-    // content, still wrapped in an ErrorBoundary so a render-time throw from the
+    // content, still wrapped in an ErrorCatcher so a render-time throw from the
     // children subtree is caught by the local `errorFallback` rather than
     // unwinding the page.
-    body = <ErrorBoundary fallback={errorFallback}>{content}</ErrorBoundary>;
+    body = <ErrorCatcher fallback={errorFallback}>{content}</ErrorCatcher>;
   } else {
     body = content;
   }

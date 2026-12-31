@@ -1,4 +1,4 @@
-import { definePage, useTitle, useComputed, For, Show } from 'hono-preact';
+import { useTitle, useComputed, For, Show } from 'hono-preact';
 import type { FunctionComponent, TargetedPointerEvent } from 'preact';
 import { useCallback, useEffect, useRef } from 'preact/hooks';
 import { serverRooms } from './cursors-demo.server.js';
@@ -166,4 +166,4 @@ const CursorsDemo: FunctionComponent = () => {
 };
 CursorsDemo.displayName = 'CursorsDemo';
 
-export default definePage(CursorsDemo, {});
+export default CursorsDemo;

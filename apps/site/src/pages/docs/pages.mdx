@@ -4,7 +4,7 @@ Add a page by creating a view component and registering it in the route table. T
 
 ## Standard pages
 
-A view component is a default-exported Preact component. The page itself imports only what it consumes. The route table maps a URL to the view (and optionally its server module); `definePage` wraps the component with a `Wrapper` or `errorFallback` when needed, and page-layer middleware attaches as `use` on the route node in `routes.ts`.
+A view component is a default-exported Preact component. The page itself imports only what it consumes. The route table maps a URL to the view (and optionally its server module), and page-layer middleware attaches as `use` on the route node in `routes.ts`.
 
 ### Step 1: Create `src/pages/about.tsx`
 
@@ -20,8 +20,6 @@ About.displayName = 'About';
 export default About;
 ```
 
-The page is a default-exported component. No `<Page>` wrapper, no `RouteLocation` plumbing; those concerns belong to `definePage` (only when the page needs a `Wrapper` or an `errorFallback`).
-
 A page can read the current URL from its props, typed as `RouteLocation`:
 
 | Prop                         | Type                     | Description                                                                               |
@@ -30,7 +28,7 @@ A page can read the current URL from its props, typed as `RouteLocation`:
 | `RouteLocation.searchParams` | `Record<string, string>` | The query string, one value per name. A repeated name keeps its last value.               |
 | `RouteLocation.pathParams`   | `Record<string, string>` | The values the route pattern captured. Use [`useParams`](/docs/layouts) for typed params. |
 
-A leaf `view` registered without `definePage` silently loses its route error boundary. Dev builds warn about this, but only when that route's lazy `view` thunk actually resolves, which happens on the first visit to the route rather than at registration. A registered route that is never visited during a session never warns, so a green console is not proof every leaf view uses `definePage`; a route only clears this check once it has actually been navigated to.
+If a page throws while rendering, its layout stays on screen. To show something in the page's place, see [Error screens](/docs/loading-states#error-screens).
 
 ### Step 2: Add to `src/routes.ts`
 
@@ -49,14 +47,13 @@ For pages that need data, import `serverLoaders` from the sibling `.server.ts` a
 
 ```tsx
 // src/pages/about.tsx
-import { definePage } from 'hono-preact';
 import { serverLoaders } from './about.server.js';
 
 const AboutView = serverLoaders.default.View(({ data }) =>
   data ? <section>{/* render data */}</section> : <p>Loading...</p>
 );
 
-export default definePage(AboutView);
+export default AboutView;
 ```
 
 ```ts
@@ -122,7 +119,7 @@ export default defineRoutes([
 
 ### The wrapper
 
-`contentRoutes` wraps every page in a single-element root, here `MdxArticle` (an `<article class="mdx-content">`). The wrapper is required: MDX compiles to a multiple-sibling Fragment root, which does not hydrate stably on its own; the single wrapping element is what makes hydration correct. It is also the natural home for prose styling. The default wrapper, if you pass none, is a bare `<div>`.
+`contentRoutes` wraps every page in a component, here `MdxArticle` (an `<article class="mdx-content">`). It is the natural home for prose styling. The default wrapper, if you pass none, is a bare `<div>`.
 
 The wrapper receives the page's `slug` (its route `path`) and the module's `exports` next to `children`, so it can render what the file declares about itself:
 
@@ -181,7 +178,7 @@ Keep that eager glob out of client code. In a component or in `routes.ts` it sta
 | Param             | Type                                     | Description                                                                                                                       |
 | ----------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `modules`         | `Record<string, () => Promise<unknown>>` | The map from `import.meta.glob`. Keys are file paths; each value is a lazy importer whose `default` export is the page component. |
-| `options.wrapper` | `ComponentType<ContentWrapperProps>`     | Single-root wrapper around each page. Receives `children`, `slug`, and `exports`. Defaults to a bare `<div>`.                     |
+| `options.wrapper` | `ComponentType<ContentWrapperProps>`     | Wrapper around each page. Receives `children`, `slug`, and `exports`. Defaults to a bare `<div>`.                                 |
 | `options.slug`    | `(key: string) => string`                | Map a glob key to its route `path`, overriding the default rule.                                                                  |
 | `options.base`    | `string`                                 | Prefix stripped from each key before slug derivation. Defaults to the longest common directory of all keys.                       |
 

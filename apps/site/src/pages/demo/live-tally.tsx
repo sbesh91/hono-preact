@@ -1,4 +1,4 @@
-import { definePage, useAction, useTitle } from 'hono-preact';
+import { useAction, useTitle } from 'hono-preact';
 import { serverLoaders, serverActions } from './live-tally.server.js';
 
 const pingsLoader = serverLoaders.pings;
@@ -80,4 +80,4 @@ const LiveTally = pingsLoader.View<number>(
 );
 LiveTally.displayName = 'LiveTally';
 
-export default definePage(LiveTally, {});
+export default LiveTally;

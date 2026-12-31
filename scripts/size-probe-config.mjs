@@ -23,8 +23,7 @@
 export const CORE_MODULES = [
   'define-app.js',
   'define-routes.js',
-  'define-page.js',
-  'page.js',
+  'error-boundary.js',
   'client-script.js',
   'is-browser.js',
   'outcomes.js',

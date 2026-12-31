@@ -1,4 +1,3 @@
-import { definePage } from 'hono-preact';
 import { serverLoaders } from './home.server.js';
 
 // `.View(render)` wraps the render in the loader's error boundary and data
@@ -21,4 +20,4 @@ const HomeView = serverLoaders.default.View(({ data }) =>
 
 HomeView.displayName = 'Home';
 
-export default definePage(HomeView);
+export default HomeView;

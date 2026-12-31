@@ -121,9 +121,7 @@ export default defineRoutes([
 ]);
 `;
 
-const ABOUT_PAGE = `import { definePage } from 'hono-preact';
-
-export default definePage(() => <h1>About</h1>);
+const ABOUT_PAGE = `export default () => <h1>About</h1>;
 `;
 
 function useJsFiles(app: string): void {

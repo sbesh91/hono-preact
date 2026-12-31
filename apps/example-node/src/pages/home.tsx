@@ -1,4 +1,4 @@
-import { definePage, useAction } from 'hono-preact';
+import { useAction } from 'hono-preact';
 import type { FunctionComponent } from 'preact';
 import { useState, useCallback } from 'preact/hooks';
 import { serverLoaders, serverActions } from './home.server.js';
@@ -187,4 +187,4 @@ const HomeView = homeLoader.View(({ data }) =>
   data ? <HomePage /> : <p>Loading...</p>
 );
 
-export default definePage(HomeView, {});
+export default HomeView;

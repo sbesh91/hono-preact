@@ -191,6 +191,15 @@ export type DenyRecord<TData = unknown> = {
 };
 ```
 
+### ErrorBoundary
+
+```ts
+export declare function ErrorBoundary({ errorFallback, children, }: {
+    errorFallback?: ComponentChildren | ((error: Error, reset: () => void) => ComponentChildren);
+    children: ComponentChildren;
+}): VNode;
+```
+
 ### ErrorStatusCode
 
 ```ts
@@ -492,31 +501,6 @@ export type Next = () => Promise<void>;
 
 ```ts
 export type Outcome = RedirectOutcome | DenyOutcome | RenderOutcome | TimeoutOutcome;
-```
-
-### Page
-
-```ts
-export declare function Page({ errorFallback, Wrapper, children, }: PageProps): JSX.Element;
-```
-
-### PageBindings
-
-```ts
-export type PageBindings = {
-    Wrapper?: ComponentType<WrapperProps>;
-    errorFallback?: JSX.Element | ((error: Error, reset: () => void) => JSX.Element);
-};
-```
-
-### PageProps
-
-```ts
-export type PageProps = {
-    errorFallback?: JSX.Element | ((error: Error, reset: () => void) => JSX.Element);
-    Wrapper?: ComponentType<WrapperProps>;
-    children: ComponentChildren;
-};
 ```
 
 ### PresenceMember
@@ -1187,16 +1171,6 @@ export type ViewTransitionPhaseCallback = (event: ViewTransitionEvent) => void |
 export type ViewTransitionReason = 'skipped' | 'unsupported' | 'aborted';
 ```
 
-### WrapperProps
-
-```ts
-export type WrapperProps = {
-    id: string;
-    'data-loader': string;
-    children: ComponentChildren;
-};
-```
-
 ### batch
 
 batch (re-export from '@preact/signals')
@@ -1239,12 +1213,6 @@ export declare function defineChannel<const Name extends string>(name: Name): <P
 
 ```ts
 export declare function defineClientMiddleware(fn: ClientMiddleware['fn']): ClientMiddleware;
-```
-
-### definePage
-
-```ts
-export declare function definePage(Component: ComponentType, bindings?: PageBindings): FunctionComponent<RouteLocation>;
 ```
 
 ### defineRoutes

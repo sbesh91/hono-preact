@@ -40,7 +40,6 @@ For a dashboard that shows the **latest** snapshot, the accumulator is just that
 
 ```tsx
 // src/pages/dashboard.tsx
-import { definePage } from 'hono-preact';
 import { serverLoaders, type Snapshot } from './dashboard.server.js';
 
 const dataLoader = serverLoaders.default;
@@ -62,7 +61,7 @@ const DashboardView = dataLoader.View<Snapshot | null>(
   { initial: null, reduce: (_acc, snap) => snap }
 );
 
-export default definePage(DashboardView);
+export default DashboardView;
 ```
 
 To keep a growing log or progressive result list instead, accumulate into an array: `{ initial: [], reduce: (acc, chunk) => [...acc, chunk] }`. Components re-render on each new chunk automatically.
@@ -92,7 +91,6 @@ export const serverLoaders = {
 
 ```tsx
 // src/pages/movie.tsx
-import { definePage } from 'hono-preact';
 import { serverLoaders } from './movie.server.js';
 
 const { summary, cast } = serverLoaders;
@@ -123,7 +121,7 @@ function MovieDetail() {
   );
 }
 
-export default definePage(MovieDetail);
+export default MovieDetail;
 ```
 
 `<Summary />` and `<Cast />` each track their own state. `<Summary />` can paint as soon as its value resolves while `<Cast />` is still streaming members into its list.

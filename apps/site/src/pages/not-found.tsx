@@ -1,4 +1,4 @@
-import { definePage, useLocation, useTitle } from 'hono-preact';
+import { useLocation, useTitle } from 'hono-preact';
 
 export function PageNotFound() {
   const location = useLocation();
@@ -42,4 +42,4 @@ export function PageNotFound() {
 
 PageNotFound.displayName = 'PageNotFound';
 
-export default definePage(PageNotFound);
+export default PageNotFound;

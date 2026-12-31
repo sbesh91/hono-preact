@@ -81,7 +81,6 @@
 
 
    ```tsx file=src/pages/profile.tsx
-   import { definePage } from 'hono-preact';
    import { serverLoaders } from './profile.server.js';
 
    const ProfileView = serverLoaders.default.View(({ data }) =>
@@ -95,7 +94,7 @@
      )
    );
 
-   export default definePage(ProfileView);
+   export default ProfileView;
    ```
 
 ## Verify

@@ -1,5 +1,4 @@
 import {
-  definePage,
   Form,
   useFormStatus,
   useAction,
@@ -427,4 +426,4 @@ const TaskView = taskLoader.View(
   }
 );
 
-export default definePage(TaskView);
+export default TaskView;

@@ -28,36 +28,17 @@ import {
   guardReadableParamSlots,
   reservedParamNamesIn,
 } from './internal/param-slots.js';
-import { isDefinePageComponent } from './define-page.js';
+import { withPageBoundary } from './error-boundary.js';
 import { recordServerDeny } from './internal/server-deny-registry.js';
 
-// Keyed by the component itself: the same bare view resolved from more than
-// one route registration (a shared leaf, or a re-registration in a test)
-// warns once.
-const warnedBareViews = new WeakSet<object>();
-
-// A leaf view resolved without the `definePage` marker silently loses its
-// route error boundary: a throw during its render escapes to the nearest
-// ancestor boundary instead. Dev-only; called from the resolved-component
-// site (view() is a lazy import thunk, so the actual component is only known
-// once its module has loaded).
-function warnBareLeafView(view: ComponentType<RouteLocation>): void {
-  if (typeof view !== 'function') {
-    console.warn(
-      'hono-preact: a leaf view module resolved without a default export ' +
-        '(or its default export is not a component). Add `export default` ' +
-        'to the view module, wrapping the component with definePage.'
-    );
-    return;
-  }
-  if (isDefinePageComponent(view)) return;
-  if (warnedBareViews.has(view)) return;
-  warnedBareViews.add(view);
-  const name = view.displayName ?? view.name ?? 'Anonymous';
+// Dev-only; called once a view's module has loaded, because `view()` is a lazy
+// import thunk.
+function warnMissingView(view: ComponentType<RouteLocation>): void {
+  if (typeof view === 'function') return;
   console.warn(
-    `hono-preact: leaf view '${name}' is registered without definePage, so ` +
-      `it has no route error boundary and a throw during its render escapes ` +
-      `to the nearest ancestor boundary. Wrap it: definePage(${name}).`
+    'hono-preact: a leaf view module resolved without a default export ' +
+      '(or its default export is not a component). Add `export default` ' +
+      'to the view module.'
   );
 }
 
@@ -544,7 +525,7 @@ function getOrCreateLazyView(
           import.meta.env.SSR ||
           import.meta.env.DEV
         ) {
-          warnBareLeafView(mod.default);
+          warnMissingView(mod.default);
         }
         return mod;
       });
@@ -559,7 +540,7 @@ function getOrCreateLazyView(
           import.meta.env.SSR ||
           import.meta.env.DEV
         ) {
-          warnBareLeafView(View);
+          warnMissingView(View);
         }
         // `location` from the inner Router has a relative path (e.g. `/123`
         // when the route is nested inside a layout at `/movies/*`). Use
@@ -586,6 +567,7 @@ function getOrCreateLazyView(
         return { default: Wrapped };
       });
     }
+    component = wrapping(withPageBoundary(component), component);
     cache.set(view, component);
   }
   return component;

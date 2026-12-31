@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
-import { deny, redirect, Page, serverRoute } from '@hono-preact/iso';
+import { deny, redirect, ErrorBoundary, serverRoute } from '@hono-preact/iso';
 import { Loader } from '@hono-preact/iso/internal';
 import type { RouteLocation } from '@hono-preact/iso/internal/router';
 import { renderPage } from '../render.js';
@@ -54,11 +54,11 @@ describe('SSR loader deny boundary matrix', () => {
     const Layout = () => (
       <html>
         <body>
-          <Page
+          <ErrorBoundary
             errorFallback={(e: Error) => <div class="page-fb">{e.message}</div>}
           >
             <BareView />
-          </Page>
+          </ErrorBoundary>
         </body>
       </html>
     );

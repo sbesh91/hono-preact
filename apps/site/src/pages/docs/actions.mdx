@@ -124,7 +124,7 @@ An action a shared shell or layout fires from many pages therefore belongs in th
 `<Form action={stub}>` is the primary way to invoke an action. Pass the action stub directly to the `action` prop. On the client, `<Form>` intercepts the submit event and posts the form's fields to the page URL. Without JS, the form falls back to a native POST to the same URL and the page re-renders with the action result available via `useActionResult()`.
 
 ```tsx
-import { definePage, Form } from 'hono-preact';
+import { Form } from 'hono-preact';
 import { serverLoaders, serverActions } from './movies.server.js';
 
 const dataLoader = serverLoaders.default;
@@ -150,7 +150,7 @@ const MoviesView = dataLoader.View(({ data }) => {
   );
 });
 
-export default definePage(MoviesView);
+export default MoviesView;
 ```
 
 `<Form>` accepts any HTML `<form>` attribute (except `onSubmit`, `method` and `enctype`, which it owns), plus `action` (required) and `reset`. The wrapping `<fieldset>` is disabled while this form's submission is in flight. Another form for the same action stays usable.

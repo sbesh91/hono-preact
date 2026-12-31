@@ -5,7 +5,7 @@ Show the result of a mutation right away, then let the server's answer take over
 ## A list that updates at once
 
 ```tsx
-import { definePage, Form, useAction, useOptimistic } from 'hono-preact';
+import { Form, useAction, useOptimistic } from 'hono-preact';
 import { serverActions, serverLoaders } from './movies.server.js';
 
 const moviesLoader = serverLoaders.default;
@@ -39,7 +39,7 @@ const Movies = moviesLoader.View(({ data }) => {
   );
 });
 
-export default definePage(Movies);
+export default Movies;
 ```
 
 There are two pieces:

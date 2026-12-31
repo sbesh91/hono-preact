@@ -1,4 +1,3 @@
-import { definePage } from 'hono-preact';
 import { MdxArticle } from './MdxArticle.js';
 
 function DocsNotFound() {
@@ -18,4 +17,4 @@ function DocsNotFound() {
 }
 DocsNotFound.displayName = 'DocsNotFound';
 
-export default definePage(DocsNotFound);
+export default DocsNotFound;

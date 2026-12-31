@@ -203,9 +203,7 @@
     "UseSocketResult.send",
     "UseSocketResult.status",
     "ValidationIssue.message",
-    "ValidationIssue.path",
-    "WrapperProps.children",
-    "WrapperProps.id"
+    "ValidationIssue.path"
   ],
   "undocumented": [
     "ActionRef.useAction",
@@ -324,9 +322,7 @@
     "UseSocketResult.closeInfo",
     "UseSocketResult.lastMessage",
     "UseSocketResult.send",
-    "UseSocketResult.status",
-    "WrapperProps.children",
-    "WrapperProps.id"
+    "UseSocketResult.status"
   ],
   "_comment": [
     "80% looks alarming and is honest: the rule requires a member to be cited in the SAME code span as its own type, and most reference prose writes `result.code` without repeating `ActionResult` nearby. Tightening the docs to satisfy it is real work; the ratchet is what makes that work optional today and impossible to regress.",

@@ -1,26 +1,42 @@
 import { Component } from 'preact';
-import type { ComponentChildren, FunctionComponent } from 'preact';
+import type { ComponentChildren } from 'preact';
 import { isOutcome } from '../outcomes.js';
 import { toError } from './to-error.js';
 
-type ErrorFallback =
+export type ErrorFallback =
   | ComponentChildren
   | ((error: Error, reset: () => void) => ComponentChildren);
 
-type ErrorBoundaryProps = {
+type ErrorCatcherProps = {
   fallback?: ErrorFallback;
+  /** A caught error is dropped, and the children tried again, when this changes. */
+  resetKey?: string;
+  onError?: (error: unknown) => void;
   children: ComponentChildren;
 };
 
-export class ErrorBoundary extends Component<
-  ErrorBoundaryProps,
-  { error: Error | null }
+type ErrorCatcherState = { error: Error | null; resetKey?: string };
+
+/** What the public `ErrorBoundary` and a loader's `errorFallback` share. */
+export class ErrorCatcher extends Component<
+  ErrorCatcherProps,
+  ErrorCatcherState
 > {
-  state = { error: null as Error | null };
+  state: ErrorCatcherState = {
+    error: null,
+    resetKey: this.props.resetKey,
+  };
+
+  static getDerivedStateFromProps(
+    { resetKey }: ErrorCatcherProps,
+    state: ErrorCatcherState
+  ) {
+    return resetKey === state.resetKey ? null : { error: null, resetKey };
+  }
 
   // Outcomes (redirect/deny/render) are NOT errors; they are control-flow
   // signals that the dispatcher / renderPage outer catch is responsible for
-  // translating. If RouteBoundary swallowed them here, every page-scope
+  // translating. If this boundary swallowed them here, every page-scope
   // throw from `PageMiddlewareHost` (HostConsumer rethrowing a deny on SSR,
   // for example) would be coerced into `new Error(String(outcome))` and
   // surfaced as the fallback UI, with no 302 / 403 / etc. reaching the
@@ -34,6 +50,7 @@ export class ErrorBoundary extends Component<
 
   componentDidCatch(error: unknown) {
     if (isOutcome(error)) throw error;
+    this.props.onError?.(error);
   }
 
   reset = () => {
@@ -49,10 +66,3 @@ export class ErrorBoundary extends Component<
     return null;
   }
 }
-
-export const RouteBoundary: FunctionComponent<{
-  errorFallback?: ErrorFallback;
-  children: ComponentChildren;
-}> = ({ errorFallback, children }) => (
-  <ErrorBoundary fallback={errorFallback}>{children}</ErrorBoundary>
-);

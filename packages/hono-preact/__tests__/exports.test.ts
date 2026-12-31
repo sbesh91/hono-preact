@@ -12,7 +12,7 @@ vi.setConfig({ testTimeout: 30000 });
 describe('hono-preact root export (iso runtime)', () => {
   it('surfaces the page + route + loader + action public API', async () => {
     const m = await import('hono-preact');
-    expect(typeof m.definePage).toBe('function');
+    expect(typeof m.ErrorBoundary).toBe('function');
     expect(typeof m.defineRoutes).toBe('function');
     expect(typeof m.serverRoute).toBe('function');
     expect(typeof m.defineServerMiddleware).toBe('function');
@@ -126,7 +126,6 @@ describe('hono-preact/internal export', () => {
     const m = await import('hono-preact/internal');
     expect(typeof m.Loader).toBe('function');
     expect(typeof m.Envelope).toBe('function');
-    expect(typeof m.RouteBoundary).toBe('function');
     expect(typeof m.PageMiddlewareHost).toBe('function');
     expect(typeof m.dispatchServer).toBe('function');
     expect(typeof m.dispatchClient).toBe('function');

@@ -27,7 +27,6 @@ Then consume the data in the page component via `.View()`:
 
 ```tsx
 // src/pages/movie.tsx
-import { definePage } from 'hono-preact';
 import { serverLoaders } from './movie.server.js';
 
 const MovieView = serverLoaders.default.View(({ data }) =>
@@ -40,7 +39,7 @@ const MovieView = serverLoaders.default.View(({ data }) =>
   )
 );
 
-export default definePage(MovieView);
+export default MovieView;
 ```
 
 **`src/routes.ts`** wires the URL to the view; the colocated `movie.server.ts` is picked up with it:
@@ -174,7 +173,6 @@ Loaders with and without a route support the streaming and live forms.
 `.View(render)` creates a component pre-wrapped in the loader's error boundary, data context, and reload context. The render function receives a `LoaderState<Serialize<T>>` discriminated union; switch on `status`:
 
 ```tsx
-import { definePage } from 'hono-preact';
 import { serverLoaders } from './movies.server.js';
 
 const MoviesView = serverLoaders.default.View(({ data, status }) => {
@@ -191,7 +189,7 @@ const MoviesView = serverLoaders.default.View(({ data, status }) => {
   );
 });
 
-export default definePage(MoviesView);
+export default MoviesView;
 ```
 
 The `loading` arm carries no data. `success`, `revalidating`, and `error` each carry `data` narrowed to `Serialize<T>`. The `revalidating` status is the stale-while-revalidate state during a reload; the `error` arm keeps the last good value. Call `useReload()` for the imperative `reload()`.
@@ -407,7 +405,7 @@ export const serverLoaders = {
 
 ```tsx
 // src/pages/movie.tsx
-import { definePage, useReload } from 'hono-preact';
+import { useReload } from 'hono-preact';
 import { serverLoaders } from './movie.server.js';
 
 const { summary, cast, similar } = serverLoaders;
@@ -438,7 +436,7 @@ function MovieDetail() {
   );
 }
 
-export default definePage(MovieDetail);
+export default MovieDetail;
 ```
 
 Each `.View` component loads independently. `<Summary />` can show content while `<Cast />` is still streaming.
@@ -661,18 +659,6 @@ export const serverLoaders = {
 ```
 
 A loader that runs out of time shows its `errorFallback` with a `TimeoutError`, on the first page load and on navigation, and its `ctx.signal` aborts. The same entry works for a route or the whole app, and there is no limit until you set one: see [Timeouts](/docs/middleware#timeouts).
-
-## Page bindings with `definePage`
-
-Per-page bindings (`Wrapper`, `errorFallback`) live with the page component. `definePage` captures them:
-
-```tsx
-import { definePage } from 'hono-preact';
-
-export default definePage(Component, { Wrapper });
-```
-
-Loader consumption (`.View()`) lives inside the page's JSX tree, not on `definePage`.
 
 ## Registering the loader endpoint
 
