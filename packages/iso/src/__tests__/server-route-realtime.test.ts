@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { serverRoute } from '../server-route.js';
-import { defineSocket } from '../define-socket.js';
-import { defineRoom } from '../define-room.js';
+
 import { defineChannel } from '../define-channel.js';
 
 // The stamp is server-resolution-only, so it is not declared on the client
@@ -23,9 +22,9 @@ describe('serverRoute(r).socket / .room route stamping', () => {
     expect(routeIdOf(ref)).toBe('/admin/chat');
   });
 
-  it('bare defineSocket / defineRoom stay unstamped (route-independent)', () => {
-    expect(routeIdOf(defineSocket({}))).toBeUndefined();
-    expect(routeIdOf(defineRoom(channel, {}))).toBeUndefined();
+  it('serverRoute().socket / serverRoute().room stay unstamped (route-independent)', () => {
+    expect(routeIdOf(serverRoute().socket({}))).toBeUndefined();
+    expect(routeIdOf(serverRoute().room(channel, {}))).toBeUndefined();
   });
 
   it('stamped refs keep their ref-methods attached (SSR contract)', () => {

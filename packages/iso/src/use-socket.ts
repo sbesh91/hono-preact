@@ -70,8 +70,8 @@ type ParamsOf<R> =
 // accepts almost any object, so `{ params?: {} }` would silently accept a
 // stray `params` value instead of rejecting it. `never` still declares the
 // property (so both branches expose it for the castless `opts?.params` read
-// below) but makes assigning anything to it a real type error, so a bare
-// `defineSocket` ref truly exposes no usable `params` option. A `:param`
+// below) but makes assigning anything to it a real type error, so a
+// `serverRoute().socket` ref truly exposes no usable `params` option. A `:param`
 // binding still makes it required and typed from the route.
 type ParamsOption<P> = keyof P extends never
   ? { params?: never }

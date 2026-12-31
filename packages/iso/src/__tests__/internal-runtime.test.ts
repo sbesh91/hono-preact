@@ -74,9 +74,8 @@ describe('iso /internal/runtime door', () => {
       'declaredParamSlots',
       // The WIDE param-slot extraction (mirrors preact-iso's own `exec`
       // matcher, hyphens and all) shared with @hono-preact/server's
-      // colocated-unit advisory and its room/channel congruence check, so
-      // neither is blind to a param name declaredParamSlots doesn't
-      // recognize.
+      // room/channel congruence check, so it is not blind to a param name
+      // declaredParamSlots doesn't recognize.
       'guardReadableParamSlots',
       // The conforming-':param' predicate shared with @hono-preact/server's
       // boot binding guard, which rejects a route-bound socket/room whose
@@ -95,7 +94,7 @@ describe('iso /internal/runtime door', () => {
       // The reserved-param-name predicate: true for any name that would
       // resolve through Object.prototype (or __proto__/prototype). Shared
       // by defineRoutes's route-tree validator and
-      // defineChannel/defineRoom's definition-time checks so a route or
+      // defineChannel/serverRoute().room's definition-time checks so a route or
       // channel can never DECLARE a param named after a prototype member,
       // closing the prototype-chain param-read hazard on every guard tier
       // structurally.

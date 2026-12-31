@@ -4,15 +4,10 @@ import { h, type ComponentChildren } from 'preact';
 import {
   defineServerMiddleware,
   defineChannel,
-  defineRoom,
   type RoutesManifest,
+  serverRoute,
 } from '@hono-preact/iso';
-import {
-  _defineRouteLoader,
-  _defineRouteSocket,
-  _defineRouteRoom,
-  makeLoaderRef,
-} from '@hono-preact/iso/internal';
+import { _defineRouteLoader, makeLoaderRef } from '@hono-preact/iso/internal';
 import { SOCKETS_RPC_PATH } from '@hono-preact/iso/internal/runtime';
 import { createServerEntry } from '../create-server-entry.js';
 
@@ -230,42 +225,52 @@ describe('createServerEntry', () => {
     await expect(res.json()).resolves.toBe('ok');
   });
 
-  it('wires the bare-loader guarded-route dev warning (dev: true)', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    try {
-      const pageGuard = defineServerMiddleware(async (_c, next) => {
-        await next();
+  describe('a unit with no route in a page server file', () => {
+    const buildApp = (dev: boolean) => {
+      const load = async () => ({
+        __moduleKey: 'pages/admin.server',
+        serverLoaders: { summary: serverRoute().loader(async () => 'secret') },
       });
-      const app = createServerEntry({
+      return createServerEntry({
         routes: manifest({
-          serverImports: [
-            async () => ({
-              __moduleKey: 'test/bare',
-              serverLoaders: { l: async () => 'ok' },
-            }),
-          ],
-          routeUse: [{ path: '/x', use: [pageGuard] }],
+          serverImports: [load],
+          routeUse: [{ path: '/admin', use: [] }],
+          serverRoutes: [{ path: '/admin', ancestors: [], server: load }],
         }),
         layout: Layout,
-        dev: true,
+        dev,
       });
-      const res = await app.request('/__loaders', {
+    };
+    const load = (app: ReturnType<typeof buildApp>) =>
+      app.request('/__loaders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          module: 'test/bare',
-          loader: 'l',
-          location: { path: '/x', pathParams: {}, searchParams: {} },
+          module: 'pages/admin.server',
+          loader: 'summary',
+          location: { path: '/admin', pathParams: {}, searchParams: {} },
         }),
       });
+
+    it('dev: every page answers 500 with the message', async () => {
+      const res = await buildApp(true).request('/some-other-page');
+      expect(res.status).toBe(500);
+      expect(await res.text()).toContain("loader 'summary'");
+    });
+
+    it('prod: pages still render', async () => {
+      const res = await buildApp(false).request('/some-other-page');
       expect(res.status).toBe(200);
-      const warnings = warn.mock.calls.filter((call) =>
-        String(call[0]).includes('bare loader')
-      );
-      expect(warnings).toHaveLength(1);
-    } finally {
-      warn.mockRestore();
-    }
+    });
+
+    it.each([true, false])(
+      'refuses the loader request (dev: %s)',
+      async (dev) => {
+        const res = await load(buildApp(dev));
+        expect(res.status).toBe(500);
+        expect(await res.text()).toContain("loader 'summary'");
+      }
+    );
   });
 
   it('fails the socket upgrade closed (500) when a registry socket is misbound', async () => {
@@ -281,7 +286,7 @@ describe('createServerEntry', () => {
       serverRegistry: [
         async () => ({
           __moduleKey: 'src/server/rt',
-          serverSockets: { feed: _defineRouteSocket('/nope', {}) },
+          serverSockets: { feed: serverRoute('/nope').socket({}) },
         }),
       ],
       dev: true,
@@ -306,7 +311,7 @@ describe('createServerEntry', () => {
       serverRegistry: [
         async () => ({
           __moduleKey: 'src/server/rt',
-          serverSockets: { feed: _defineRouteSocket('/nope', {}) },
+          serverSockets: { feed: serverRoute('/nope').socket({}) },
         }),
       ],
       // dev omitted: prod caching (memoized boot check with clear-on-reject).
@@ -334,10 +339,7 @@ describe('createServerEntry', () => {
     // has zero coverage without this end-to-end test: a route with an
     // EMPTY page-use chain, an app tier that is genuinely non-empty, and a
     // ROUTE-BOUND room whose channel does not carry the route's param must
-    // still fail the boot closed. (A COLOCATED room in this identical shape
-    // no longer fails the boot at all -- see the '#274 asymmetry fix'
-    // describe block below -- so this is pinned against an explicitly bound
-    // room, the one case that still throws.)
+    // still fail the boot closed.
     const appGuard = defineServerMiddleware(async (_c, next) => {
       await next();
     });
@@ -346,7 +348,7 @@ describe('createServerEntry', () => {
     // route's required 'id' param is not a channel key -- a real,
     // boot-rejected mismatch once ANY guard tier is live.
     const channel = defineChannel('global-chat')();
-    const roomDef = _defineRouteRoom('/board/:id', channel, {});
+    const roomDef = serverRoute('/board/:id').room(channel, {});
     const serverThunk = async () => ({
       __moduleKey: 'pages/board',
       serverRooms: { chat: roomDef },
@@ -378,18 +380,13 @@ describe('createServerEntry', () => {
   });
 });
 
-// #274 asymmetry fix, test 6: the two advisories that describe a guard
-// reading a route param as `undefined` (onRoomParamExemption,
-// onColocatedSocketParams) must fire in BOTH dev and prod -- a dev-only
-// warning would leave production silently running the same hazard. The
-// purely-informational ones (onAliasedBinding, onRoomParamBinding) stay
-// dev-only, unchanged.
-describe('colocated advisories fire in prod (#274 asymmetry fix)', () => {
-  // A single boot check pass (triggered by any of the three gated request
-  // paths) walks every server route, so one request can carry both a hazard
-  // fixture (a colocated room param mismatch under a live app-use tier) and
-  // a purely-informational fixture (an aliased exact-path loader binding) at
-  // once, and prove the prod build treats them differently.
+// onRoomParamExemption names a route param that a guard would read as
+// `undefined`, so it must fire in BOTH dev and prod. The purely-informational
+// advisories (onAliasedBinding, onRoomParamBinding) are dev-only.
+describe('the room param exemption advisory fires in prod', () => {
+  // One boot check pass walks every server route, so one request carries both
+  // the hazard fixture (a room whose channel lacks a route param) and an
+  // informational one (an aliased exact-path loader binding).
   const buildApp = (dev: boolean) => {
     const layoutGate = defineServerMiddleware(async (_c, next) => {
       await next();
@@ -404,15 +401,8 @@ describe('colocated advisories fire in prod (#274 asymmetry fix)', () => {
     });
     const modX = { __moduleKey: 'test/x', serverLoaders: { l: loader } };
 
-    const appGuard = defineServerMiddleware(async (_c, next) => {
-      await next();
-    });
-    // A colocated room (no serverRoute binding): channel is route-independent
-    // ('global-chat'), so the '/board/:id' route's 'id' param is not a
-    // channel key. With appGuard live, this is the hazard this fix stops
-    // from hard-failing the boot -- it must still WARN, in prod too.
     const channel = defineChannel('global-chat')();
-    const roomDef = defineRoom(channel, {});
+    const roomDef = serverRoute('/board/:id').room(channel, {});
     const modBoard = {
       __moduleKey: 'pages/board',
       serverRooms: { chat: roomDef },
@@ -436,7 +426,6 @@ describe('colocated advisories fire in prod (#274 asymmetry fix)', () => {
         ],
       }),
       layout: Layout,
-      appConfig: { use: [appGuard] },
       dev,
     });
   };
@@ -475,8 +464,6 @@ describe('colocated advisories fire in prod (#274 asymmetry fix)', () => {
       const app = buildApp(false);
       const res = await post(app);
       expect(res.status).toBe(200);
-      // The hazard: a guard chain (app-use is live) reads the room's missing
-      // param as `undefined` right now. Must not be silent in prod.
       expect(hazardWarnings(warn.mock.calls)).toHaveLength(1);
       // The purely-informational aliasing advisory stays dev-only.
       expect(informationalWarnings(warn.mock.calls)).toHaveLength(0);

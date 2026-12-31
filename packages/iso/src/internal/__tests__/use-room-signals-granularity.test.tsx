@@ -4,10 +4,11 @@
 // nor the other rows re-render, and crucially useRoom itself does not
 // re-render (it never calls a coarse setState on a presence frame). This is
 // what makes the win real for a real consumer, with no memo.
+import { serverRoute } from '../../server-route.js';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, act, cleanup } from '@testing-library/preact';
 import { defineChannel } from '../../define-channel.js';
-import { defineRoom } from '../../define-room.js';
+
 import { useRoom } from '../../use-room.js';
 import { FORM_MODULE_FIELD, FORM_ROOM_FIELD } from '../contract.js';
 
@@ -40,7 +41,7 @@ class FakeWS {
 
 const channel = defineChannel('demo')<{ x: number }>();
 const room = {
-  ...defineRoom(channel, { presence: () => ({ x: 0 }) }),
+  ...serverRoute().room(channel, { presence: () => ({ x: 0 }) }),
   [FORM_MODULE_FIELD]: 'pages/demo.server',
   [FORM_ROOM_FIELD]: 'demo',
 };

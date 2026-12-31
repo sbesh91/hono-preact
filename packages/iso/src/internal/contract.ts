@@ -61,14 +61,14 @@ export const MODULE_KEY_EXPORT = '__moduleKey';
 
 /**
  * Name of the loader-name option the vite module-key plugin threads into
- * `defineLoader` opts for `serverLoaders` entries. Consumers: vite
+ * `.loader(...)` opts for `serverLoaders` entries. Consumers: vite
  * `module-key-plugin.ts` (codegen); iso `define-loader.ts` reads it as a
  * typed option (property syntax there).
  */
 export const LOADER_NAME_OPTION = '__loaderName';
 
 /**
- * Name of the route-id option set by `serverRoute(r).loader/liveLoader` at
+ * Name of the route-id option set by `serverRoute(r).loader` at
  * runtime. Consumers: iso `server-route.ts` (set), iso `define-loader.ts`
  * (stored on ref); server dispatcher (Tasks 3+) reads it to distinguish
  * route-bound loaders from route-independent ones.

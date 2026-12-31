@@ -9,7 +9,7 @@ Rooms are the right tool when you need multiple clients to talk to each other an
 Three pieces cooperate:
 
 1. **Define a channel** with `defineChannel`. The channel name pattern (e.g. `room/:roomId`) sets the room key and types the params that flow into the server handler.
-2. **Define a room** with `defineRoom(channel, handler)` inside a `serverRooms` export in a `.server` module. The handler receives a `RoomConnection` that can send to one client, broadcast to others, and update presence.
+2. **Define a room** with `serverRoute(path).room(channel, handler)` inside a `serverRooms` export in a `.server` module. The handler receives a `RoomConnection` that can send to one client, broadcast to others, and update presence.
 3. **Join from the client** with `serverRooms.<name>.useRoom({ key })` or the free `useRoom(ref, opts)` form. The hook returns a `members` roster signal, a `send` function, and `setPresence` for updating this client's state.
 
 Rooms ride the same `/__sockets` WebSocket transport as typed sockets and inherit the same guard composition: app `use`, then route-node `use`, then the room's own `use`. Fan-out is server-mediated: the client `send`s a message and the room's `onMessage` decides whether to call `conn.broadcast`.
@@ -37,13 +37,13 @@ Place the room definition in a `.server.ts` module inside a `serverRooms` export
 
 ```ts
 // src/board.server.ts
-import { defineRoom } from 'hono-preact';
+import { serverRoute } from 'hono-preact';
 import { cursorsChannel, type CursorMsg } from './cursors-channel.js';
 
 export type CursorState = { x: number; y: number; name: string };
 
 export const serverRooms = {
-  cursors: defineRoom(cursorsChannel, {
+  cursors: serverRoute('/board/:boardId').room(cursorsChannel, {
     // data runs at the edge with the live Hono Context. Its serializable result
     // seeds conn.data, available in onJoin and onMessage. Use it to capture
     // request-derived values (the authenticated user, a header) that are not
@@ -194,11 +194,11 @@ The client has only `send`. There is no client-side `broadcast` because fan-out 
 
 ## Guard inheritance
 
-The guard chain for a room is: app `use` (from `defineApp({ use })`) then the owning route's page-layer `use` then the room's own `use`. A room colocated with a route (its `.server.ts` sibling) inherits that route's `use` chain automatically, the same as a colocated loader or action:
+The guard chain for a room is: app `use` (from `defineApp({ use })`) then the page's `use` (the route passed to `serverRoute`) then the room's own `use`:
 
 ```ts
 export const serverRooms = {
-  cursors: defineRoom(cursorsChannel, {
+  cursors: serverRoute('/board/:boardId').room(cursorsChannel, {
     // The room's own guard, composed after the inherited app and route-node use.
     use: [requireBoardAccess],
     // ...
@@ -206,7 +206,7 @@ export const serverRooms = {
 };
 ```
 
-`serverRoute(r).room(channel, handler)` binds a room to a route explicitly instead of relying on colocation:
+The room can also live under the [`src/server` registry](/docs/routes#the-srcserver-registry), organized by domain rather than beside its view:
 
 ```ts
 // src/server/boards/cursors.server.ts
@@ -228,26 +228,23 @@ export const serverRooms = {
 };
 ```
 
-The declared pattern is stamped on the def and validated at boot: a pattern that does not match the module's mount, names an unknown route, or targets a childless wildcard fails the boot rather than running the room under an empty gate chain. A declared binding takes precedence over the module-mount derivation, so it also lets a route-bound room live under the [`src/server` registry](/docs/routes#the-srcserver-registry) organized by domain rather than beside its view. A bare `defineRoom` with no `serverRoute` binding, defined in a `src/server` registry module rather than colocated with a route, is route-independent: it only ever runs the app-level `use` and its own `use`.
+The path is validated at boot: one that is missing from a page's `.server.ts` file, does not match the route that file belongs to, names an unknown route, or targets a childless wildcard fails the boot rather than running the room under an empty gate chain. A room that belongs to no page is defined with `serverRoute().room(channel, handler)` in `src/server`, and runs only the app-level `use` and its own `use`.
 
 A room's route and its channel must be **congruent**: every `:param` the route pattern declares (including an optional `:id?` or rest `:rest*`/`:rest+` slot) must also be a param the channel pattern declares, and every `:param` the route _requires_ must be a _required_ param of the channel too (an optional or rest channel slot can be absent at runtime, so it cannot stand in for a required route param). The channel may be finer-grained and carry extra params of its own, but never coarser. `/board/:boardId` bound to a `board/:boardId` channel is congruent; `/board/:id` bound to that same channel is not, because `id` names no channel key. This applies whether the route param is required or optional/rest: preact-iso's runtime matcher binds an optional or rest param over HTTP just as readily as a required one, so a guard can read it either way.
 
-Whether a mismatch fails the boot depends on how the room reaches its route:
-
-- An **explicitly bound** room (`serverRoute(r).room`, or the equivalent `serverRoute(r).socket`) **fails the boot closed** on a mismatch, but only when a guard could actually read the mismatched param, that is, when at least one of the three tiers is non-empty: app-level `use` from `defineApp`, the route-node `use` chain, or the room's own `use`. With all three empty, no guard can read the param, so the boot proceeds and prints a console advisory naming the mismatch instead. Either way the mismatch is never silent.
-- A **colocated** room (no `serverRoute` binding) **never fails the boot** for a mismatch. Its route is its module's mount, and it carries no param wire, so its guard chain reads the missing param as `undefined`. It prints the same console advisory instead, whether a guard reads that param today or you add one later. That advisory (like the socket one below) prints in production too, not just in dev: it is your only signal that the mismatch is live.
+A mismatch **fails the boot** when a guard could read the mismatched param, that is, when at least one of the three tiers is non-empty: app-level `use` from `defineApp`, the route-node `use` chain, or the room's own `use`. With all three empty, no guard can read the param, so the boot proceeds and prints a console advisory naming the mismatch instead, in development and production.
 
 When congruence holds (names line up correctly), a separate dev-only advisory names each correspondence (which route param is satisfied by which channel key), so the pairing is never silent even when the names happen to match. A room's guard chain reads its params from the resolved **channel** key, not the route, so a route param the channel doesn't carry reads as `undefined`.
 
-The requirement applies to a colocated room the same as an explicitly bound one: a colocated room's effective route is the module's mount, so its params are checked against that mount even with no declared route. A bare `defineRoom` with no route binding and no colocation is route-independent and is not checked.
+A room defined with `serverRoute()`, with no path, has no route params, so it is not checked.
 
 A route param outside the supported `:name` class (one or more of `[A-Za-z0-9_]`, with an optional `?`/`*`/`+`), like a hyphenated `/board/:board-id`, gets special treatment. Its value never reaches `pathParams` for a realtime connection, even though preact-iso's runtime matcher binds it fine over plain HTTP, so room param **resolution** can't see it. The congruence **check** above still can: it reasons over every param a guard could actually read off the route, using preact-iso's own matcher rather than this framework's narrower `:param` grammar, so a hyphenated segment is caught the same as a conforming one.
 
-What happens next depends on how the room reaches that route. A **colocated** room is never rejected (per the bound/colocated split above); it prints the same console advisory instead. An **explicitly bound** room (`serverRoute(r).room`, or an equivalent `serverRoute(r).socket`) fails the boot outright, whether or not a guard is live: `serverRoute('/board/:board-id').room(...)` throws at startup rather than run with an empty params object, so every `/__loaders` request, action POST, and `/__sockets` upgrade returns a 500 until you rename the segment to use only letters, digits, and underscores.
+A room or socket on such a route fails the boot outright, whether or not a guard is live: `serverRoute('/board/:board-id').room(...)` throws at startup rather than run with an empty params object, so every `/__loaders` request, action POST, and `/__sockets` upgrade returns a 500 until you rename the segment to use only letters, digits, and underscores.
 
 A guard that denies the upgrade closes the connection with code `4403`. Use `deny()` rather than `redirect()` in a room guard: a WebSocket handshake cannot follow an HTTP redirect, so a `redirect()` is treated as a deny (close `4403`) and logs a warning.
 
-The room-key params are resolved server-side before the guard chain runs, so a route-node or room `use` guard can read them via `ctx.location.pathParams` (for example `ctx.location.pathParams.roomId`) to make resource-scoped authorization decisions. This holds whether the route-node `use` is colocation-derived or explicitly bound: binding selects the `use` chain, not the room-key param wire, which always comes from the channel. The congruence check above is what guarantees that wire actually carries every param the route's own guards expect.
+The room-key params are resolved server-side before the guard chain runs, so a route-node or room `use` guard can read them via `ctx.location.pathParams` (for example `ctx.location.pathParams.roomId`) to make resource-scoped authorization decisions. The route selects the `use` chain; the room-key params always come from the channel. The congruence check above is what guarantees that wire actually carries every param the route's own guards expect.
 
 The params a room sees, both `onJoin`'s `ctx.params` and the guard's `ctx.location.pathParams`, are plain objects: read them any way you like. You never have to worry about a key name clashing with a built-in like `constructor` or `toString`, because a channel can't declare one in the first place: `defineChannel('board/:constructor')` throws at definition.
 
@@ -289,15 +286,15 @@ honoPreact({
 
 A few behaviors differ between Node and Cloudflare:
 
-- **Plain sockets (`defineSocket`/`useSocket`) run in a Durable Object.** On Cloudflare, the worker guards the upgrade at the edge and forwards it to a per-connection Durable Object running under the Hibernation API; on Node they run in-process. See [WebSockets](/docs/websockets) for setup details.
+- **Plain sockets (`serverRoute(path).socket`/`useSocket`) run in a Durable Object.** On Cloudflare, the worker guards the upgrade at the edge and forwards it to a per-connection Durable Object running under the Hibernation API; on Node they run in-process. See [WebSockets](/docs/websockets) for setup details.
 - **`onJoin` teardown functions run only on Node.** A function returned from `onJoin` is called on connection close in the Node runtime. On Cloudflare a Durable Object can hibernate between messages, so the teardown cannot be preserved. Use `onLeave` for cleanup that must run on both runtimes.
 - **`conn.data` is read-only edge metadata.** `conn.data` is typed `Readonly<Data>` and seeded by the `data()` factory at upgrade time. For state that evolves and must broadcast, use `setPresence`. For Node-only mutable per-connection state, capture a closure variable in `onJoin()` instead.
 
 ## API reference
 
-### `defineRoom(channel, handler)`
+### `serverRoute(path).room(channel, handler)`
 
-Defines a typed broadcasting room bound to a `Channel`. Place it in a `serverRooms` export in a `.server` module.
+Defines a typed broadcasting room bound to a `Channel`. Leave `path` out for a room in `src/server` that belongs to no page. Place it in a `serverRooms` export in a `.server` module.
 
 | Parameter | Type                     | Description                                                                      |
 | --------- | ------------------------ | -------------------------------------------------------------------------------- |
@@ -382,6 +379,6 @@ import type {
 
 ## See also
 
-- [WebSockets](/docs/websockets): the typed socket primitive (`defineSocket` + `useSocket`) for private duplex channels.
+- [WebSockets](/docs/websockets): the typed socket primitive (`serverRoute(path).socket` + `useSocket`) for private duplex channels.
 - [Realtime Channels](/docs/realtime): server-to-client pub/sub over SSE with `defineChannel` + `publish`.
 - [Live Loaders](/docs/live-loaders): persistent streaming loaders for layout-scoped widgets.

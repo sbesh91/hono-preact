@@ -159,7 +159,7 @@ export async function runLoaderServer<T>(
     );
     // Post-coercion location params are `unknown` (schema output type erased
     // at the ref); the loader author's typed param shape came from the
-    // defineLoader generic. LooseLoaderFn is the sanctioned structural-read
+    // `serverRoute(r).loader` generic. LooseLoaderFn is the sanctioned structural-read
     // boundary shared by BOTH paths (SSR here + RPC loaders-handler).
     const invoke = loaderRef.fn as unknown as LooseLoaderFn;
     // Construct the arg explicitly rather than spreading `ctx` to avoid

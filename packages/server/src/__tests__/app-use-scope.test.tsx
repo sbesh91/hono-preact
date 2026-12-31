@@ -35,7 +35,7 @@ function Page() {
 type Seen = { scope: string; hasLocation: boolean };
 
 // `ctx.location` is present on page and loader ctx and OPTIONAL on action ctx
-// (a bare `defineAction` is route-independent, so there is no
+// (`serverRoute().action` is route-independent, so there is no
 // route-authoritative URL to hand a guard). Off the all-scope ctx it therefore
 // reads as `RouteLocation | undefined`, which is the check an app-tier guard has to
 // make -- and exactly what the old `ServerMiddleware<'page'>` typing, promising

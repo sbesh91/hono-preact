@@ -1,5 +1,6 @@
+import type { RoutelessBinder } from '@hono-preact/iso';
 import { describe, it, expect, vi } from 'vitest';
-import { defineChannel, defineRoom } from '@hono-preact/iso';
+import { defineChannel, serverRoute } from '@hono-preact/iso';
 import type { RoomDef, RoomEnvelope } from '@hono-preact/iso/internal';
 import {
   engineJoin,
@@ -69,9 +70,9 @@ function makeFakeTransport(
 const channel = defineChannel('room/:roomId')<{ text: string }>();
 
 function makeDef(
-  handler: Parameters<typeof defineRoom>[1]
+  handler: Parameters<RoutelessBinder['room']>[1]
 ): RoomDef<unknown, unknown, unknown, unknown, unknown> {
-  return defineRoom(channel, handler) as unknown as RoomDef<
+  return serverRoute().room(channel, handler) as unknown as RoomDef<
     unknown,
     unknown,
     unknown,

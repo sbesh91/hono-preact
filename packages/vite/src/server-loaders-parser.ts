@@ -1,4 +1,9 @@
-import type { Program, CallExpression, ObjectExpression } from '@babel/types';
+import type {
+  Program,
+  CallExpression,
+  Node,
+  ObjectExpression,
+} from '@babel/types';
 
 export type ParsedLoaderEntry = {
   /** Loader name (the key in serverLoaders, e.g. "summary"). */
@@ -7,26 +12,21 @@ export type ParsedLoaderEntry = {
   call: CallExpression;
   /** The opts ObjectExpression if the call has an opts arg; otherwise null. */
   optsArg: ObjectExpression | null;
-  /** Whether the loader is bound to a route. True for the `route.loader(...)` /
-   * `serverRoute(...).loader(...)` member-call form (which threads a route id on
-   * the server); false for the bare `defineLoader(...)` identifier form (a
-   * route-independent loader). The client stub carries this so `LoaderHost` can
-   * refuse a route-bound loader consumed with no resolvable location. */
+  /** Whether the loader has a route: false when its binder is a zero-argument
+   * `serverRoute()`. The client stub carries this so `LoaderHost` can refuse a
+   * route-bound loader consumed with no resolvable location. A binder this file
+   * does not declare counts as bound. */
   routeBound: boolean;
 };
 
 /**
- * Whether a call expression produces a loader inside `serverLoaders`. Matches
- * both `defineLoader(...)` and the `serverRoute(...).loader(...)` /
- * `route.loader(...)` factory form (a non-computed `.loader` member call). The
+ * Whether a call expression produces a loader inside `serverLoaders`: a
+ * non-computed `.loader(...)` member call on a `serverRoute(...)` binder. The
  * `serverLoaders` contract guarantees its values are `LoaderRef`s, and only
- * these two forms produce them, so matching `.loader(...)` here is safe.
+ * this form produces them, so matching the member name alone is safe.
  */
 export function isLoaderCall(call: CallExpression): boolean {
   const callee = call.callee;
-  if (callee.type === 'Identifier' && callee.name === 'defineLoader') {
-    return true;
-  }
   return (
     callee.type === 'MemberExpression' &&
     !callee.computed &&
@@ -35,9 +35,32 @@ export function isLoaderCall(call: CallExpression): boolean {
   );
 }
 
+function isRoutelessBinderCall(node: Node | null | undefined): boolean {
+  return (
+    node?.type === 'CallExpression' &&
+    node.callee.type === 'Identifier' &&
+    node.callee.name === 'serverRoute' &&
+    node.arguments.length === 0
+  );
+}
+
+/** Names of top-level `const x = serverRoute()` binders. */
+function routelessBinderNames(program: Program): Set<string> {
+  const names = new Set<string>();
+  for (const stmt of program.body) {
+    if (stmt.type !== 'VariableDeclaration') continue;
+    for (const { id, init } of stmt.declarations) {
+      if (id.type === 'Identifier' && isRoutelessBinderCall(init)) {
+        names.add(id.name);
+      }
+    }
+  }
+  return names;
+}
+
 /**
- * Walk a parsed program for `export const serverLoaders = { name: defineLoader(fn, opts?), ... }`.
- * Returns one entry per object property whose value is a defineLoader(...) call.
+ * Walk a parsed program for `export const serverLoaders = { name: route.loader(fn, opts?), ... }`.
+ * Returns one entry per object property whose value is a `.loader(...)` call.
  * The property key may be a bare identifier (`summary:`) or a string literal
  * (`'my-loader':`); both yield the loader name threaded into the client stub.
  * Non-matching properties (spread elements, computed/other-typed keys, non-call
@@ -46,6 +69,7 @@ export function isLoaderCall(call: CallExpression): boolean {
  */
 export function parseServerLoaders(program: Program): ParsedLoaderEntry[] {
   const entries: ParsedLoaderEntry[] = [];
+  const routeless = routelessBinderNames(program);
 
   for (const stmt of program.body) {
     if (
@@ -91,10 +115,12 @@ export function parseServerLoaders(program: Program): ParsedLoaderEntry[] {
         const optsArg =
           optsCandidate?.type === 'ObjectExpression' ? optsCandidate : null;
 
-        // Route-bound iff the call is the member form (`route.loader(...)` /
-        // `serverRoute(...).loader(...)`); the bare `defineLoader(...)` identifier
-        // form is route-independent.
-        const routeBound = call.callee.type === 'MemberExpression';
+        const binder =
+          call.callee.type === 'MemberExpression' ? call.callee.object : null;
+        const routeBound = !(
+          isRoutelessBinderCall(binder) ||
+          (binder?.type === 'Identifier' && routeless.has(binder.name))
+        );
 
         entries.push({
           name,
@@ -110,7 +136,7 @@ export function parseServerLoaders(program: Program): ParsedLoaderEntry[] {
 }
 
 /**
- * Read the `cacheKeyParams` option from a defineLoader opts ObjectExpression
+ * Read the `cacheKeyParams` option from a loader opts ObjectExpression
  * literal. Returns `string[]` for array literals of string literals, `'*'`
  * for the wildcard string literal, or undefined if not present or
  * unsupported shape.

@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
+import { serverRoute } from '../../server-route.js';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, cleanup, waitFor } from '@testing-library/preact';
 import type { JSX } from 'preact';
-import { defineLoader } from '../../define-loader.js';
+
 import { Loader } from '../loader.js';
 import type { RouteLocation } from '@hono-preact/iso/internal/router';
 
@@ -19,7 +20,7 @@ afterEach(() => {
 
 describe('useData (always-on signal cell)', () => {
   it('settles to the resolved value (does not freeze at loading)', async () => {
-    const loader = defineLoader<{ title: string }>(async () => ({
+    const loader = serverRoute().loader<{ title: string }>(async () => ({
       title: 'settled',
     }));
 
@@ -42,7 +43,7 @@ describe('useData (always-on signal cell)', () => {
   });
 
   it('throws a clear error when called outside a <Loader>', () => {
-    const loader = defineLoader<{ n: number }>(async () => ({ n: 1 }));
+    const loader = serverRoute().loader<{ n: number }>(async () => ({ n: 1 }));
     function Bare(): JSX.Element {
       loader.useData();
       return <span />;

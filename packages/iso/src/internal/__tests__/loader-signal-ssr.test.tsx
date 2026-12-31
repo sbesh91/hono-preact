@@ -1,8 +1,9 @@
 // @vitest-environment node
+import { serverRoute } from '../../server-route.js';
 import { describe, it, expect, afterEach } from 'vitest';
 import { renderToStringAsync } from 'preact-render-to-string';
 import { useContext } from 'preact/hooks';
-import { defineLoader } from '../../define-loader.js';
+
 import { Loader } from '../loader.js';
 import { LoaderDataContext } from '../contexts.js';
 import { env } from '../../is-browser.js';
@@ -23,7 +24,7 @@ afterEach(() => {
 describe('loader signal under preact-render-to-string', () => {
   it('renders a useData node to the SSR value without throwing', async () => {
     env.current = 'server';
-    const loader = defineLoader<{ title: string }>(async () => ({
+    const loader = serverRoute().loader<{ title: string }>(async () => ({
       title: 'server-title',
     }));
 
@@ -49,7 +50,7 @@ describe('loader signal under preact-render-to-string', () => {
     // suspended `DataReader` subtree is the cheapest thing that fails against
     // that shape.
     env.current = 'server';
-    const loader = defineLoader<{ title: string }>(async () => ({
+    const loader = serverRoute().loader<{ title: string }>(async () => ({
       title: 'server-title',
     }));
 

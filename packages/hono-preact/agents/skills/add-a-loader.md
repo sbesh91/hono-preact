@@ -4,7 +4,8 @@
 
 ## Mental model (read first)
 
-- Data comes from a `defineLoader` in a colocated `*.server.ts` file, not from
+- Data comes from `serverRoute('/path').loader(fn)` in a colocated `*.server.ts` file, where
+  `/path` is the page's route in `src/routes.ts`. It does not come from
   `getServerSideProps`, a route handler, or `fetch` in `useEffect`.
 - A `.server.ts` file may export only `serverLoaders` and `serverActions` (plus erased
   `export type`s). The Vite plugin rewrites the client's import of `serverLoaders` into a
@@ -21,10 +22,10 @@
 1. Create or extend `src/pages/<name>.server.ts`:
 
    ```ts file=src/pages/profile.server.ts
-   import { defineLoader } from 'hono-preact';
+   import { serverRoute } from 'hono-preact';
 
    export const serverLoaders = {
-     default: defineLoader(async () => ({
+     default: serverRoute('/profile').loader(async () => ({
        message: 'Hello from the server',
        renderedAt: new Date().toISOString(),
      })),
@@ -34,7 +35,27 @@
    The loader function receives `{ c, location, signal }` (the Hono context, the route
    location, and an abort signal) and returns the data. Read request-scoped values off `c`.
 
-2. There is nothing to wire in `src/routes.ts`. A `.server.ts` file named after the
+2. Make sure the page has a route in `src/routes.ts`. `serverRoute('/profile')` is a type
+   error until it does:
+
+   ```ts file=src/routes.ts
+   import { defineRoutes } from 'hono-preact';
+
+   const routeTree = [
+     { path: '/', view: () => import('./pages/home.js') },
+     { path: '/profile', view: () => import('./pages/profile.js') },
+   ] as const;
+
+   export default defineRoutes(routeTree);
+
+   declare module 'hono-preact' {
+     interface RegisteredRoutes {
+       tree: typeof routeTree;
+     }
+   }
+   ```
+
+   The server file itself needs no entry. A `.server.ts` file named after the
    route's view file (`profile.tsx` pairs with `profile.server.ts`) is discovered and
    wired to the route automatically. The explicit `server:` field on a route node is
    an advanced override (a non-sibling module, or `server: false` to opt out).

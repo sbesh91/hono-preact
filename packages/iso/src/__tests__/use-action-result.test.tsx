@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
+import { serverRoute } from '../server-route.js';
 import { describe, expect, it, afterEach } from 'vitest';
 import { render, screen, act, cleanup } from '@testing-library/preact';
-import { defineAction } from '../action.js';
+
 import { toInternalActionRef } from '../internal/action-ref.js';
 import { ActionResultContext } from '../action-result-context.js';
 import { useActionResult } from '../use-action-result.js';
@@ -232,7 +233,7 @@ describe('useActionResult', () => {
   });
 });
 
-// T1 (an earlier review). `defineAction` attaches `__module`/`__action` only when
+// T1 (an earlier review). `serverRoute().action` attaches `__module`/`__action` only when
 // the Vite `moduleKeyPlugin` injected them (`action.ts:152-153` guards both with
 // `!== undefined`), so a stub from an unprocessed module carries NEITHER.
 //
@@ -251,7 +252,9 @@ describe('a stub with no injected identity matches NOTHING', () => {
       submittedPayload: {},
     });
     // A stub object, but the plugin never rewrote it.
-    const unrewritten = toInternalActionRef(defineAction(async () => 1));
+    const unrewritten = toInternalActionRef(
+      serverRoute().action(async () => 1)
+    );
     const { container } = render(<Reader stub={unrewritten} />);
     // Under the defect this rendered the OTHER action's deny message: a signup
     // form showing "Task deleted".
@@ -304,7 +307,9 @@ describe('the any-action fallback follows a stub that appears or vanishes', () =
     // No stub: the designed any-action fallback.
     expect(container.textContent).toContain('Task deleted');
 
-    const unrewritten = toInternalActionRef(defineAction(async () => 1));
+    const unrewritten = toInternalActionRef(
+      serverRoute().action(async () => 1)
+    );
     rerender(<Reader stub={unrewritten} />);
     expect(container.textContent).toBe('null');
     clearLastActionResult('pages/other.server', 'submit');
@@ -317,7 +322,9 @@ describe('the any-action fallback follows a stub that appears or vanishes', () =
       message: 'Task deleted',
       submittedPayload: {},
     });
-    const unrewritten = toInternalActionRef(defineAction(async () => 1));
+    const unrewritten = toInternalActionRef(
+      serverRoute().action(async () => 1)
+    );
     const { container, rerender } = render(<Reader stub={unrewritten} />);
     expect(container.textContent).toBe('null');
 

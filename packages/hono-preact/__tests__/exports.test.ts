@@ -14,8 +14,7 @@ describe('hono-preact root export (iso runtime)', () => {
     const m = await import('hono-preact');
     expect(typeof m.definePage).toBe('function');
     expect(typeof m.defineRoutes).toBe('function');
-    expect(typeof m.defineLoader).toBe('function');
-    expect(typeof m.defineAction).toBe('function');
+    expect(typeof m.serverRoute).toBe('function');
     expect(typeof m.defineServerMiddleware).toBe('function');
     expect(typeof m.defineClientMiddleware).toBe('function');
     expect(typeof m.defineStreamObserver).toBe('function');

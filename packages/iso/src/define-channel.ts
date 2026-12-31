@@ -80,15 +80,12 @@ export interface Channel<Name extends string, Payload> {
  * boot, by `@hono-preact/server`'s route-binding guard, reusing the SAME
  * `isHazardousColonSegment` predicate so the two validators cannot drift.
  *
- * Exported so `defineRoom` (define-room.ts) can run the SAME check on a
+ * Exported so `makeRoomRef` (define-room.ts) can run the SAME check on a
  * `Channel` passed in structurally: `Channel` is a public type export, so a
  * hand-rolled `{ name, key }` literal bypasses `defineChannel`'s own call to
  * this function entirely unless the room constructor re-validates it too.
- * `constructorLabel` names whichever public constructor actually ran the
- * check (`defineChannel` here; `defineRoom`/`serverRoute(r).room` when
- * `defineRoom` re-validates a hand-rolled `Channel`), so the thrown message
- * always points at the call the author actually made rather than always
- * blaming `defineChannel`.
+ * `constructorLabel` names the public call that ran the check, so the thrown
+ * message points at the call the author made.
  */
 export function assertConformingChannelName(
   name: string,

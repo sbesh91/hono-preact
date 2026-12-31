@@ -1,13 +1,13 @@
 // @vitest-environment happy-dom
+import { serverRoute } from '../server-route.js';
 import { describe, it, expect } from 'vitest';
-import { defineAction } from '../action.js';
 
-describe('defineAction', () => {
+describe('serverRoute().action', () => {
   it('returns the function unchanged at runtime', () => {
     const fn = async (_ctx: unknown, _payload: { name: string }) => ({
       ok: true,
     });
-    const stub = defineAction(fn);
+    const stub = serverRoute().action(fn);
     expect(stub).toBe(fn as unknown);
   });
 
@@ -16,11 +16,11 @@ describe('defineAction', () => {
       ok: true,
     });
     // Simulate a strict-ESM frozen module export by freezing the function
-    // before defineAction wraps it. Direct assignment would throw on a
+    // before serverRoute().action wraps it. Direct assignment would throw on a
     // frozen object; defineProperty with `configurable: true` on a fresh
     // property succeeds.
     const use = [{ kind: 'middleware' as const, runs: 'server' as const }];
-    const stub = defineAction(fn, { use: use as never });
+    const stub = serverRoute().action(fn, { use: use as never });
     expect((stub as unknown as { use?: unknown }).use).toBe(use);
     // Verify the property is non-enumerable (we set enumerable: false).
     const descriptor = Object.getOwnPropertyDescriptor(stub, 'use');
@@ -30,7 +30,7 @@ describe('defineAction', () => {
 
   it('leaves `use` unset when no opts are passed', () => {
     const fn = async (_ctx: unknown, _payload: unknown) => null;
-    const stub = defineAction(fn);
+    const stub = serverRoute().action(fn);
     expect((stub as unknown as { use?: unknown }).use).toBeUndefined();
   });
 });

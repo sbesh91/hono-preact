@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
 import { renderPage } from '../render.js';
-import { defineLoader } from '@hono-preact/iso';
+import { serverRoute } from '@hono-preact/iso';
 import { Loader, getRequestStore } from '@hono-preact/iso/internal';
 import type { RouteLocation } from '@hono-preact/iso/internal/router';
 
@@ -28,7 +28,7 @@ const loc = {
 
 describe('renderPage: streaming SSR', () => {
   it('preserves single-shot behavior when no streaming loaders are present', async () => {
-    const loader = defineLoader(async () => ({ msg: 'hi' }));
+    const loader = serverRoute().loader(async () => ({ msg: 'hi' }));
     const app = new Hono();
     app.get('/', (c) =>
       renderPage(
@@ -46,7 +46,7 @@ describe('renderPage: streaming SSR', () => {
   });
 
   it('streams chunks as inline script tags for an async-generator loader', async () => {
-    const loader = defineLoader<{ count: number }>(async function* () {
+    const loader = serverRoute().loader<{ count: number }>(async function* () {
       yield { count: 1 };
       yield { count: 2 };
       yield { count: 3 };
@@ -74,7 +74,7 @@ describe('renderPage: streaming SSR', () => {
   });
 
   it('wraps loader output with a data-loader element carrying the first-chunk JSON', async () => {
-    const loader = defineLoader(async () => ({ msg: 'hello-preload' }));
+    const loader = serverRoute().loader(async () => ({ msg: 'hello-preload' }));
     const app = new Hono();
     app.get('/', (c) =>
       renderPage(
@@ -96,7 +96,7 @@ describe('renderPage: streaming SSR', () => {
   });
 
   it('emits an error script tag when the generator throws, masked as Stream failed by default (production)', async () => {
-    const loader = defineLoader(async function* (): AsyncGenerator<{
+    const loader = serverRoute().loader(async function* (): AsyncGenerator<{
       count: number;
     }> {
       yield { count: 1 };
@@ -119,7 +119,7 @@ describe('renderPage: streaming SSR', () => {
   });
 
   it('passes the real error message through when dev: true', async () => {
-    const loader = defineLoader(async function* (): AsyncGenerator<{
+    const loader = serverRoute().loader(async function* (): AsyncGenerator<{
       count: number;
     }> {
       yield { count: 1 };
@@ -143,7 +143,7 @@ describe('renderPage: streaming SSR', () => {
 
   it('escapes < in streamed JSON payloads so </script> cannot break out of the script context', async () => {
     const hostile = '</script><script>window.__pwned=true</script>';
-    const loader = defineLoader<{ note: string }>(async function* () {
+    const loader = serverRoute().loader<{ note: string }>(async function* () {
       yield { note: 'first' };
       yield { note: hostile };
     });
@@ -172,13 +172,14 @@ describe('renderPage: streaming SSR', () => {
     // A streaming loader that yields once, awaits, then reads the per-request
     // ALS store and yields whether it was visible. If runRequestScope context
     // is lost between yields, the second yield reports false.
-    const loader = defineLoader<{ scopeVisible: boolean; pass: number }>(
-      async function* () {
-        yield { scopeVisible: getRequestStore() !== undefined, pass: 1 };
-        await new Promise((r) => setTimeout(r, 5));
-        yield { scopeVisible: getRequestStore() !== undefined, pass: 2 };
-      }
-    );
+    const loader = serverRoute().loader<{
+      scopeVisible: boolean;
+      pass: number;
+    }>(async function* () {
+      yield { scopeVisible: getRequestStore() !== undefined, pass: 1 };
+      await new Promise((r) => setTimeout(r, 5));
+      yield { scopeVisible: getRequestStore() !== undefined, pass: 2 };
+    });
     const app = new Hono();
     app.get('/', (c) =>
       renderPage(
@@ -200,7 +201,7 @@ describe('renderPage: streaming SSR', () => {
   });
 
   it('escapes < in error payloads so a hostile error.message cannot break the script (dev)', async () => {
-    const loader = defineLoader(async function* (): AsyncGenerator<{
+    const loader = serverRoute().loader(async function* (): AsyncGenerator<{
       count: number;
     }> {
       yield { count: 1 };
@@ -223,7 +224,7 @@ describe('renderPage: streaming SSR', () => {
   });
 
   it('sets anti-buffering headers on the streaming response', async () => {
-    const loader = defineLoader<{ count: number }>(async function* () {
+    const loader = serverRoute().loader<{ count: number }>(async function* () {
       yield { count: 1 };
       yield { count: 2 };
     });
@@ -243,7 +244,7 @@ describe('renderPage: streaming SSR', () => {
   });
 
   it('does not set chunked/anti-buffering headers on non-streaming responses', async () => {
-    const loader = defineLoader(async () => ({ msg: 'sync' }));
+    const loader = serverRoute().loader(async () => ({ msg: 'sync' }));
     const app = new Hono();
     app.get('/', (c) =>
       renderPage(
@@ -271,7 +272,7 @@ describe('renderPage: streaming SSR', () => {
     });
     let secondYielded = false;
 
-    const loader = defineLoader<{ n: number }>(async function* () {
+    const loader = serverRoute().loader<{ n: number }>(async function* () {
       yield { n: 1 };
       await gate;
       secondYielded = true;
@@ -331,7 +332,7 @@ describe('renderPage: streaming SSR', () => {
     // (≈1–2) and far below a heap-exhausting count.
     const CAP = 5000;
     let produced = 0;
-    const loader = defineLoader<{ n: number }>(async function* () {
+    const loader = serverRoute().loader<{ n: number }>(async function* () {
       while (produced < CAP) {
         produced += 1;
         yield { n: produced };
@@ -375,7 +376,7 @@ describe('renderPage: streaming SSR', () => {
     // Promise executor below, which TypeScript's control-flow analysis cannot
     // see, so a `= null` seed would narrow the outer read to `null`.
     let releaseSecondYield: (() => void) | undefined;
-    const loader = defineLoader<{ count: number }>(async function* () {
+    const loader = serverRoute().loader<{ count: number }>(async function* () {
       yield { count: 1 };
       await new Promise<void>((resolve) => {
         releaseSecondYield = resolve;

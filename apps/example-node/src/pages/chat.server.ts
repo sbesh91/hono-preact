@@ -1,4 +1,4 @@
-import { defineSocket } from 'hono-preact';
+import { serverRoute } from 'hono-preact';
 
 type Incoming = { kind: 'say'; text: string };
 type Outgoing = { kind: 'echo'; text: string } | { kind: 'tick'; n: number };
@@ -8,7 +8,7 @@ export const serverSockets = {
   // Per-connection mutable state (the tick count) lives in a closure variable
   // captured by open(). No data factory is declared on this socket, so
   // socket.data is unused here.
-  chat: defineSocket<Incoming, Outgoing>({
+  chat: serverRoute('/').socket<Incoming, Outgoing>({
     open(socket) {
       let n = 0;
       const id = setInterval(() => {

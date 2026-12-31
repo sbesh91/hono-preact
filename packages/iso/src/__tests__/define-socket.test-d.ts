@@ -1,10 +1,6 @@
-// Type-level contract for defineSocket. Run under `pnpm test:types`.
+// Type-level contract for serverRoute().socket. Run under `pnpm test:types`.
 import { expectTypeOf } from 'vitest';
-import {
-  defineSocket,
-  type SocketRef,
-  type SocketHandler,
-} from '../define-socket.js';
+import { type SocketRef, type SocketHandler } from '../define-socket.js';
 import { serverRoute } from '../server-route.js';
 import { defineServerMiddleware } from '../define-middleware.js';
 import { useSocket } from '../use-socket.js';
@@ -16,7 +12,7 @@ type In = { kind: 'ping' } | { kind: 'say'; text: string };
 type Out = { kind: 'pong'; at: number } | { kind: 'said'; text: string };
 
 function _probes() {
-  const ref = defineSocket<In, Out, { joinedAt: number }>({
+  const ref = serverRoute().socket<In, Out, { joinedAt: number }>({
     open(socket) {
       // socket.send is typed to Outgoing; socket.data to Readonly<Data>.
       expectTypeOf(socket.data).toEqualTypeOf<Readonly<{ joinedAt: number }>>();
@@ -37,7 +33,7 @@ function _probes() {
 // in-place mutation is a compile error too (it would silently vanish on a CF DO
 // re-read, like a top-level one).
 function _deepReadonlyDataProbe() {
-  const ref = defineSocket<
+  const ref = serverRoute().socket<
     In,
     Out,
     { profile: { name: string; tags: string[] } }
@@ -88,7 +84,7 @@ function _openArityProbe() {
 
 // Probe: ref.useSocket() method form typechecks and infers message types.
 function _useSocketMethodProbe() {
-  const ref = defineSocket<In, Out, undefined>({});
+  const ref = serverRoute().socket<In, Out, undefined>({});
   // ref is typed as SocketRef<In, Out>; .useSocket should exist.
   const result = ref.useSocket({
     onMessage(msg) {
@@ -115,7 +111,7 @@ function _useSocketMethodProbe() {
 function _asyncDataProbe() {
   type In = { kind: 'ping' } | { kind: 'say'; text: string };
   type Out = { kind: 'pong'; at: number } | { kind: 'said'; text: string };
-  const refAsync = defineSocket<In, Out, { joinedAt: number }>({
+  const refAsync = serverRoute().socket<In, Out, { joinedAt: number }>({
     data: async (c) => {
       expectTypeOf(c).not.toBeNever();
       return { joinedAt: 1 };
@@ -138,7 +134,7 @@ serverRoute('/board/:id').socket<{ ping: true }, { pong: true }>({
 });
 
 // A bare socket's factory params are {} (second arg present but empty).
-defineSocket<{ ping: true }, { pong: true }>({
+serverRoute().socket<{ ping: true }, { pong: true }>({
   data: (_c: Context, params) => {
     expectTypeOf(params).toEqualTypeOf<{}>();
     return undefined;
@@ -252,12 +248,12 @@ const _socketUseProbe = () => {
     await next();
   });
 
-  defineSocket({ use: [allScopes] });
-  defineSocket({ use: [loaderScoped] });
+  serverRoute().socket({ use: [allScopes] });
+  serverRoute().socket({ use: [loaderScoped] });
   // @ts-expect-error page-scope middleware never receives a page ctx here
-  defineSocket({ use: [pageScoped] });
+  serverRoute().socket({ use: [pageScoped] });
   // @ts-expect-error action-scope middleware never receives an action ctx here
-  defineSocket({ use: [actionScoped] });
+  serverRoute().socket({ use: [actionScoped] });
 };
 
 void _socketUseProbe;

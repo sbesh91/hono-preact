@@ -155,7 +155,7 @@ A listing page needs every page's metadata without loading every page. Read it i
 
 ```ts
 // src/pages/articles/index.server.ts
-import { defineLoader } from 'hono-preact';
+import { serverRoute } from 'hono-preact';
 
 type Meta = { title: string; date: string };
 
@@ -165,7 +165,7 @@ const metas = import.meta.glob<Meta>('./*.mdx', {
 });
 
 export const serverLoaders = {
-  default: defineLoader(async () =>
+  default: serverRoute('/articles').loader(async () =>
     Object.entries(metas).map(([file, meta]) => ({
       slug: file.slice(2, -'.mdx'.length),
       ...meta,

@@ -65,7 +65,7 @@ export type ActionUse<TChunk, TResult, Streaming extends boolean> = Use<
 
 /**
  * One entry of an action's `use`, spelled so a `const` type parameter on
- * `defineAction` can capture the literal tuple (and therefore each element's
+ * `.action(...)` can capture the literal tuple (and therefore each element's
  * own `TDeny`) before it widens to the erasing array element type.
  *
  * `unknown` suffices in the TDeny slot here because TDeny sits only
@@ -82,7 +82,7 @@ export type ActionUseElement<TChunk = unknown, TResult = unknown> =
   | StreamObserver<TChunk, TResult>;
 
 /**
- * The CONSTRAINT for `defineAction`'s `const U` parameter. Deliberately free of
+ * The CONSTRAINT for `.action(...)`'s `const U` parameter. Deliberately free of
  * `TChunk` / `TResult`: a constraint that mentioned them would be checked while
  * they are still unfixed, and TypeScript would settle them at their defaults
  * before `fn` got a chance to infer, silently collapsing a streaming action's

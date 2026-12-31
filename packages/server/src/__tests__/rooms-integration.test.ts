@@ -17,7 +17,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { Hono } from 'hono';
 import { WebSocket } from 'ws';
 import type { AddressInfo } from 'node:net';
-import { defineChannel, defineRoom } from '@hono-preact/iso';
+import { defineChannel, serverRoute } from '@hono-preact/iso';
 import type { RoomDef } from '@hono-preact/iso/internal';
 import {
   installWebSocketUpgrader,
@@ -162,7 +162,7 @@ beforeAll(async () => {
 
   // Build the room registry directly (mirrors the socket integration pattern
   // of providing a synthetic module map instead of calling the full Vite build).
-  const cursorsDef = defineRoom(cursorsChannel, {
+  const cursorsDef = serverRoute().room(cursorsChannel, {
     presence: () => ({ x: 0, y: 0 }),
     onMessage(conn, msg) {
       conn.broadcast(msg);

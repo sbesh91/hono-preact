@@ -93,7 +93,7 @@ export function serverLoaderValidationPlugin(): Plugin {
       if (hasDefault) {
         errors.push(
           `${id}: .server files may not use a default export. ` +
-            `Use \`export const serverLoaders = { default: defineLoader(...) }\` instead.`
+            `Use \`export const serverLoaders = { default: serverRoute('/your-route').loader(fn) }\` instead.`
         );
       }
       if (
@@ -104,7 +104,7 @@ export function serverLoaderValidationPlugin(): Plugin {
       ) {
         errors.push(
           `${id}: .server files must export at least one of 'serverLoaders', 'serverActions', 'serverRooms', or 'serverSockets'. ` +
-            `Use \`export const serverLoaders = { default: defineLoader(fn) }\` to define loaders.`
+            `Use \`export const serverLoaders = { default: serverRoute('/your-route').loader(fn) }\` to define loaders.`
         );
       }
 

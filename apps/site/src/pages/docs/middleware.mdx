@@ -6,11 +6,11 @@ Middleware is how you add auth gates, tracing, timing, and request logging to lo
 
 Each layer attaches its `use` array through a different surface:
 
-| Layer | Where you declare it                                           | What it wraps                                                                                                                                                                        |
-| ----- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| App   | `defineApp({ use })` default-exported from `src/app-config.ts` | Every page render, every loader, every action.                                                                                                                                       |
-| Page  | `use` on a route node in `src/routes.ts`                       | The matched node and its descendants: renders, plus route-bound loaders and actions (`serverRoute(r)`). A bare `defineLoader` / `defineAction` RPC is route-independent (see below). |
-| Unit  | `defineLoader(fn, { use })` / `defineAction(fn, { use })`      | Just that one loader or action call.                                                                                                                                                 |
+| Layer | Where you declare it                                           | What it wraps                                                                       |
+| ----- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| App   | `defineApp({ use })` default-exported from `src/app-config.ts` | Every page render, every loader, every action.                                      |
+| Page  | `use` on a route node in `src/routes.ts`                       | The matched node and its descendants: renders, loaders, actions, sockets and rooms. |
+| Unit  | `use` in the options of a loader or action                     | Just that one loader or action call.                                                |
 
 ```ts
 // apps/site/src/app-config.ts (optional file)
@@ -35,16 +35,16 @@ never reaches the browser, so client middleware attaches to route nodes, whose
 `use` the client dispatcher does see.
 
 The context field that catches people out is `location`. Page and loader scope
-always carry one; action scope carries one only for a route-bound action
-(`serverRoute(r).action`). Absent is not "unrestricted":
+always carry one; action scope carries one only when the action has a
+route (`serverRoute(path).action`). Absent is not "unrestricted":
 
 ```ts
 import { defineServerMiddleware, deny } from 'hono-preact';
 
 const requireOrgMember = defineServerMiddleware(async (ctx, next) => {
-  // A bare `defineAction` POST is route-independent and carries no location,
-  // so there is no org to check against. Fail closed rather than skipping.
-  if (!ctx.location) throw deny(403, 'Not route-bound');
+  // An action defined with `serverRoute()` has no route, so no location:
+  // there is no org to check against. Fail closed rather than skipping.
+  if (!ctx.location) throw deny(403, 'No route');
   if (!(await mayAccess(ctx.c, ctx.location.pathParams.orgId))) {
     throw deny(403, 'Not a member of this org');
   }
@@ -122,11 +122,9 @@ A `throw` in any ring propagates up through the surrounding `after` blocks (so a
 
 ### Nested routes compose down the tree
 
-A `use` on a route node inherits down the tree: it applies to the node's own view (if any) and every descendant. It covers the render path for the whole subtree and the RPC path of any **route-bound** loader or action (`serverRoute(r).loader` / `serverRoute(r).action`). You declare the guard once on the ancestor; leaves under it are gated without repeating anything. A sibling route that is not a descendant of the guarded node stays ungated.
+A `use` on a route node inherits down the tree: it applies to the node's own view (if any) and every descendant. It covers the render path for the whole subtree and every loader, action, socket and room of those pages. You declare the guard once on the ancestor; leaves under it are gated without repeating anything. A sibling route that is not a descendant of the guarded node stays ungated.
 
-Bare units are the exception, and loaders and actions behave the same way. A route-independent `defineLoader` or `defineAction` runs its SSR render inside the route chain, but its client-driven RPC (`POST /__loaders` for a loader, the action POST for an action) runs only the app-level `use` and the unit's own unit-level `use`, never the route node's page-layer `use`. So a bare unit colocated under a guarded route is gated on first paint but not on a direct RPC hit. A bare unit is route-independent by design: the client chooses where to POST, so the route it posts from is not a security boundary. Bind it with `serverRoute(r).loader` / `serverRoute(r).action` (as in the example above), or give it a unit-level `use`, to gate it everywhere.
-
-One server module can hold both kinds at once, and nothing flags the mix. A module that defines its loaders through a `route` binder and its actions with a plain `defineAction` reads as one route-bound unit, but only the loaders are gated by the route node; the actions are route-independent and their POST runs with the app-level and unit-level chains alone. Proximity in the file is not a gate. When a module is meant to sit behind a route's guard, bind every unit in it through the same binder:
+A page's `.server.ts` file names its route, `serverRoute('/projects/:projectId')`, and every unit it defines runs behind that route's chain. The client chooses where to POST, so the framework reads the chain from this declared path, never from the page the request came from:
 
 ```ts
 const route = serverRoute('/projects/:projectId');
@@ -138,13 +136,13 @@ export const serverLoaders = {
 };
 
 export const serverActions = {
-  // Bound through the same binder, so the route node's `use` gates this too.
-  // A plain `defineAction` here would not be gated by the route node.
   moveCard: route.action(async (ctx, input) => moveCard(input)),
 };
 ```
 
-Mixing is legitimate when it is deliberate: an action that genuinely serves several routes, or one whose gate belongs on the unit rather than the page, is better off bare with its own `use`. The rule is that the choice should be explicit per unit, because reading the module will not tell you which chain each one runs.
+A path that is missing, or that is not the route the file belongs to, is an error. In development every page shows the message. In production pages still load, and every loader, action and socket request is refused.
+
+A unit that belongs to no page lives in the [`src/server` registry](/docs/routes#the-srcserver-registry) and is defined with `serverRoute()`, with no path. It runs only the app-level `use` and its own `use`, so put any guard it needs in its own `use`.
 
 A layout's own server module binds either scope of its node. `serverRoute('/admin/*')` is the subtree scope: the chain every descendant inherits (the layout's inherited and own `use`), the usual spelling for shell data. `serverRoute('/admin')` is the page scope: the deepest composed chain for the pattern string, which adds the index child's own `use` when the index child declares one (see [Binding a layout's loaders](/docs/loaders#binding-a-layouts-loaders)).
 
@@ -178,7 +176,7 @@ A page request (SSR GET) to `/admin/users/42` runs:
 root:before                     // appConfig.use
   admin:before                  // /admin node use: adminGate
     audit:before                // /admin/users/:id loader unit use: auditLog
-      unit:before               // defineLoader({ use })
+      unit:before               // the loader's own use
         inner
       unit:after
     audit:after
@@ -193,11 +191,10 @@ When multiple ancestors each carry `use`, they compose outer-to-inner in tree or
 `defineServerMiddleware` runs on the server side: during SSR, during the page-tsx pre-render, and during loader/action RPC calls. It receives the Hono `Context`, so cookies, headers, and signed-cookie helpers work as you'd expect.
 
 The context's shape follows the scope: page and loader scope carry a `location`
-(path and search params), and route-bound action scope does too. A per-resource
-gate declared on a route node that reads `ctx.location.pathParams` therefore
-applies to renders, loaders, and route-bound actions (`serverRoute(r).action`)
-alike. Two cases carry no location: a bare `defineAction` (route-independent, so
-bind it with `serverRoute(r)` or give it a unit-level `use` to gate it), and the
+(path and search params), and action scope does too when the action has a route.
+A per-resource gate declared on a route node that reads `ctx.location.pathParams`
+therefore applies to renders, loaders, and actions alike. Two cases carry no
+location: an action defined with `serverRoute()`, which has no route, and the
 in-process `call()` path (server-to-server, which runs no route-node middleware).
 
 The scope argument to `defineServerMiddleware` picks which of those contexts the
@@ -286,7 +283,7 @@ const rateLimit = defineServerMiddleware<'action'>(async (ctx, next) => {
 
 ### Typing the deny payload
 
-`defineServerMiddleware` also takes the scope as its first ARGUMENT. It behaves identically at runtime; the difference is that TypeScript can then infer both the scope and the type of the `data` the middleware denies with, and `defineAction` unions those types across a `use` array onto its `mutate` result's [deny arm](/docs/actions#the-deny-arm):
+`defineServerMiddleware` also takes the scope as its first ARGUMENT. It behaves identically at runtime; the difference is that TypeScript can then infer both the scope and the type of the `data` the middleware denies with, and `.action` unions those types across a `use` array onto the `mutate` result's [deny arm](/docs/actions#the-deny-arm):
 
 ```ts
 const rateLimit = defineServerMiddleware('action', async (ctx, next) => {
@@ -380,7 +377,7 @@ Failure isolation: if one observer's callback throws, the framework logs it and 
 | `onAbort` | `(ctx, { chunks }) => void`         | The client navigated away or aborted, or a server render ended the stream after its first value. |
 
 ```ts
-import { defineStreamObserver, defineLoader } from 'hono-preact';
+import { defineStreamObserver, serverRoute } from 'hono-preact';
 
 const trace = defineStreamObserver({
   onStart: (ctx) => console.log('stream:start', ctx.loader),
@@ -393,7 +390,7 @@ const trace = defineStreamObserver({
 });
 
 export const serverLoaders = {
-  default: defineLoader(
+  default: serverRoute('/').loader(
     async function* () {
       for (const row of cursorRows()) yield row;
     },

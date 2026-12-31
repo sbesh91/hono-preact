@@ -1,6 +1,7 @@
+import { serverRoute } from '../server-route.js';
 import { describe, expectTypeOf, it } from 'vitest';
-import { defineAction, type ActionRef } from '../action.js';
-import { defineLoader } from '../define-loader.js';
+import { type ActionRef } from '../action.js';
+
 import type {
   InferActionPayload,
   InferActionResult,
@@ -11,9 +12,11 @@ import type { Serialize } from '../internal/serialize.js';
 
 describe('inference helpers', () => {
   it('extracts action payload, result, and chunk', () => {
-    const charge = defineAction(async (_ctx, _payload: { cents: number }) => ({
-      at: new Date(),
-    }));
+    const charge = serverRoute().action(
+      async (_ctx, _payload: { cents: number }) => ({
+        at: new Date(),
+      })
+    );
     expectTypeOf<InferActionPayload<typeof charge>>().toEqualTypeOf<{
       cents: number;
     }>();
@@ -31,7 +34,7 @@ describe('inference helpers', () => {
     // A streaming action is authored as a generator function (the third
     // ActionFn variant); `async () => ticker()` would be a Promise<Generator>
     // result, not a stream, and TChunk would stay `never`.
-    const live = defineAction(async function* (): AsyncGenerator<
+    const live = serverRoute().action(async function* (): AsyncGenerator<
       { n: number },
       void,
       unknown
@@ -44,7 +47,7 @@ describe('inference helpers', () => {
   });
 
   it('extracts loader data as the authored T', () => {
-    const movie = defineLoader(async () => ({
+    const movie = serverRoute().loader(async () => ({
       title: 'Dune',
       seen: new Date(),
     }));

@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
+import { serverRoute } from '../../server-route.js';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { renderHook, cleanup, act } from '@testing-library/preact';
 import { useEffect } from 'preact/hooks';
 import { defineChannel } from '../../define-channel.js';
-import { defineRoom } from '../../define-room.js';
+
 import { useRoom } from '../../use-room.js';
 import { FORM_MODULE_FIELD, FORM_ROOM_FIELD } from '../contract.js';
 
@@ -37,12 +38,12 @@ class FakeWS {
 }
 
 const channel = defineChannel('demo')<{ x: number }>();
-// Bare `defineRoom` carries no module/room key (the build's `.server` import
+// Bare `serverRoute().room` carries no module/room key (the build's `.server` import
 // transform is what normally stamps those on the client stub); stitch them on
 // here so the hook's `ready` gate actually opens a connection under test,
 // mirroring the hand-built `RoomRef` in use-room.test.tsx.
 const room = {
-  ...defineRoom(channel, { presence: () => ({ x: 0 }) }),
+  ...serverRoute().room(channel, { presence: () => ({ x: 0 }) }),
   [FORM_MODULE_FIELD]: 'pages/demo.server',
   [FORM_ROOM_FIELD]: 'demo',
 };

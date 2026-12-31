@@ -11,8 +11,8 @@ export type ActionEntry = {
   /**
    * The owning route pattern, present only for actions defined via
    * `serverRoute(r).action(fn)`. When set, the handler resolves the action's
-   * page-level `use` chain by this EXACT pattern; when absent (bare
-   * `defineAction`), it falls back to fuzzy-matching the request URL.
+   * page-level `use` chain by this EXACT pattern; when absent
+   * (`serverRoute().action`), the action runs behind no page tier.
    */
   routeId?: string;
 };
@@ -30,7 +30,7 @@ function extractActions(
   const out: Array<{ name: string; entry: ActionEntry }> = [];
   for (const [name, val] of Object.entries(mod.serverActions)) {
     if (typeof val !== 'function') continue;
-    // `defineAction` attaches `use` as a non-enumerable property on the
+    // `makeActionRef` attaches `use` as a non-enumerable property on the
     // function (see packages/iso/src/action.ts). Read it here as the single
     // deserialization boundary; the handler reads `entry.fn` and `entry.use`
     // through the typed ActionEntry shape from this point on.

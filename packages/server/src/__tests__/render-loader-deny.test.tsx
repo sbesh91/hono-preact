@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
-import { defineLoader, deny, redirect, Page } from '@hono-preact/iso';
+import { deny, redirect, Page, serverRoute } from '@hono-preact/iso';
 import { Loader } from '@hono-preact/iso/internal';
 import type { RouteLocation } from '@hono-preact/iso/internal/router';
 import { renderPage } from '../render.js';
 
-const board = defineLoader(async () => {
+const board = serverRoute().loader(async () => {
   throw deny(404, "No project named 'nope'.");
 });
 
@@ -41,7 +41,7 @@ describe('SSR loader deny renders errorFallback at the deny status', () => {
 });
 
 // A loader with NO local errorFallback, used under a Page that HAS one.
-const bareLoader = defineLoader(async () => {
+const bareLoader = serverRoute().loader(async () => {
   throw deny(404, 'nope');
 });
 const BareView = bareLoader.View(() => <div>never</div>);
@@ -90,7 +90,7 @@ describe('SSR loader deny boundary matrix', () => {
   });
 
   it('a loader redirect during SSR is a real 302 (not a rendered fallback)', async () => {
-    const redirecting = defineLoader(async () => {
+    const redirecting = serverRoute().loader(async () => {
       throw redirect('/login');
     });
     const RedirectingView = redirecting.View(() => <div>never</div>, {
@@ -111,7 +111,7 @@ describe('SSR loader deny boundary matrix', () => {
   });
 
   it('deny headers ride the document response', async () => {
-    const withHeader = defineLoader(async () => {
+    const withHeader = serverRoute().loader(async () => {
       throw deny(403, 'no', { headers: { 'x-deny': 'yes' } });
     });
     const WithHeaderView = withHeader.View(() => <div>never</div>, {
@@ -142,13 +142,13 @@ describe('SSR loader deny boundary matrix', () => {
       pathParams: {},
       searchParams: {},
     } as RouteLocation;
-    const denying = defineLoader(async () => {
+    const denying = serverRoute().loader(async () => {
       throw deny(403, 'no', { headers: { 'Cache-Control': 'no-store' } });
     });
     const DenyingView = denying.View(() => <div>never</div>, {
       errorFallback: (e: Error) => <div class="fb">{e.message}</div>,
     });
-    const streaming = defineLoader<{ n: number }>(async function* () {
+    const streaming = serverRoute().loader<{ n: number }>(async function* () {
       yield { n: 1 };
     });
     const Layout = () => (

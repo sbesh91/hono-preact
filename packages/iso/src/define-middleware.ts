@@ -31,7 +31,7 @@ export type ServerActionCtx = ServerBaseCtx & {
    * (`serverRoute(r).action`): the invoking page URL matched against the
    * action's own declared pattern, so a route-node guard can gate action scope
    * by `ctx.location.pathParams` exactly as it does page and loader scope.
-   * Absent for a bare `defineAction` (route-independent, runs no route-node page
+   * Absent for a `serverRoute().action` (belongs to no page, runs no page
    * tier) and for the in-process `call()` path (runs no route-node middleware).
    */
   location?: RouteLocation;
@@ -104,7 +104,7 @@ export type ServerMiddlewareFn<S extends Scope, TDeny> = (
  * not the other way round.
  *
  * `TDeny` is the type of the `data` this middleware attaches when it denies.
- * It rides along so `defineAction` can union the deny types of a whole `use`
+ * It rides along so `.action(...)` can union the deny types of a whole `use`
  * array into the typed deny arm of `mutate`'s result. It appears only in the
  * `fn`'s RETURN, so it is covariant: a `ServerMiddleware<S, {a: 1}>` flows into
  * a `ServerMiddleware<S, unknown>` slot, which is what keeps every erased
@@ -143,7 +143,7 @@ export type Middleware =
  *
  * - `defineServerMiddleware('action', fn)` passes the scope as a VALUE, so both
  *   `S` and `TDeny` are inferred: `ctx` narrows to the action ctx AND the
- *   `deny({ data })` in the body is captured, so `defineAction` can surface it
+ *   `deny({ data })` in the body is captured, so `.action(...)` can surface it
  *   on `mutate`'s deny arm. The scope argument is type-level only at runtime
  *   (the dispatcher supplies the ctx); it exists because TypeScript has no
  *   partial type-argument inference, so naming `S` as a type argument forces

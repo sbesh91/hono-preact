@@ -1,10 +1,12 @@
-// `serverRoute(r).action` mirrors `defineAction`'s typing: the route binding is
-// purely a server-side page-use concern, so the payload/result inference is
-// identical (an action reads its data from the payload, not route params).
+// `serverRoute(r).action` infers its payload, result and guard deny type. The
+// route binding only selects the page's guards: an action reads its data from
+// the payload, not from route params.
 import { expectTypeOf } from 'vitest';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 import { serverRoute } from '../server-route.js';
 import type { ActionRef } from '../action.js';
+import { defineServerMiddleware } from '../define-middleware.js';
+import { deny } from '../outcomes.js';
 
 declare const NewComment: StandardSchemaV1<
   { body: string; count: string },
@@ -26,9 +28,33 @@ function _probes() {
     ActionRef<{ body: string; count: number }, { id: number }, never>
   >();
 
-  // Without `input`: payload generic is inferred from usage, same as defineAction.
+  // Without `input`: payload generic is inferred from usage.
   const plain = route.action(async (_ctx, payload: { x: number }) => payload.x);
   expectTypeOf(plain).toEqualTypeOf<ActionRef<{ x: number }, number, never>>();
 }
 
+function _denyData() {
+  const quota = defineServerMiddleware('action', async (_ctx, next) => {
+    if (Math.random() > 1) {
+      return deny({ status: 403, message: 'no', data: { reason: 'quota' } });
+    }
+    await next();
+  });
+  const binder = serverRoute('/things/:id');
+  expectTypeOf(binder.action(async () => 1, { use: [quota] })).toEqualTypeOf<
+    ActionRef<unknown, number, never, { reason: string }>
+  >();
+  expectTypeOf(
+    binder.action(async () => 1, { use: [quota], input: NewComment })
+  ).toEqualTypeOf<
+    ActionRef<
+      { body: string; count: number },
+      number,
+      never,
+      { reason: string }
+    >
+  >();
+}
+
 void _probes;
+void _denyData;

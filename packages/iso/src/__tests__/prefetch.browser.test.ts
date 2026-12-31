@@ -76,7 +76,7 @@ describe('prefetch (browser)', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     // Unique __moduleKey isolates this test's cache from any other test in
-    // this file. defineLoader caches live in a process-global Symbol.for
+    // this file. serverRoute().loader caches live in a process-global Symbol.for
     // registry and persist across tests; sharing a module key would let
     // earlier tests pre-warm this one's cache.
     const ref = _defineRouteLoader<{ id: string }>(

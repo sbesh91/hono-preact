@@ -1,17 +1,17 @@
 // @vitest-environment happy-dom
+import { serverRoute } from '../server-route.js';
 import { describe, it, expect } from 'vitest';
-import { defineLoader } from '../define-loader.js';
 
 async function* gen() {
   yield 1;
 }
 
-describe('defineLoader({ live })', () => {
+describe('serverRoute().loader({ live })', () => {
   it('requires the accumulating View form for a streaming (generator) loader', () => {
     // The runtime guard is keyed on the fn being an AsyncGeneratorFunction, not on
-    // the `live` SSR flag. So both defineLoader(gen) and defineLoader(gen, { live: true })
+    // the `live` SSR flag. So both serverRoute().loader(gen) and serverRoute().loader(gen, { live: true })
     // enforce the accumulating form.
-    const ref = defineLoader<number>(gen, { live: true });
+    const ref = serverRoute().loader<number>(gen, { live: true });
     // The single-value View form throws; a streaming loader has no single value.
     expect(() =>
       // @ts-expect-error deliberately the wrong consumption form: a streaming
@@ -30,7 +30,7 @@ describe('defineLoader({ live })', () => {
   });
 
   it('exposes .Boundary as a collect-mode host on a streaming loader (no longer throws)', () => {
-    const ref = defineLoader<number>(gen, { live: true });
+    const ref = serverRoute().loader<number>(gen, { live: true });
     // A streaming .Boundary WITHOUT accumulate now runs collect-mode: it is the
     // public host for `useData(initial, reduce)` consumers, so it returns the
     // host vnode rather than throwing. The end-to-end collect behaviour (folding

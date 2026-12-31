@@ -1,3 +1,4 @@
+import type { RoutelessBinder } from '@hono-preact/iso';
 import { describe, expect, it, vi } from 'vitest';
 import { h } from 'preact';
 import { Hono, type MiddlewareHandler } from 'hono';
@@ -6,10 +7,10 @@ import { pageActionsHandler } from '../page-actions-handler.js';
 import {
   deny,
   redirect,
-  defineAction,
   timeout,
   defineServerMiddleware,
   type AppConfig,
+  serverRoute,
 } from '@hono-preact/iso';
 import type { StandardSchemaV1 } from '@hono-preact/iso';
 import { VALIDATION_ISSUES_KEY } from '@hono-preact/iso/internal/runtime';
@@ -938,17 +939,17 @@ describe('pageActionsHandler', () => {
   });
 });
 
-// Wires a single defineAction fn through pageActionsHandler, with `use`
+// Wires a single serverRoute().action fn through pageActionsHandler, with `use`
 // entries at the app tier and on the action itself.
 function buildTimedApp(
-  actionFn: Parameters<typeof defineAction>[0],
+  actionFn: Parameters<RoutelessBinder['action']>[0],
   opts: {
     app?: AppConfig['use'];
     unit?: ReadonlyArray<ReturnType<typeof timeout>>;
   }
 ) {
   const unit = opts.unit ?? [];
-  const action = defineAction(actionFn, { use: unit });
+  const action = serverRoute().action(actionFn, { use: unit });
   const handler = pageActionsHandler({
     resolverByPath: async () =>
       new Map([

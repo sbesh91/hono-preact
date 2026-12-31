@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
+import { serverRoute } from '../../server-route.js';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, cleanup, waitFor } from '@testing-library/preact';
 import { useContext } from 'preact/hooks';
 import type { JSX } from 'preact';
 import type { ReadonlySignal } from '@preact/signals';
-import { defineLoader } from '../../define-loader.js';
+
 import { Loader } from '../loader.js';
 import { LoaderDataContext, type LoaderData } from '../contexts.js';
 import type { RouteLocation } from '@hono-preact/iso/internal/router';
@@ -22,7 +23,7 @@ afterEach(() => {
 
 describe('LoaderDataContext provision', () => {
   it('provides a real signal (the whole ReadonlySignal contract, not just .value)', async () => {
-    const loader = defineLoader<{ n: number }>(async () => ({ n: 1 }));
+    const loader = serverRoute().loader<{ n: number }>(async () => ({ n: 1 }));
 
     // Every context value the probe observes, in render order. Collected in an
     // array rather than a `let` so the assertions below read a value

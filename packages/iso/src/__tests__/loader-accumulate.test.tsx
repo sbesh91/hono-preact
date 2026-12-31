@@ -5,12 +5,13 @@
 // `accumulate` BEFORE `isStreaming`: resolving it to `single` instead would bake
 // the value into `data-loader` on the server while the client rendered the
 // streaming union, i.e. a hydration mismatch rather than a visible failure.
+import { serverRoute } from '../server-route.js';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, cleanup, waitFor } from '@testing-library/preact';
 import type { RouteLocation } from '@hono-preact/iso/internal/router';
 import { LocationProvider } from '@hono-preact/iso/internal/router';
 import prerender from 'preact-iso/prerender';
-import { defineLoader, makeLoaderRef } from '../define-loader.js';
+import { makeLoaderRef } from '../define-loader.js';
 import { useLoaderRunner } from '../internal/use-loader-runner.js';
 import { resolveLoaderMode } from '../internal/loader-mode.js';
 import { env } from '../is-browser.js';
@@ -37,7 +38,7 @@ afterEach(() => {
 
 describe('non-streaming loader + accumulate: SSR', () => {
   it('bakes NO value into the envelope', async () => {
-    const ref = defineLoader<number>(async () => 41);
+    const ref = serverRoute().loader<number>(async () => 41);
     const App = () => (
       <LocationProvider>
         <ref.Boundary accumulate={accumulate}>

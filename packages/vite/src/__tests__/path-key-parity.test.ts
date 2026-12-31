@@ -29,8 +29,8 @@ describe('path-key parity across moduleKeyPlugin and serverOnlyPlugin', () => {
 
     // Server side: moduleKeyPlugin transforms the .server.ts file.
     const serverCode = [
-      `import { defineLoader } from '@hono-preact/iso';`,
-      `export const serverLoaders = { default: defineLoader(async () => ({})) };`,
+      `import { serverRoute } from '@hono-preact/iso';`,
+      `export const serverLoaders = { default: serverRoute().loader(async () => ({})) };`,
     ].join('\n');
     const serverResult = m.transform.call(
       {} as any,

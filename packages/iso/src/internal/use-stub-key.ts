@@ -6,7 +6,7 @@ import { toInternalActionRef } from './action-ref.js';
 /**
  * How a reader hook should match store entries for the action it was given.
  *
- * The two flags are NOT redundant. `defineAction` attaches `__module` and
+ * The two flags are NOT redundant. `makeActionRef` attaches `__module` and
  * `__action` only when the Vite `moduleKeyPlugin` injected them (`action.ts`
  * guards both with `!== undefined`), so a stub from a module the plugin never
  * processed carries neither. That makes three states, where a naive

@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
+import { serverRoute } from '../server-route.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, cleanup, act } from '@testing-library/preact';
 import { useSocket } from '../use-socket.js';
-import { defineSocket } from '../define-socket.js';
+
 import type { SocketRef } from '../define-socket.js';
 import { FORM_MODULE_FIELD, FORM_SOCKET_FIELD } from '../internal/contract.js';
 import { env } from '../is-browser.js';
@@ -406,17 +407,17 @@ describe('useSocket', () => {
 // ---------------------------------------------------------------------------
 // SSR ref-method: the sibling of the rooms `/demo/cursors` 500. On a hard load
 // SSR imports the REAL `.server` module (the `.server`->stub transform is
-// skipped for SSR), so `serverSockets.x` is the `defineSocket()` def, NOT the
+// skipped for SSR), so `serverSockets.x` is the `serverRoute().socket()` def, NOT the
 // client stub. A component calling the `.useSocket()` ref-method form during
 // render used to throw "useSocket is not a function" because that method was
-// attached only by the client stub. `defineSocket` now attaches `.useSocket` to
+// attached only by the client stub. `serverRoute().socket` now attaches `.useSocket` to
 // the def; with no module/socket key the hook stays disconnected during SSR.
 // ---------------------------------------------------------------------------
 
-describe('defineSocket server def (SSR ref-method)', () => {
+describe('serverRoute().socket server def (SSR ref-method)', () => {
   it('renders during SSR without throwing and opens no socket', () => {
     env.current = 'server';
-    const feed = defineSocket<{ ping: string }, { pong: string }>({
+    const feed = serverRoute().socket<{ ping: string }, { pong: string }>({
       message() {},
     });
 

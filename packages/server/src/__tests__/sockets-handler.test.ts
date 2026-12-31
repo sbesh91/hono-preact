@@ -1,17 +1,13 @@
+import type { RoutelessBinder } from '@hono-preact/iso';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { Hono } from 'hono';
 import {
   defineChannel,
-  defineRoom,
   defineServerMiddleware,
-  defineSocket,
   timeout,
+  serverRoute,
 } from '@hono-preact/iso';
-import {
-  _defineRouteSocket,
-  _defineRouteRoom,
-  type RoomDef,
-} from '@hono-preact/iso/internal';
+import { type RoomDef } from '@hono-preact/iso/internal';
 import {
   installWebSocketUpgrader,
   __resetWebSocketUpgraderForTesting,
@@ -111,8 +107,7 @@ function makeFakeUpgrader(): {
 function makeApp(
   registry: Map<string, AnySocketDef>,
   appConfig?: Parameters<typeof socketsHandler>[0]['appConfig'],
-  resolvePageUse?: Parameters<typeof socketsHandler>[0]['resolvePageUse'],
-  resolveRoutePath?: Parameters<typeof socketsHandler>[0]['resolveRoutePath']
+  resolvePageUse?: Parameters<typeof socketsHandler>[0]['resolvePageUse']
 ) {
   const app = new Hono();
   app.get(
@@ -121,7 +116,6 @@ function makeApp(
       registry,
       appConfig,
       resolvePageUse: resolvePageUse ?? (() => []),
-      resolveRoutePath,
     })
   );
   return app;
@@ -167,7 +161,9 @@ describe('socketsHandler: unknown socket closes WS_DENY_CODE', () => {
     const { upgrader, lastEvents, lastWs } = makeFakeUpgrader();
     installWebSocketUpgrader(upgrader);
 
-    const def = defineSocket<never, never>({}) as unknown as AnySocketDef;
+    const def = serverRoute().socket<never, never>(
+      {}
+    ) as unknown as AnySocketDef;
     const registry = new Map([['pages/chat::chatSocket', def]]);
     app = makeApp(registry);
 
@@ -186,7 +182,7 @@ describe('socketsHandler: known socket - open, send, message, close teardown', (
     installWebSocketUpgrader(upgrader);
 
     const openCalls: unknown[] = [];
-    const def = defineSocket<{ text: string }, { reply: string }>({
+    const def = serverRoute().socket<{ text: string }, { reply: string }>({
       open(socket) {
         openCalls.push('opened');
         socket.send({ reply: 'hello' });
@@ -212,7 +208,7 @@ describe('socketsHandler: known socket - open, send, message, close teardown', (
     installWebSocketUpgrader(upgrader);
 
     const received: unknown[] = [];
-    const def = defineSocket<{ text: string }, never>({
+    const def = serverRoute().socket<{ text: string }, never>({
       message(_socket, msg) {
         received.push(msg);
       },
@@ -240,7 +236,11 @@ describe('socketsHandler: known socket - open, send, message, close teardown', (
     installWebSocketUpgrader(upgrader);
 
     const seen: string[] = [];
-    const def = defineSocket<{ ping: true }, { who: string }, { who: string }>({
+    const def = serverRoute().socket<
+      { ping: true },
+      { who: string },
+      { who: string }
+    >({
       data: (c) => ({ who: c.req.query('u') ?? 'anon' }),
       open(socket) {
         // open no longer receives a Context; it reads the data factory result.
@@ -276,7 +276,7 @@ describe('socketsHandler: known socket - open, send, message, close teardown', (
     installWebSocketUpgrader(upgrader);
 
     const calls: string[] = [];
-    const def = defineSocket<never, never>({
+    const def = serverRoute().socket<never, never>({
       open() {
         calls.push('opened');
         return () => {
@@ -308,7 +308,7 @@ describe('socketsHandler: Node robustness + deny parity (max-review fixes)', () 
     installWebSocketUpgrader(upgrader);
 
     const received: unknown[] = [];
-    const def = defineSocket<{ ok: true }, never>({
+    const def = serverRoute().socket<{ ok: true }, never>({
       message(_s, msg) {
         received.push(msg);
       },
@@ -340,7 +340,7 @@ describe('socketsHandler: Node robustness + deny parity (max-review fixes)', () 
     installWebSocketUpgrader(upgrader);
 
     const calls: string[] = [];
-    const def = defineSocket<never, never, Record<string, never>>({
+    const def = serverRoute().socket<never, never, Record<string, never>>({
       use: [
         defineServerMiddleware(async (_ctx) => {
           const { deny } = await import('@hono-preact/iso');
@@ -385,7 +385,7 @@ describe('socketsHandler: Node robustness + deny parity (max-review fixes)', () 
     installWebSocketUpgrader(upgrader);
 
     const seen: string[] = [];
-    const def = defineSocket<{ ping: true }, never, { who: string }>({
+    const def = serverRoute().socket<{ ping: true }, never, { who: string }>({
       data: async (c) => ({ who: c.req.query('u') ?? 'anon' }),
       message(socket) {
         seen.push(socket.data.who);
@@ -414,7 +414,7 @@ describe('socketsHandler: guard denial closes WS_DENY_CODE without calling def.o
     installWebSocketUpgrader(upgrader);
 
     const openSpy = vi.fn();
-    const def = defineSocket<never, never>({
+    const def = serverRoute().socket<never, never>({
       use: [
         defineServerMiddleware(async (_ctx) => {
           const { deny } = await import('@hono-preact/iso');
@@ -444,7 +444,7 @@ describe('socketsHandler: guard denial closes WS_DENY_CODE without calling def.o
     installWebSocketUpgrader(upgrader);
 
     const openSpy = vi.fn();
-    const def = defineSocket<never, never>({
+    const def = serverRoute().socket<never, never>({
       use: [
         defineServerMiddleware(async (_ctx) => {
           const { redirect } = await import('@hono-preact/iso');
@@ -509,7 +509,7 @@ describe('socketsHandler: route-node use inheritance via resolvePageUse', () => 
     installWebSocketUpgrader(upgrader);
 
     const openSpy = vi.fn();
-    const def = defineSocket<never, never>({
+    const def = serverRoute('/chat').socket<never, never>({
       open: openSpy,
     }) as unknown as AnySocketDef;
 
@@ -524,10 +524,8 @@ describe('socketsHandler: route-node use inheritance via resolvePageUse', () => 
     });
     const resolvePageUse = (path: string) =>
       path === routePath ? [denyMiddleware] : [];
-    const resolveRoutePath = (mk: string) =>
-      mk === moduleKey ? routePath : undefined;
 
-    app = makeApp(registry, undefined, resolvePageUse, resolveRoutePath);
+    app = makeApp(registry, undefined, resolvePageUse);
     await getRequest(moduleKey, 'chatSocket');
 
     const events = lastEvents();
@@ -544,7 +542,7 @@ describe('socketsHandler: route-node use inheritance via resolvePageUse', () => 
     installWebSocketUpgrader(upgrader);
 
     const openSpy = vi.fn();
-    const def = defineSocket<never, never>({
+    const def = serverRoute('/chat').socket<never, never>({
       open: openSpy,
     }) as unknown as AnySocketDef;
     const slowGuard = defineServerMiddleware(async (_ctx, next) => {
@@ -552,12 +550,10 @@ describe('socketsHandler: route-node use inheritance via resolvePageUse', () => 
       await next();
     });
 
-    app = makeApp(
-      new Map([['pages/chat::chatSocket', def]]),
-      undefined,
-      () => [timeout(10), slowGuard],
-      () => '/chat'
-    );
+    app = makeApp(new Map([['pages/chat::chatSocket', def]]), undefined, () => [
+      timeout(10),
+      slowGuard,
+    ]);
     await getRequest('pages/chat', 'chatSocket');
     const ws = lastWs();
     await lastEvents().onOpen?.(new Event('open'), ws as never);
@@ -572,7 +568,7 @@ describe('socketsHandler: route-node use inheritance via resolvePageUse', () => 
     installWebSocketUpgrader(upgrader);
 
     const openSpy = vi.fn();
-    const def = defineSocket<never, never>({
+    const def = serverRoute('/chat').socket<never, never>({
       open: openSpy,
     }) as unknown as AnySocketDef;
 
@@ -586,10 +582,8 @@ describe('socketsHandler: route-node use inheritance via resolvePageUse', () => 
     });
     const resolvePageUse = (path: string) =>
       path === routePath ? [allowMiddleware] : [];
-    const resolveRoutePath = (mk: string) =>
-      mk === moduleKey ? routePath : undefined;
 
-    app = makeApp(registry, undefined, resolvePageUse, resolveRoutePath);
+    app = makeApp(registry, undefined, resolvePageUse);
     await getRequest(moduleKey, 'chatSocket');
 
     const events = lastEvents();
@@ -600,20 +594,18 @@ describe('socketsHandler: route-node use inheritance via resolvePageUse', () => 
     expect(openSpy).toHaveBeenCalledOnce();
   });
 
-  it('a socket with unknown moduleKey gets no route-node use (app-use + def-use only)', async () => {
+  it('a socket with no route gets no route-node use (app-use + def-use only)', async () => {
     const { upgrader, lastEvents, lastWs } = makeFakeUpgrader();
     installWebSocketUpgrader(upgrader);
 
     const openSpy = vi.fn();
-    const def = defineSocket<never, never>({
+    const def = serverRoute().socket<never, never>({
       open: openSpy,
     }) as unknown as AnySocketDef;
 
     const moduleKey = 'pages/chat';
     const registry = new Map([[`${moduleKey}::chatSocket`, def]]);
 
-    // resolveRoutePath does not know this moduleKey; falls back to SOCKETS_RPC_PATH.
-    // resolvePageUse only guards a different path; bare socket path has no guards.
     const resolvePageUse = (path: string) =>
       path === '/chat'
         ? [
@@ -623,17 +615,14 @@ describe('socketsHandler: route-node use inheritance via resolvePageUse', () => 
             }),
           ]
         : [];
-    const resolveRoutePath = (_mk: string): string | undefined => undefined;
 
-    app = makeApp(registry, undefined, resolvePageUse, resolveRoutePath);
+    app = makeApp(registry, undefined, resolvePageUse);
     await getRequest(moduleKey, 'chatSocket');
 
     const events = lastEvents();
     const ws = lastWs();
     await events.onOpen?.(new Event('open'), ws as never);
 
-    // No route-node deny guard applied because resolveRoutePath returned undefined;
-    // the fallback SOCKETS_RPC_PATH matches no route pattern.
     expect(ws.closes).toHaveLength(0);
     expect(openSpy).toHaveBeenCalledOnce();
   });
@@ -641,7 +630,9 @@ describe('socketsHandler: route-node use inheritance via resolvePageUse', () => 
 
 describe('buildSocketRegistry', () => {
   it('keys entries as moduleKey::name from serverSockets', async () => {
-    const def = defineSocket<never, never>({}) as unknown as AnySocketDef;
+    const def = serverRoute().socket<never, never>(
+      {}
+    ) as unknown as AnySocketDef;
     const serverImports = [
       () =>
         Promise.resolve({
@@ -657,7 +648,9 @@ describe('buildSocketRegistry', () => {
   });
 
   it('skips modules that lack __moduleKey', async () => {
-    const def = defineSocket<never, never>({}) as unknown as AnySocketDef;
+    const def = serverRoute().socket<never, never>(
+      {}
+    ) as unknown as AnySocketDef;
     const serverImports = [
       () =>
         Promise.resolve({
@@ -673,9 +666,11 @@ describe('buildSocketRegistry', () => {
 
 describe('assertNoSocketRoomCollision', () => {
   it('throws a descriptive error when a socket and a room share a moduleKey::name key', async () => {
-    const def = defineSocket<never, never>({}) as unknown as AnySocketDef;
+    const def = serverRoute().socket<never, never>(
+      {}
+    ) as unknown as AnySocketDef;
     const channel = defineChannel('thing/:id')<void>();
-    const room = defineRoom(channel, {}) as unknown as RoomDef<
+    const room = serverRoute().room(channel, {}) as unknown as RoomDef<
       unknown,
       unknown,
       unknown,
@@ -705,9 +700,11 @@ describe('assertNoSocketRoomCollision', () => {
   });
 
   it('does not throw when socket and room names are distinct in a module', async () => {
-    const def = defineSocket<never, never>({}) as unknown as AnySocketDef;
+    const def = serverRoute().socket<never, never>(
+      {}
+    ) as unknown as AnySocketDef;
     const channel = defineChannel('thing/:id')<void>();
-    const room = defineRoom(channel, {}) as unknown as RoomDef<
+    const room = serverRoute().room(channel, {}) as unknown as RoomDef<
       unknown,
       unknown,
       unknown,
@@ -729,7 +726,9 @@ describe('assertNoSocketRoomCollision', () => {
   });
 
   it('is a no-op when there is no room registry', () => {
-    const def = defineSocket<never, never>({}) as unknown as AnySocketDef;
+    const def = serverRoute().socket<never, never>(
+      {}
+    ) as unknown as AnySocketDef;
     const registry = new Map([['pages/m::foo', def]]);
     expect(() =>
       assertNoSocketRoomCollision(registry, undefined)
@@ -776,11 +775,12 @@ describe('socketsHandler: realtime connector forwarding', () => {
   // the connector's Response can be asserted on. The connector returns a
   // Response, so the handler returns it directly (NOT through the upgrader).
   function makeRoomApp(
-    roomHandler: Parameters<typeof defineRoom>[1],
-    resolvePageUse?: Parameters<typeof socketsHandler>[0]['resolvePageUse'],
-    resolveRoutePath?: Parameters<typeof socketsHandler>[0]['resolveRoutePath']
+    roomHandler: Parameters<RoutelessBinder['room']>[1],
+    route: '/board' | undefined = undefined,
+    resolvePageUse?: Parameters<typeof socketsHandler>[0]['resolvePageUse']
   ): Hono {
-    const room = defineRoom(roomChannel, roomHandler) as unknown as RoomDef<
+    const binder = route ? serverRoute(route) : serverRoute();
+    const room = binder.room(roomChannel, roomHandler) as unknown as RoomDef<
       unknown,
       unknown,
       unknown,
@@ -795,7 +795,6 @@ describe('socketsHandler: realtime connector forwarding', () => {
         registry: new Map(),
         rooms,
         resolvePageUse: resolvePageUse ?? (() => []),
-        resolveRoutePath,
       })
     );
     return honoApp;
@@ -902,7 +901,7 @@ describe('socketsHandler: realtime connector forwarding', () => {
     const { connector, calls } = makeFakeConnector();
     installRealtimeConnector(connector);
 
-    const def = defineSocket<
+    const def = serverRoute().socket<
       { text: string },
       { reply: string },
       { who: string }
@@ -938,12 +937,7 @@ describe('socketsHandler: realtime connector forwarding', () => {
       throw new Error('upgrader must not run on the forward path');
     });
 
-    const def = _defineRouteSocket<
-      never,
-      never,
-      Record<string, string>,
-      Record<string, string>
-    >('/board/:id', {
+    const def = serverRoute('/board/:id').socket<never, never, { id: string }>({
       data: (_c, params) => params,
     }) as unknown as AnySocketDef;
 
@@ -977,7 +971,7 @@ describe('socketsHandler: realtime connector forwarding', () => {
     });
 
     const openSpy = vi.fn();
-    const def = _defineRouteSocket<never, never>('/board/:id', {
+    const def = serverRoute('/board/:id').socket<never, never>({
       open: openSpy,
     }) as unknown as AnySocketDef;
 
@@ -1003,7 +997,7 @@ describe('socketsHandler: realtime connector forwarding', () => {
     installRealtimeConnector(connector);
     // No upgrader is installed: a fall-through to getWebSocketUpgrader() would
     // throw. A clean deny via the connector proves the CF path never touches it.
-    const def = defineSocket<never, never>({
+    const def = serverRoute().socket<never, never>({
       use: [
         defineServerMiddleware(async () => {
           const { deny } = await import('@hono-preact/iso');
@@ -1100,10 +1094,8 @@ describe('socketsHandler: realtime connector forwarding', () => {
       }
     );
 
-    const app = makeRoomApp(
-      {},
-      (path: string) => (path === '/board' ? [requireRoomId] : []),
-      (mk: string) => (mk === ROOM_MODULE ? '/board' : undefined)
+    const app = makeRoomApp({}, '/board', (path: string) =>
+      path === '/board' ? [requireRoomId] : []
     );
 
     await connectRoom(app, JSON.stringify({ roomId: 'demo' }));
@@ -1150,7 +1142,7 @@ describe('socketsHandler: dev budget warning threads through to warnIfOverForwar
     const { upgrader, lastEvents, lastWs } = makeFakeUpgrader();
     installWebSocketUpgrader(upgrader);
 
-    const def = defineSocket<never, never, { blob: string }>({
+    const def = serverRoute().socket<never, never, { blob: string }>({
       data: () => ({ blob: 'x'.repeat(MAX_FORWARD_HEADER_BYTES + 1) }),
     }) as unknown as AnySocketDef;
 
@@ -1187,7 +1179,7 @@ describe('socketsHandler: dev budget warning threads through to warnIfOverForwar
     const { upgrader, lastEvents, lastWs } = makeFakeUpgrader();
     installWebSocketUpgrader(upgrader);
 
-    const def = defineSocket<never, never, { blob: string }>({
+    const def = serverRoute().socket<never, never, { blob: string }>({
       data: () => ({ blob: 'x'.repeat(MAX_FORWARD_HEADER_BYTES + 1) }),
     }) as unknown as AnySocketDef;
 
@@ -1228,18 +1220,17 @@ describe('socketsHandler: declared route binding (serverRoute(r).socket/.room)',
     installWebSocketUpgrader(upgrader);
 
     const openSpy = vi.fn();
-    const def = _defineRouteSocket<never, never>('/admin', {
+    const def = serverRoute('/admin').socket<never, never>({
       open: openSpy,
     }) as unknown as AnySocketDef;
 
-    // Registry module: not in the route tree, so the mount derivation yields
-    // undefined. Before this fix the connection resolved SOCKETS_RPC_PATH and
-    // ran NO page gates; the declared '/admin' binding must select them.
+    // A registry module is not in the route tree: the socket's own '/admin'
+    // route must select that page's gates.
     const resolvePageUse = (path: string) =>
       path === '/admin' ? [denyMiddleware] : [];
 
     const registry = new Map([['src/server/rt::feed', def]]);
-    app = makeApp(registry, undefined, resolvePageUse, () => undefined);
+    app = makeApp(registry, undefined, resolvePageUse);
     await getRequest('src/server/rt', 'feed');
 
     const events = lastEvents();
@@ -1257,7 +1248,7 @@ describe('socketsHandler: declared route binding (serverRoute(r).socket/.room)',
 
     const onJoinSpy = vi.fn();
     const channel = defineChannel('board/:boardId')<{ n: number }>();
-    const def = _defineRouteRoom('/admin', channel, {
+    const def = serverRoute('/admin').room(channel, {
       onJoin: onJoinSpy,
     }) as unknown as RoomDef<unknown, unknown, unknown, unknown, unknown>;
 
@@ -1271,7 +1262,6 @@ describe('socketsHandler: declared route binding (serverRoute(r).socket/.room)',
         registry: new Map(),
         rooms: new Map([['src/server/rt::board', def]]),
         resolvePageUse,
-        resolveRoutePath: () => undefined,
       })
     );
     // A valid room-key param is required so the connection is denied by the
@@ -1290,12 +1280,12 @@ describe('socketsHandler: declared route binding (serverRoute(r).socket/.room)',
     expect(onJoinSpy).not.toHaveBeenCalled();
   });
 
-  it('the declared pattern wins over the mount derivation (subtree spelling)', async () => {
+  it('a subtree route resolves the subtree guards', async () => {
     const { upgrader, lastEvents, lastWs } = makeFakeUpgrader();
     installWebSocketUpgrader(upgrader);
 
     const openSpy = vi.fn();
-    const def = _defineRouteSocket<never, never>('/admin/*', {
+    const def = serverRoute('/admin/*').socket<never, never>({
       open: openSpy,
     }) as unknown as AnySocketDef;
 
@@ -1305,12 +1295,8 @@ describe('socketsHandler: declared route binding (serverRoute(r).socket/.room)',
       return [];
     };
 
-    // The mount derivation says '/admin' (the exact page scope); the declared
-    // subtree spelling must win. This is the one route-attached case where the
-    // two chains observably differ (the boot guard forces exact declarations
-    // to equal the mount).
     const registry = new Map([['pages/admin::feed', def]]);
-    app = makeApp(registry, undefined, resolvePageUse, () => '/admin');
+    app = makeApp(registry, undefined, resolvePageUse);
     await getRequest('pages/admin', 'feed');
 
     const events = lastEvents();
@@ -1320,41 +1306,6 @@ describe('socketsHandler: declared route binding (serverRoute(r).socket/.room)',
     expect(resolved).toEqual(['/admin/*']);
     expect(openSpy).toHaveBeenCalledOnce();
     expect(ws.closes).toHaveLength(0);
-  });
-
-  it('bare defs keep the mount derivation and the SOCKETS_RPC_PATH fallback', async () => {
-    const { upgrader, lastEvents, lastWs } = makeFakeUpgrader();
-    installWebSocketUpgrader(upgrader);
-
-    const def = defineSocket<never, never>({}) as unknown as AnySocketDef;
-    const resolved: string[] = [];
-    const resolvePageUse = (path: string) => {
-      resolved.push(path);
-      return [];
-    };
-
-    // Mounted module: bare defs still resolve via the mount.
-    app = makeApp(
-      new Map([['pages/chat::feed', def]]),
-      undefined,
-      resolvePageUse,
-      (mk) => (mk === 'pages/chat' ? '/chat' : undefined)
-    );
-    await getRequest('pages/chat', 'feed');
-    await lastEvents().onOpen?.(new Event('open'), lastWs() as never);
-    expect(resolved).toEqual(['/chat']);
-
-    // Route-less registry module: terminal fallback unchanged.
-    resolved.length = 0;
-    app = makeApp(
-      new Map([['src/server/rt::feed', def]]),
-      undefined,
-      resolvePageUse,
-      () => undefined
-    );
-    await getRequest('src/server/rt', 'feed');
-    await lastEvents().onOpen?.(new Event('open'), lastWs() as never);
-    expect(resolved).toEqual([SOCKETS_RPC_PATH]);
   });
 });
 
@@ -1370,12 +1321,7 @@ describe('socketsHandler: bound socket param resolution (serverRoute(r).socket)'
     });
 
     const openSpy = vi.fn();
-    const def = _defineRouteSocket<
-      never,
-      never,
-      Record<string, string>,
-      Record<string, string>
-    >('/board/:id', {
+    const def = serverRoute('/board/:id').socket<never, never, { id: string }>({
       data: (_c, params) => params,
       open(socket) {
         openSpy(socket.data);
@@ -1385,7 +1331,7 @@ describe('socketsHandler: bound socket param resolution (serverRoute(r).socket)'
     const resolvePageUse = (path: string) =>
       path === '/board/:id' ? [captureGuard] : [];
     const registry = new Map([['pages/board::boardSocket', def]]);
-    app = makeApp(registry, undefined, resolvePageUse, () => undefined);
+    app = makeApp(registry, undefined, resolvePageUse);
 
     // The wire also carries `orgId`, a key the pattern `/board/:id` never
     // declares. No real HTTP request could ever produce it (Hono only
@@ -1410,17 +1356,12 @@ describe('socketsHandler: bound socket param resolution (serverRoute(r).socket)'
     installWebSocketUpgrader(upgrader);
 
     const openSpy = vi.fn();
-    const def = _defineRouteSocket<never, never>('/board/:id', {
+    const def = serverRoute('/board/:id').socket<never, never>({
       open: openSpy,
     }) as unknown as AnySocketDef;
 
     const registry = new Map([['pages/board::boardSocket', def]]);
-    app = makeApp(
-      registry,
-      undefined,
-      () => [],
-      () => undefined
-    );
+    app = makeApp(registry, undefined, () => []);
 
     // No r= param on the request.
     await getRequest('pages/board', 'boardSocket');
@@ -1439,8 +1380,7 @@ describe('socketsHandler: bound socket param resolution (serverRoute(r).socket)'
     const { upgrader, lastEvents, lastWs } = makeFakeUpgrader();
     installWebSocketUpgrader(upgrader);
 
-    const def = _defineRouteSocket<never, never>(
-      '/board/:id',
+    const def = serverRoute('/board/:id').socket<never, never>(
       {}
     ) as unknown as AnySocketDef;
 
@@ -1451,7 +1391,6 @@ describe('socketsHandler: bound socket param resolution (serverRoute(r).socket)'
       socketsHandler({
         registry,
         resolvePageUse: () => [],
-        resolveRoutePath: () => undefined,
         dev: true,
       })
     );
@@ -1469,78 +1408,29 @@ describe('socketsHandler: bound socket param resolution (serverRoute(r).socket)'
     warn.mockRestore();
   });
 
-  it('a colocated socket (no __routeId) is never denied for a missing param and keeps pathParams: {}', async () => {
+  it('a socket with no route ignores a malicious r= wire and keeps pathParams: {}', async () => {
+    // A client must not be able to smuggle a param value into the guard chain
+    // of a socket that declares no params.
     const { upgrader, lastEvents, lastWs } = makeFakeUpgrader();
     installWebSocketUpgrader(upgrader);
 
     let guardSeenParams: Record<string, string> | undefined;
-    const captureGuard = defineServerMiddleware<'page'>(async (mwCtx, next) => {
-      guardSeenParams = mwCtx.location.pathParams;
+    const captureGuard = defineServerMiddleware(async (mwCtx, next) => {
+      guardSeenParams = mwCtx.location?.pathParams;
       await next();
     });
 
     const openSpy = vi.fn();
-    // A bare defineSocket (no __routeId), colocated with a param-bearing route
-    // file. The mount-derived routePath is param-bearing ('/board/:id'), but
-    // gating must be on __routeId (absent here), NOT on the mounted pattern
-    // having params: a colocated socket's client stub cannot be typed to send
-    // params, so it must never be denied for a "missing" one.
-    const def = defineSocket<never, never>({
+    const def = serverRoute().socket<never, never>({
       open: openSpy,
     }) as unknown as AnySocketDef;
 
-    const registry = new Map([['pages/board::boardSocket', def]]);
-    const resolvePageUse = (path: string) =>
-      path === '/board/:id' ? [captureGuard] : [];
-    const resolveRoutePath = (mk: string) =>
-      mk === 'pages/board' ? '/board/:id' : undefined;
-    app = makeApp(registry, undefined, resolvePageUse, resolveRoutePath);
-
-    // No r= param at all.
-    await getRequest('pages/board', 'boardSocket');
-
-    const events = lastEvents();
-    const ws = lastWs();
-    await events.onOpen?.(new Event('open'), ws as never);
-
-    expect(ws.closes).toHaveLength(0);
-    expect(openSpy).toHaveBeenCalledOnce();
-    expect(guardSeenParams).toEqual({});
-  });
-
-  it('a colocated socket ignores a malicious r= wire entirely and keeps pathParams: {}', async () => {
-    // Adversarial variant of the test above: rather than omitting r=, a
-    // client sends one, trying to smuggle a param value into a colocated
-    // socket's guard. Colocated (unbound) resolution must never read r= at
-    // all -- pinning the round-3 hole class (an unbound socket/room
-    // resolving CLIENT-SUPPLIED params) from the opposite direction of the
-    // "no r=" test.
-    const { upgrader, lastEvents, lastWs } = makeFakeUpgrader();
-    installWebSocketUpgrader(upgrader);
-
-    let guardSeenParams: Record<string, string> | undefined;
-    const captureGuard = defineServerMiddleware<'page'>(async (mwCtx, next) => {
-      guardSeenParams = mwCtx.location.pathParams;
-      await next();
-    });
-
-    const openSpy = vi.fn();
-    // A bare defineSocket (no __routeId), colocated with a param-bearing
-    // route file, exactly as the "no r=" test above.
-    const def = defineSocket<never, never>({
-      open: openSpy,
-    }) as unknown as AnySocketDef;
-
-    const registry = new Map([['pages/board::boardSocket', def]]);
-    const resolvePageUse = (path: string) =>
-      path === '/board/:id' ? [captureGuard] : [];
-    const resolveRoutePath = (mk: string) =>
-      mk === 'pages/board' ? '/board/:id' : undefined;
-    app = makeApp(registry, undefined, resolvePageUse, resolveRoutePath);
+    const registry = new Map([['src/server/board::boardSocket', def]]);
+    app = makeApp(registry, { use: [captureGuard] });
 
     // A malicious r= wire, as if forged to smuggle an authorized-looking id.
     await app.request(
-      `http://localhost${SOCKETS_RPC_PATH}?${SOCKET_MODULE_PARAM}=${encodeURIComponent('pages/board')}&${SOCKET_NAME_PARAM}=boardSocket&${SOCKET_KEY_PARAM}=${encodeURIComponent(JSON.stringify({ id: 'pwn' }))}`
+      `http://localhost${SOCKETS_RPC_PATH}?${SOCKET_MODULE_PARAM}=${encodeURIComponent('src/server/board')}&${SOCKET_NAME_PARAM}=boardSocket&${SOCKET_KEY_PARAM}=${encodeURIComponent(JSON.stringify({ id: 'pwn' }))}`
     );
 
     const events = lastEvents();
@@ -1550,54 +1440,6 @@ describe('socketsHandler: bound socket param resolution (serverRoute(r).socket)'
     expect(ws.closes).toHaveLength(0);
     expect(openSpy).toHaveBeenCalledOnce();
     expect(guardSeenParams).toEqual({});
-  });
-
-  it('a colocated socket guard requiring a route param DENIES (colocated sockets resolve no param wire, so the guard sees an empty object)', async () => {
-    // A colocated (bare `defineSocket`, no __routeId) socket resolves NO param
-    // wire: its guard always gets an empty `{}` (the /__sockets endpoint is
-    // query-string only). So a guard requiring a route param reads `undefined`
-    // and denies. The prototype-chain variant of this (a mount route named
-    // `/plugin/:constructor`, where a plain `{}` would read the inherited
-    // truthy Object member for `pathParams.constructor`) is closed at its
-    // source instead of by a null prototype: `defineRoutes` rejects a route
-    // that DECLARES a reserved param name, so such a mount route can never
-    // exist and no colocated guard can read a prototype-member param.
-    const { upgrader, lastEvents, lastWs } = makeFakeUpgrader();
-    installWebSocketUpgrader(upgrader);
-
-    let observedId: unknown = 'not-yet-observed';
-    const requireId = defineServerMiddleware<'page'>(async (mwCtx, next) => {
-      const id = mwCtx.location.pathParams.id;
-      observedId = id;
-      if (!id) {
-        const { deny } = await import('@hono-preact/iso');
-        throw deny(403, 'missing id');
-      }
-      await next();
-    });
-
-    const openSpy = vi.fn();
-    const def = defineSocket<never, never>({
-      open: openSpy,
-    }) as unknown as AnySocketDef;
-
-    const registry = new Map([['pages/plugin::feed', def]]);
-    const resolvePageUse = (path: string) =>
-      path === '/plugin/:id' ? [requireId] : [];
-    const resolveRoutePath = (mk: string) =>
-      mk === 'pages/plugin' ? '/plugin/:id' : undefined;
-    app = makeApp(registry, undefined, resolvePageUse, resolveRoutePath);
-
-    await getRequest('pages/plugin', 'feed');
-
-    const events = lastEvents();
-    const ws = lastWs();
-    await events.onOpen?.(new Event('open'), ws as never);
-
-    expect(observedId).toBeUndefined();
-    expect(ws.closes).toHaveLength(1);
-    expect(ws.closes[0]!.code).toBe(WS_DENY_CODE);
-    expect(openSpy).not.toHaveBeenCalled();
   });
 
   it('a failed room-key resolution does NOT run the guard chain (its side effects must not fire for a doomed connection)', async () => {
@@ -1617,8 +1459,7 @@ describe('socketsHandler: bound socket param resolution (serverRoute(r).socket)'
     });
 
     const channel = defineChannel('room/:id')<unknown>();
-    const roomDef = _defineRouteRoom(
-      '/room/:id',
+    const roomDef = serverRoute('/room/:id').room(
       channel,
       {}
     ) as unknown as RoomDef<unknown, unknown, unknown, unknown, unknown>;
@@ -1653,8 +1494,7 @@ describe('socketsHandler: bound socket param resolution (serverRoute(r).socket)'
     // socket) never runs the guard, but the resolved connection's own
     // `params` field must still be a well-formed empty object for any
     // downstream reader.
-    const def = _defineRouteSocket<never, never>(
-      '/board/:id',
+    const def = serverRoute('/board/:id').socket<never, never>(
       {}
     ) as unknown as AnySocketDef;
     const registry = new Map([['pages/board::boardSocket', def]]);
@@ -1667,7 +1507,6 @@ describe('socketsHandler: bound socket param resolution (serverRoute(r).socket)'
       const resolved = await resolveConnection(ctx, {
         registry,
         resolvePageUse: () => [],
-        resolveRoutePath: () => undefined,
       });
       if (resolved.kind === 'socket') {
         capturedParams = resolved.params;
@@ -1685,9 +1524,9 @@ describe('socketsHandler: bound socket param resolution (serverRoute(r).socket)'
     expect(Object.keys(capturedParams!)).toEqual([]);
   });
 
-  it('a colocated socket data factory can mutate its (empty) params argument without throwing', async () => {
+  it('a routeless socket data factory can mutate its (empty) params argument without throwing', async () => {
     // Regression for the frozen-EMPTY_PARAMS bug: the empty params object
-    // handed to every colocated socket's data factory used to be ONE
+    // handed to every routeless socket's data factory used to be ONE
     // Object.freeze'd singleton shared across every connection. A factory
     // doing `params.derived = computeFrom(c)` threw
     // `TypeError: Cannot add property derived, object is not extensible`.
@@ -1698,11 +1537,11 @@ describe('socketsHandler: bound socket param resolution (serverRoute(r).socket)'
 
     let mutationThrew = false;
     let readBack: unknown;
-    const def = defineSocket<never, never, { derived: string }>({
+    const def = serverRoute().socket<never, never, { derived: string }>({
       data: (_c, rawParams) => {
         const params = rawParams as Record<string, unknown>;
         try {
-          // params is empty (colocated, no __routeId) but must still be
+          // params is empty (no route) but must still be
           // extensible: a real-world factory commonly derives socket.data
           // from request-scoped state, not from the (empty) params object
           // itself, but the object identity is the same one this mutation
@@ -1729,7 +1568,7 @@ describe('socketsHandler: bound socket param resolution (serverRoute(r).socket)'
     expect(readBack).toBe('computed');
   });
 
-  it('two connections to a colocated socket get DIFFERENT (non-aliased) empty params objects', async () => {
+  it('two connections to a routeless socket get DIFFERENT (non-aliased) empty params objects', async () => {
     // A shared frozen singleton meant every connection's data factory saw
     // the SAME object; a mutation by one connection would have been visible
     // to every other connection that hit the same empty-params call site.
@@ -1739,7 +1578,7 @@ describe('socketsHandler: bound socket param resolution (serverRoute(r).socket)'
     installWebSocketUpgrader(upgrader);
 
     const seenParamsObjects: Record<string, unknown>[] = [];
-    const def = defineSocket<never, never, undefined>({
+    const def = serverRoute().socket<never, never, undefined>({
       data: (_c, rawParams) => {
         const p = rawParams as Record<string, unknown>;
         // If this connection ever saw a PRIOR connection's mutation, the key

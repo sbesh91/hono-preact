@@ -11,7 +11,7 @@ import { isMiddleware } from '@hono-preact/iso/internal';
 /**
  * A route-bound server unit (loader, action, socket, or room) stamps its
  * declared route pattern onto the export as `__routeId`. Read it
- * structurally; bare units leave it `undefined`.
+ * structurally; routeless units leave it `undefined`.
  */
 type RouteBoundExport = { __routeId?: unknown };
 type SelfModule = {
@@ -56,7 +56,7 @@ function assertUnitExportShape(
   }
   throw new Error(
     `Malformed '${kind}' export '${name}': a ${kind} must be a def (an object, ` +
-      `or a ref from serverRoute(...) or define*()), but this export is ` +
+      `or a ref from serverRoute()), but this export is ` +
       `${value === null ? 'null' : typeof value}. Fix or remove it.`
   );
 }
@@ -88,7 +88,7 @@ export type RoomParamBindingInfo = {
   name: string;
   /** The module's `__moduleKey` (the registry key is `moduleKey::name`). */
   moduleKey: string;
-  /** The room's effective owning route pattern (declared __routeId or mount). */
+  /** The room's effective owning route pattern (its declared __routeId). */
   routeId: string;
   /**
    * Every route param the channel satisfies, in pattern order, INCLUDING
@@ -104,25 +104,11 @@ export type RoomParamExemptionInfo = {
   name: string;
   /** The module's `__moduleKey` (the registry key is `moduleKey::name`). */
   moduleKey: string;
-  /** The room's effective owning route pattern (declared __routeId or mount). */
+  /** The room's effective owning route pattern (its declared __routeId). */
   routeId: string;
   /** The channel name pattern the route's params were checked against. */
   channelName: string;
   /** The route params NOT satisfied by the channel key. */
-  params: string[];
-};
-
-export type ColocatedSocketParamAdvisoryInfo = {
-  name: string;
-  /** The module's `__moduleKey` (the registry key is `moduleKey::name`). */
-  moduleKey: string;
-  /** The socket's mount route pattern (its effective owning route). */
-  routeId: string;
-  /**
-   * Every declared route param (including optional/rest) a guard on this
-   * socket's chain would read as `undefined`, since a colocated socket
-   * resolves no param wire at all.
-   */
   params: string[];
 };
 
@@ -164,35 +150,14 @@ export type RouteBindingCheckContext = {
    */
   onRoomParamBinding?: (info: RoomParamBindingInfo) => void;
   /**
-   * Observer fired whenever a room's route/channel param mismatch does NOT
-   * fail the boot: either the room is COLOCATED (no `__routeId`), which can
-   * never fail the boot (the framework has no param wire to give it either
-   * way, throwing here would break every released colocated-room app), or
-   * the room is BOUND but all three guard tiers (app-use, page-use, and the
-   * room's own use) are empty today. In the colocated case a guard on any
-   * live tier reads the missing param as `undefined` RIGHT NOW; in the
-   * bound/no-live-tier case a guard added LATER to any of those three tiers
-   * would. Either way this describes a real hazard, so unlike
+   * Observer fired when a room's route/channel param mismatch does NOT fail
+   * the boot because all three guard tiers (app-use, page-use, and the room's
+   * own use) are empty: a guard added later to any of them would read the
+   * missing param as `undefined`. A real hazard, so unlike
    * `onAliasedBinding`/`onRoomParamBinding` it must be wired in BOTH dev and
    * prod, not dev-only.
    */
   onRoomParamExemption?: (info: RoomParamExemptionInfo) => void;
-  /**
-   * Observer fired once per colocated socket (no `__routeId`) whose mount
-   * route declares a param a guard could read (`guardReadableParamSlots`,
-   * preact-iso's own WIDE `exec` grammar, not just the narrower
-   * `declaredParamSlots` this framework's wire understands) and whose guard
-   * chain (app-use, page-use, or the socket's own use) has at least one live
-   * server-middleware tier. A colocated socket resolves no param wire
-   * (`resolveConnection` always hands it `params: {}`), so any guard reading
-   * those route params sees `undefined` forever. The room analog of this
-   * situation is `onRoomParamExemption`; both are symmetric now (neither
-   * throws for a colocated unit; a boot throw here would break every
-   * released colocated-socket app, colocation predates the route-bound param
-   * wire). This describes a real hazard, so it must be wired in BOTH dev and
-   * prod, not dev-only.
-   */
-  onColocatedSocketParams?: (info: ColocatedSocketParamAdvisoryInfo) => void;
 };
 
 // True when `exact` extends `subtree` with extra members appended: the index
@@ -289,8 +254,7 @@ function nonConformingRouteSegment(routeId: string): string | undefined {
  * v0.11 release-notes breaking-change record), not a pre-release tightening:
  * a released app that bound a socket/room to a non-conforming route param
  * now fails its boot instead of silently running that unit with an empty
- * params object. A colocated (unbound) socket/room carries no `__routeId`
- * and is never passed to this function.
+ * params object.
  */
 function assertConformingBoundRouteId(
   kind: BoundUnitKind,
@@ -348,8 +312,7 @@ function serverTierSize(tier: ReadonlyArray<unknown>): number {
  * `:`-prefixed segment as a param, hyphens and all, not just the narrower
  * `:[A-Za-z0-9_]+` class `declaredParamSlots` supports. A route segment like
  * `:board-id` is invisible to `declaredParamSlots` (so a channel-congruence
- * check keyed on that function alone would silently pass it, and the
- * colocated-unit advisory below it would silently skip it too), but it IS a
+ * check keyed on that function alone would silently pass it), but it IS a
  * live param over plain HTTP, so a guard reading it sees a real value there
  * while a realtime connection (which resolves params via
  * `requiredParamSlots`/`declaredParamSlots`, not `exec`) would never satisfy
@@ -382,36 +345,13 @@ function serverTierSize(tier: ReadonlyArray<unknown>): number {
  *    resolves to `undefined` at connection time, so a guard keyed on it would
  *    misread a value the route promises is always there.
  *
- * A mismatch fails the boot closed ONLY for a route-BOUND room (`bound`
- * true, i.e. it carries an explicit `__routeId`), and only while at least one
- * of the three guard tiers `composeServerChain` feeds the same `pathParams`
- * to is live: app-use (`appConfig.use`), page-use (the route's own composed
- * chain), and the room's own `use`. A guard in ANY of those tiers COULD read
- * the missing param via `ctx.location.pathParams`, so an absent value there
- * is a real hazard regardless of which tier the guard lives in. Tier
- * liveness counts only SERVER middleware (`serverTierSize`), not raw array
- * length. The author opted a bound room into the route contract, so a
- * mismatch is a bug in their code and a loud boot failure is the right
- * response.
- *
- * A COLOCATED room (`bound` false: a `.server.ts` sibling with no explicit
- * `serverRoute(...).room(...)`) NEVER fails the boot for a mismatch,
- * regardless of tier liveness: the framework cannot supply this room's
- * params either way (a colocated room's effective route is only its module's
- * mount, an accident of file layout, not an authored contract), so throwing
- * would break every released colocated-room app the moment it grows a guard
- * anywhere in that chain (`defineApp({ use: [...] })` is an extremely common
- * shape). A room deliberately independent of its mount route's params, e.g.
- * `defineChannel('global-chat')` colocated on `/board/:id`, is a real,
- * working configuration either way.
- *
- * Both non-throwing outcomes (a bound room with all three tiers empty today,
- * or any colocated room) fire the SAME advisory (`onRoomParamExemption`):
- * either a guard already reads the missing param as `undefined` right now
- * (colocated with a live tier), or one added later to any of the three tiers
- * would (both remaining cases). This observer must be wired in BOTH dev and
- * prod (see its own doc on `RouteBindingCheckContext`), unlike the
- * dev-only `onAliasedBinding`/`onRoomParamBinding`.
+ * A mismatch fails the boot closed while at least one of the three guard tiers
+ * `composeServerChain` feeds the same `pathParams` to is live: app-use
+ * (`appConfig.use`), page-use (the route's own composed chain), and the room's
+ * own `use`. A guard in ANY of those tiers COULD read the missing param via
+ * `ctx.location.pathParams`. Tier liveness counts only SERVER middleware
+ * (`serverTierSize`), not raw array length. With all three tiers empty nothing
+ * reads the param today, so the mismatch only advises (`onRoomParamExemption`).
  */
 function assertRoomChannelCongruent(
   name: string,
@@ -419,7 +359,6 @@ function assertRoomChannelCongruent(
   routeId: string,
   channelName: string,
   defUse: ReadonlyArray<unknown>,
-  bound: boolean,
   ctx: RouteBindingCheckContext
 ): void {
   const routeDeclared = guardReadableParamSlots(routeId);
@@ -441,61 +380,41 @@ function assertRoomChannelCongruent(
   const missing = [...undeclared, ...notGuaranteed];
 
   if (missing.length > 0) {
-    // Computed unconditionally (not just for `bound`): the COLOCATED
-    // exemption advisory below is now ALSO gated on it (Finding 9, #274
-    // round-8 fix), mirroring the socket twin
-    // (`maybeReportColocatedSocketParams`'s `liveTiers === 0` early return).
     const appUse = ctx.appUse ?? [];
     const pageUse = ctx.routeUseByPattern.get(routeId) ?? [];
     const liveTiers =
       serverTierSize(appUse) + serverTierSize(pageUse) + serverTierSize(defUse);
-    if (bound) {
-      if (liveTiers > 0) {
-        const parts: string[] = [];
-        if (undeclared.length > 0) {
-          parts.push(
-            `its route param${undeclared.length > 1 ? 's' : ''} ` +
-              `${undeclared.join(', ')} ${undeclared.length > 1 ? 'are' : 'is'} ` +
-              `not a key of channel '${channelName}'`
-          );
-        }
-        if (notGuaranteed.length > 0) {
-          parts.push(
-            `its route param${notGuaranteed.length > 1 ? 's' : ''} ` +
-              `${notGuaranteed.join(', ')} ${notGuaranteed.length > 1 ? 'are' : 'is'} ` +
-              `only an optional or rest key in channel '${channelName}', not a ` +
-              `required one`
-          );
-        }
-        throw new Error(
-          `Route-bound room '${name}' binds route '${routeId}', but ` +
-            `${parts.join('; and ')}. A room's guard chain (app-use, page-use, or ` +
-            `the room's own use) reads route params from the channel key, so ` +
-            `every route param the route declares must be a channel param of the ` +
-            `same name, and every route param the route REQUIRES must be a ` +
-            `REQUIRED channel param (an optional '?' or rest-zero-or-more '*' ` +
-            `channel slot can be absent at runtime, so it cannot guarantee a ` +
-            `required route param). Rename the channel or route param(s) to ` +
-            `match, make the channel slot required, bind the room to a route ` +
-            `whose params the channel supplies, or remove the explicit ` +
-            `serverRoute(...).room(...) binding (a colocated room warns on this ` +
-            `mismatch instead of failing the boot) or move the room into a ` +
-            `src/server registry module (a bare registry room carries no ` +
-            `__routeId, is route-independent, and skips this check entirely).`
+    if (liveTiers > 0) {
+      const parts: string[] = [];
+      if (undeclared.length > 0) {
+        parts.push(
+          `its route param${undeclared.length > 1 ? 's' : ''} ` +
+            `${undeclared.join(', ')} ${undeclared.length > 1 ? 'are' : 'is'} ` +
+            `not a key of channel '${channelName}'`
         );
       }
+      if (notGuaranteed.length > 0) {
+        parts.push(
+          `its route param${notGuaranteed.length > 1 ? 's' : ''} ` +
+            `${notGuaranteed.join(', ')} ${notGuaranteed.length > 1 ? 'are' : 'is'} ` +
+            `only an optional or rest key in channel '${channelName}', not a ` +
+            `required one`
+        );
+      }
+      throw new Error(
+        `Route-bound room '${name}' binds route '${routeId}', but ` +
+          `${parts.join('; and ')}. A room's guard chain (app-use, page-use, or ` +
+          `the room's own use) reads route params from the channel key, so ` +
+          `every route param the route declares must be a channel param of the ` +
+          `same name, and every route param the route REQUIRES must be a ` +
+          `REQUIRED channel param (an optional '?' or rest-zero-or-more '*' ` +
+          `channel slot can be absent at runtime, so it cannot guarantee a ` +
+          `required route param). Rename the channel or route param(s) to ` +
+          `match, make the channel slot required, bind the room to a route ` +
+          `whose params the channel supplies, or, if it belongs to no page, ` +
+          `move it to src/server as serverRoute().room(...).`
+      );
     }
-    // Either colocated (never fails the boot, regardless of tier liveness)
-    // or bound with all three tiers empty today (exempted, but a guard added
-    // later would misread the param): advise, don't throw. For the
-    // COLOCATED case specifically, only advise while some tier IS live
-    // (Finding 9): a genuinely guard-less route has no guard TODAY that
-    // could misread the missing param, so there is nothing to warn about
-    // yet -- matching the socket twin's identical gate. A BOUND room with
-    // all tiers empty always advises regardless: it already opted into the
-    // route contract, so "a guard added LATER would misread this" is worth
-    // surfacing even at liveTiers === 0.
-    if (!bound && liveTiers === 0) return;
     ctx.onRoomParamExemption?.({
       name,
       moduleKey,
@@ -519,16 +438,14 @@ function assertRoomChannelCongruent(
  * {@link assertRegistryRouteBindingsValid}): for a room export, read its
  * channel name and, if present, run the route/channel param congruence check.
  * Single-sourced so the two validators can never diverge on this auth-critical
- * branch; they differ only in the owning route and whether the room counts as
- * route-BOUND, which they pass in.
+ * branch; they pass in the room's validated route.
  */
 function assertRoomExportCongruent(
   kind: string,
   name: string,
   value: unknown,
   moduleKey: string,
-  owningRoute: string,
-  bound: boolean,
+  routeId: string,
   ctx: RouteBindingCheckContext
 ): void {
   if (kind !== 'room') return;
@@ -537,10 +454,9 @@ function assertRoomExportCongruent(
   assertRoomChannelCongruent(
     name,
     moduleKey,
-    owningRoute,
+    routeId,
     channelName,
     defUseOf(value),
-    bound,
     ctx
   );
 }
@@ -554,7 +470,7 @@ export function warnRoomParamBinding(
   warned: Set<string>,
   info: RoomParamBindingInfo
 ): void {
-  // Module-qualified: a registry room and a colocated room can share a
+  // Module-qualified: a registry room and a page's room can share a
   // `name`/`routeId` pair (they are distinct `moduleKey::name` registry
   // entries), and an unqualified key would let one binding's advisory
   // silently swallow the other's.
@@ -573,14 +489,8 @@ export function warnRoomParamBinding(
 
 /**
  * Console advisory for a room's route/channel param mismatch that did NOT
- * fail the boot, fired through `RouteBindingCheckContext.onRoomParamExemption`.
- * Covers two distinct reasons (see `assertRoomChannelCongruent`'s own doc):
- * a colocated room (never fails the boot, whether or not a guard is live
- * today), or a bound room with all three guard tiers empty today (exempted,
- * but a later-added guard would misread the param). The message stays
- * accurate under both without needing to know which applied: a guard on the
- * route, live now or added later, reads the missing param as `undefined`
- * either way. Fires in BOTH dev and prod (see the field's own doc). One per
+ * fail the boot (all three guard tiers are empty), fired through
+ * `RouteBindingCheckContext.onRoomParamExemption` in BOTH dev and prod. One per
  * binding for the life of the `warned` set the caller owns.
  */
 export function warnRoomParamExemption(
@@ -595,116 +505,18 @@ export function warnRoomParamExemption(
     `hono-preact: room '${info.name}' at route '${info.routeId}': route ` +
       `param${info.params.length > 1 ? 's' : ''} ${info.params.join(', ')} ` +
       `${info.params.length > 1 ? 'are' : 'is'} not a key of channel ` +
-      `'${info.channelName}'. Boot did not fail closed for this room; a ` +
-      `guard on the route (app-use, page-use, or the room's own use), ` +
-      `whether live now or added later, reads ` +
+      `'${info.channelName}'. No guard reads it today, but one added later ` +
+      `(app-use, page-use, or the room's own use) would read ` +
       `ctx.location.pathParams.${info.params[0]} as undefined. Rename the ` +
       `channel or route param(s) to match, make the channel slot required, ` +
-      `or ${bindingAdvice('room', info.routeId, false)}`
-  );
-}
-
-// Advisory check behind ctx.onColocatedSocketParams: a colocated socket (no
-// `__routeId`) whose mount route declares a param a guard could read
-// (`guardReadableParamSlots`, preact-iso's own WIDE `exec` grammar), guarded
-// by at least one live server-middleware tier, resolves NO param wire at all
-// (`resolveConnection`'s param parse only runs for a route-BOUND
-// socket). A guard on such a socket's chain reads those route params as
-// `undefined` forever, silently. This is the socket analog of
-// `assertRoomChannelCongruent`'s tier-liveness gate; unlike a BOUND room it
-// never throws (a boot throw would break every released colocated-socket
-// app), so it only ever reports through the callback.
-function maybeReportColocatedSocketParams(
-  name: string,
-  moduleKey: string,
-  route: ServerRoute,
-  defUse: ReadonlyArray<unknown>,
-  ctx: RouteBindingCheckContext
-): void {
-  if (!ctx.onColocatedSocketParams) return;
-  const declared = guardReadableParamSlots(route.path);
-  if (declared.length === 0) return;
-  const appUse = ctx.appUse ?? [];
-  const pageUse = ctx.routeUseByPattern.get(route.path) ?? [];
-  const liveTiers =
-    serverTierSize(appUse) + serverTierSize(pageUse) + serverTierSize(defUse);
-  if (liveTiers === 0) return;
-  ctx.onColocatedSocketParams({
-    name,
-    moduleKey,
-    routeId: route.path,
-    params: declared,
-  });
-}
-
-/**
- * The actionable "how to fix" clause shared by the colocated-socket and
- * room-exemption advisories below: both end with "bind explicitly with
- * serverRoute(routeId).<kind>(...)", and that advice is WRONG when
- * `routeId` itself carries a non-conforming `:param` segment (e.g. a
- * hyphenated `/board/:board-id`), because binding such a route hard-fails
- * at boot (`assertConformingBoundRouteId` above). Followed literally, the
- * advice would break the app instead of fixing it. Detect that case and
- * give the correct advice instead: rename the route param to the supported
- * `[A-Za-z0-9_]+` class FIRST, then bind (or, without renaming, read the
- * value off the query/headers in the unit's own `use`/`open`/`onJoin`).
- *
- * `sentenceStart` capitalizes the leading word: `warnColocatedSocketParams`
- * uses this clause as its own sentence, `warnRoomParamExemption` splices it
- * mid-sentence after "...or ".
- */
-function bindingAdvice(
-  kind: 'socket' | 'room',
-  routeId: string,
-  sentenceStart: boolean
-): string {
-  const badSegment = nonConformingRouteSegment(routeId);
-  if (badSegment === undefined) {
-    return kind === 'socket'
-      ? `${sentenceStart ? 'Bind' : 'bind'} with serverRoute('${routeId}').socket(...) to authorize on it.`
-      : `${sentenceStart ? 'Bind' : 'bind'} the room explicitly with ` +
-          `serverRoute('${routeId}').room(...) to authorize on it.`;
-  }
-  return (
-    `serverRoute('${routeId}').${kind}(...) cannot fix this: its segment ` +
-    `'${badSegment}' is not a conforming ':param' spelling, and binding it ` +
-    `would hard-fail at boot (see the route-bound conformance check above). ` +
-    `Rename the route param so it only uses letters, digits, and ` +
-    `underscores, THEN bind with serverRoute('${routeId}').${kind}(...); or, ` +
-    `without renaming, read the value off the query/headers in the ` +
-    (kind === 'socket'
-      ? `socket's own 'use'/'open' instead.`
-      : `room's own 'use'/'onJoin' instead.`)
+      `or, if the room belongs to no page, move it to src/server as ` +
+      `serverRoute().room(...).`
   );
 }
 
 /**
- * Console advisory for a colocated socket on a param-bearing, guarded route,
- * fired through `RouteBindingCheckContext.onColocatedSocketParams`. Fires in
- * BOTH dev and prod (see the field's own doc). One per socket for the life
- * of the `warned` set the caller owns.
- */
-export function warnColocatedSocketParams(
-  warned: Set<string>,
-  info: ColocatedSocketParamAdvisoryInfo
-): void {
-  // Module-qualified for the same reason as warnRoomParamBinding above.
-  const key = `${info.moduleKey}::${info.name}@${info.routeId}`;
-  if (warned.has(key)) return;
-  warned.add(key);
-  console.warn(
-    `hono-preact: socket '${info.name}' (${info.moduleKey}) is colocated ` +
-      `with '${info.routeId}', which declares route ` +
-      `param${info.params.length > 1 ? 's' : ''} ${info.params.join(', ')}. ` +
-      `A colocated socket resolves no param wire, so a guard on its chain ` +
-      `will read ${info.params.length > 1 ? 'those params' : 'that param'} ` +
-      `as undefined. ${bindingAdvice('socket', info.routeId, true)}`
-  );
-}
-
-/**
- * Fail closed at boot if any route-bound unit (loader/action/socket/room)
- * declares a route other than the one its module is registered on.
+ * Fail closed at boot if any unit (loader/action/socket/room) in a page's
+ * server file declares no route, or one other than its module's own.
  *
  * A route-bound unit resolves its page-level `use` (auth) chain by its declared
  * `__routeId` pattern (`makePageUseResolver.byPattern`), NOT by the request URL.
@@ -717,14 +529,8 @@ export function warnColocatedSocketParams(
  * misconfiguration surfaces as a loud startup error instead of a silently
  * dropped auth gate at request time.
  *
- * Bare units (no `__routeId`) are skipped: they resolve page-use by request URL
- * and carry no binding to check. A room is the one exception: a colocated
- * room (a `.server.ts` sibling with no `__routeId`) is still owned by the
- * module's mount, so its route/channel param congruence is checked against
- * `route.path` regardless, but a mismatch there only ever advises, never
- * fails the boot (see {@link assertRoomChannelCongruent}). A colocated
- * socket is an advisory-only exception in the same spirit, scoped to a
- * report rather than a throw (see {@link maybeReportColocatedSocketParams}).
+ * A unit with no `__routeId` runs none of the page's guards, so it belongs in
+ * `src/server`, never in a page's server file.
  *
  * A module mounted on a children-bearing node may alternatively bind its
  * subtree pattern (subtreePatternOf(route.path), so the root's is '/*'),
@@ -753,63 +559,48 @@ export async function assertRouteBindingsMatchMount(
         for (const [name, value] of Object.entries(exports)) {
           assertUnitExportShape(kind, name, value);
           const routeId = (value as RouteBoundExport).__routeId;
+          if (typeof routeId !== 'string') {
+            throw new Error(
+              `${kind} '${name}' (${moduleKey}) has no route, but its file belongs ` +
+                `to '${route.path}', so that page's \`use\` would not run for it. ` +
+                `Define it with serverRoute('${route.path}').${kind}(...), or move ` +
+                `it to src/server if it belongs to no page.`
+            );
+          }
           // Validate the mount binding FIRST, before any room congruence
           // check: a unit misbound to the wrong route should report that
           // misbinding, not a congruence error computed against a pattern
           // it was never actually bound to.
-          if (typeof routeId === 'string') {
-            // A malformed param segment in the bound route id is a defect in
-            // the pattern itself, independent of where it is mounted: check
-            // it before the mount-match branches below (a route bound to
-            // ITS OWN mount, routeId === route.path, still needs this check;
-            // the mount-match branches alone would never catch it).
-            assertConformingBoundRouteId(kind, name, routeId);
-            if (routeId === route.path) {
-              maybeReportAliasedBinding(kind, name, moduleKey, routeId, ctx);
-            } else if (routeId === subtreeId) {
-              if (!ctx.routeUseByPattern.has(subtreeId)) {
-                throw new Error(
-                  `Route-bound ${kind} '${name}' binds the subtree pattern '${subtreeId}', ` +
-                    `but route '${route.path}' has no child routes, so no subtree entry ` +
-                    `exists and the binding would resolve an empty page-level \`use\` ` +
-                    `chain. Bind serverRoute('${route.path}') for the route itself, or ` +
-                    `give '${route.path}' children to make its subtree bindable.`
-                );
-              }
-            } else {
+          //
+          // A malformed param segment in the bound route id is a defect in
+          // the pattern itself, independent of where it is mounted: check
+          // it before the mount-match branches below (a route bound to
+          // ITS OWN mount, routeId === route.path, still needs this check;
+          // the mount-match branches alone would never catch it).
+          assertConformingBoundRouteId(kind, name, routeId);
+          if (routeId === route.path) {
+            maybeReportAliasedBinding(kind, name, moduleKey, routeId, ctx);
+          } else if (routeId === subtreeId) {
+            if (!ctx.routeUseByPattern.has(subtreeId)) {
               throw new Error(
-                `Route-bound ${kind} '${name}' is bound to route '${routeId}', but its ` +
-                  `module is registered on route '${route.path}'. A route-bound ${kind} must ` +
-                  `use serverRoute('${route.path}') (the page scope) or ` +
-                  `serverRoute('${subtreeId}') (the subtree scope, when the route has child ` +
-                  `routes) to match the route it is mounted on; otherwise it resolves its ` +
-                  `page-level \`use\` (auth) chain from the wrong route.`
+                `Route-bound ${kind} '${name}' binds the subtree pattern '${subtreeId}', ` +
+                  `but route '${route.path}' has no child routes, so no subtree entry ` +
+                  `exists and the binding would resolve an empty page-level \`use\` ` +
+                  `chain. Bind serverRoute('${route.path}') for the route itself, or ` +
+                  `give '${route.path}' children to make its subtree bindable.`
               );
             }
-          } else if (kind === 'socket') {
-            // A colocated socket (no __routeId) has no param wire; advise
-            // when its mount route declares params a live guard tier could
-            // misread as undefined (see maybeReportColocatedSocketParams).
-            maybeReportColocatedSocketParams(
-              name,
-              moduleKey,
-              route,
-              defUseOf(value),
-              ctx
+          } else {
+            throw new Error(
+              `Route-bound ${kind} '${name}' is bound to route '${routeId}', but its ` +
+                `module is registered on route '${route.path}'. A route-bound ${kind} must ` +
+                `use serverRoute('${route.path}') (the page scope) or ` +
+                `serverRoute('${subtreeId}') (the subtree scope, when the route has child ` +
+                `routes) to match the route it is mounted on; otherwise it resolves its ` +
+                `page-level \`use\` (auth) chain from the wrong route.`
             );
           }
-          // A room's effective owning route is its declared __routeId, now
-          // validated above to match the mount, or (a colocated room with
-          // no __routeId) the mount itself.
-          assertRoomExportCongruent(
-            kind,
-            name,
-            value,
-            moduleKey,
-            typeof routeId === 'string' ? routeId : route.path,
-            typeof routeId === 'string',
-            ctx
-          );
+          assertRoomExportCongruent(kind, name, value, moduleKey, routeId, ctx);
         }
       }
     })
@@ -829,10 +620,8 @@ export async function assertRouteBindingsMatchMount(
  * real pattern always resolves its composed gate chain, and a typo / stale
  * pattern fails loudly here instead of silently dropping auth at request time.
  *
- * Bare units (no `__routeId`) are route-less and skipped; they resolve page-use
- * by request URL. A bare registry room has no owning route and is skipped for
- * the same reason: it runs only app-use and its own use, so route/channel
- * param congruence does not apply to it.
+ * Routeless units (no `__routeId`) are skipped: they run only app-use and their
+ * own use, so there is no page to check them against.
  *
  * NOTE: framework-private. Consumed by the generated server entry alongside
  * {@link assertRouteBindingsMatchMount}.
@@ -867,17 +656,7 @@ export async function assertRegistryRouteBindingsValid(
             );
           }
           maybeReportAliasedBinding(kind, name, moduleKey, routeId, ctx);
-          // Every room reaching this point is route-bound: a bare (no
-          // __routeId) registry unit was already `continue`d above.
-          assertRoomExportCongruent(
-            kind,
-            name,
-            value,
-            moduleKey,
-            routeId,
-            true,
-            ctx
-          );
+          assertRoomExportCongruent(kind, name, value, moduleKey, routeId, ctx);
         }
       }
     })

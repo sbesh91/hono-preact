@@ -896,178 +896,39 @@ describe('loadersHandler: location validation', () => {
   });
 });
 
-describe('loadersHandler bare-loader guarded-route dev warning', () => {
-  const bareGlob = {
-    './pages/board.server.ts': {
-      __moduleKey: 'pages/board',
-      serverLoaders: { default: async () => ({ ok: true }) },
-    },
-  };
-  const gatedLoc = { path: '/admin/board', pathParams: {}, searchParams: {} };
-  const findGuardedRoute = (urlPath: string) =>
-    urlPath.startsWith('/admin') ? '/admin/:section' : null;
-
-  const bareWarnings = (calls: ReadonlyArray<ReadonlyArray<unknown>>) =>
-    calls.filter((call) => String(call[0]).includes('bare loader'));
-
-  const makeWarnApp = (opts: Partial<Parameters<typeof loadersHandler>[1]>) => {
-    const app = new Hono();
-    app.post(
-      '/__loaders',
-      loadersHandler(bareGlob, { resolvePageUse: async () => [], ...opts })
-    );
-    return app;
-  };
-  const postBoard = (app: Hono, path: string) =>
-    app.request('http://localhost/__loaders', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        module: 'pages/board',
-        loader: 'default',
-        location: { ...gatedLoc, path },
-      }),
-    });
-
-  it('warns once per bare loader when the request path matches a guarded route (dev)', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    try {
-      const app = makeWarnApp({ dev: true, findGuardedRoute });
-      await postBoard(app, '/admin/board');
-      await postBoard(app, '/admin/board');
-      const warnings = bareWarnings(warn.mock.calls);
-      expect(warnings).toHaveLength(1);
-      expect(String(warnings[0]![0])).toContain('pages/board::default');
-      expect(String(warnings[0]![0])).toContain('/admin/:section');
-      expect(String(warnings[0]![0])).toContain(
-        "serverRoute('/admin/:section')"
-      );
-    } finally {
-      warn.mockRestore();
-    }
-  });
-
-  it('does not warn when the matched route carries no use', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    try {
-      const app = makeWarnApp({ dev: true, findGuardedRoute });
-      await postBoard(app, '/public/board');
-      expect(bareWarnings(warn.mock.calls)).toHaveLength(0);
-    } finally {
-      warn.mockRestore();
-    }
-  });
-
-  it('does not warn in production (dev omitted)', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    try {
-      const app = makeWarnApp({ findGuardedRoute });
-      await postBoard(app, '/admin/board');
-      expect(bareWarnings(warn.mock.calls)).toHaveLength(0);
-    } finally {
-      warn.mockRestore();
-    }
-  });
-
-  it('does not warn for a route-bound loader', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    try {
-      const boundGlob = {
-        './pages/board.server.ts': {
-          __moduleKey: 'pages/board',
-          serverLoaders: {
-            default: {
-              fn: async () => ({ ok: true }),
-              use: [],
-              __routeId: '/admin/:section',
+describe('loadersHandler page guard resolution', () => {
+  it.each(['/admin/:section', '/admin/*'] as const)(
+    "resolves guards from the loader's own route %s, not the client-sent path",
+    async (route) => {
+      const resolvePageUse = vi.fn(async () => []);
+      const app = new Hono();
+      app.post(
+        '/__loaders',
+        loadersHandler(
+          {
+            './pages/board.server.ts': {
+              __moduleKey: 'pages/board',
+              serverLoaders: {
+                default: serverRoute(route).loader(async () => ({ ok: true })),
+              },
             },
           },
-        },
-      };
-      const app = new Hono();
-      app.post(
-        '/__loaders',
-        loadersHandler(boundGlob, {
-          dev: true,
-          findGuardedRoute,
-          resolvePageUse: async () => [],
-        })
+          { resolvePageUse }
+        )
       );
-      const res = await postBoard(app, '/admin/board');
+      const res = await app.request('http://localhost/__loaders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          module: 'pages/board',
+          loader: 'default',
+          location: { path: '/public', pathParams: {}, searchParams: {} },
+        }),
+      });
       expect(res.status).toBe(200);
-      expect(bareWarnings(warn.mock.calls)).toHaveLength(0);
-    } finally {
-      warn.mockRestore();
+      expect(resolvePageUse.mock.calls).toEqual([[route]]);
     }
-  });
-
-  it('does not warn for a serverRoute(pattern).loader binding and resolves guards from the declared pattern', async () => {
-    // Same silence contract as the hand-stamped __routeId test above, but
-    // through the public spelling users actually write. Also proves the page
-    // tier resolves from the loader's own declaration, not the client-sent
-    // location path.
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    try {
-      const resolvePageUse = vi.fn(async () => []);
-      const boundGlob = {
-        './pages/board.server.ts': {
-          __moduleKey: 'pages/board',
-          serverLoaders: {
-            default: serverRoute('/admin/:section').loader(async () => ({
-              ok: true,
-            })),
-          },
-        },
-      };
-      const app = new Hono();
-      app.post(
-        '/__loaders',
-        loadersHandler(boundGlob, {
-          dev: true,
-          findGuardedRoute,
-          resolvePageUse,
-        })
-      );
-      const res = await postBoard(app, '/admin/board');
-      expect(res.status).toBe(200);
-      expect(bareWarnings(warn.mock.calls)).toHaveLength(0);
-      expect(resolvePageUse).toHaveBeenCalledWith('/admin/:section');
-    } finally {
-      warn.mockRestore();
-    }
-  });
-
-  it('does not warn for a subtree binding and resolves guards from the declared wildcard', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    try {
-      const resolvePageUse = vi.fn(async () => []);
-      const boundGlob = {
-        './pages/board.server.ts': {
-          __moduleKey: 'pages/board',
-          serverLoaders: {
-            default: serverRoute('/admin/*').loader(async () => ({
-              ok: true,
-            })),
-          },
-        },
-      };
-      const app = new Hono();
-      app.post(
-        '/__loaders',
-        loadersHandler(boundGlob, {
-          dev: true,
-          findGuardedRoute,
-          resolvePageUse,
-        })
-      );
-      const res = await postBoard(app, '/admin/board');
-      expect(res.status).toBe(200);
-      expect(bareWarnings(warn.mock.calls)).toHaveLength(0);
-      expect(resolvePageUse).toHaveBeenCalledWith('/admin/*');
-    } finally {
-      warn.mockRestore();
-    }
-  });
+  );
 });
 
 describe('subtree-bound loader chain (real manifest)', () => {

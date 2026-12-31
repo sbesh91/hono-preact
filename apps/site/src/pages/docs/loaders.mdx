@@ -2,11 +2,11 @@
 
 Pages need data. Loaders run on the server: a direct function call during SSR, and an automatic RPC call during client-side navigation, so you never write the branch manually.
 
-A loader is either route-bound (declared via `serverRoute(r).loader`) or route-independent (declared via `defineLoader`). Route-bound loaders receive a typed `location` with the route's path and search params. Route-independent loaders receive a lighter context without location, suitable for shared or reusable fetching logic.
+Define a page's loaders with `serverRoute(path).loader`, where `path` is the page's route. They receive a typed `location` with the route's path and search params, and the route's `use` chain runs before them. A loader that belongs to no page lives in `src/server` and leaves the path out: see [Loaders without a page](#loaders-without-a-page).
 
-## Route-bound loaders
+## Defining a page's loaders
 
-Bind a server module to its route with `serverRoute(r)`. Calling `.loader(fn)` on the result types `ctx.location.pathParams` from the route pattern automatically:
+Calling `.loader(fn)` on the result types `ctx.location.pathParams` from the route pattern automatically:
 
 ```ts
 // src/pages/movie.server.ts
@@ -78,27 +78,23 @@ export const serverLoaders = {
 };
 ```
 
-## Route-independent loaders
+## Loaders without a page
 
-`defineLoader(fn)` defines a loader not tied to any specific route. The context carries `c` (the Hono Context), `signal`, and `call`; there is no `location`. Use this for shared utilities, loaders reused across multiple routes, or data that does not depend on the current URL:
+A loader that several pages share, or that does not depend on the URL, goes in the [`src/server` registry](/docs/routes#the-srcserver-registry). Call `serverRoute()` with no path. The context carries `c` (the Hono Context), `signal`, and `call`; there is no `location`:
 
 ```ts
-// src/pages/movies.server.ts
-import { defineLoader } from 'hono-preact';
-import { getMovies } from '@/server/movies.js';
+// src/server/movies/genres.server.ts
+import { serverRoute } from 'hono-preact';
+import { getGenres } from './db.js';
 
 export const serverLoaders = {
-  default: defineLoader(async ({ c, signal }) => {
-    const token = getCookie(c, 'session');
-    const movies = await getMovies({ token, signal });
-    return { movies };
-  }),
+  genres: serverRoute().loader(async ({ signal }) => getGenres({ signal })),
 };
 ```
 
-When path or search params are needed, use `serverRoute(r).loader()` instead.
+No page's guards run for it. Its RPC endpoint (`POST /__loaders`) runs only the app-level `use` plus the loader's own `use`, so put any guard it needs in that `use`. See [Middleware](/docs/middleware) for the three layers.
 
-A route-independent loader is not route-gated. Its RPC endpoint (`POST /__loaders`) runs only the app-level `use` plus the loader's own unit-level `use`; it does not inherit a route node's page-layer `use`, even when the loader module is colocated under a guarded route. To gate a loader by a route's middleware chain, bind it with `serverRoute(r).loader` (the page-layer `use` then resolves from that exact route pattern) or attach a unit-level `use` to the loader itself. See [Middleware](/docs/middleware) for the three layers. In dev, the server warns once per loader when a route-independent loader serves a request whose matched route declares `use`, so an ungated RPC under a guarded subtree is visible in the console.
+A page's own `.server.ts` file always names its route. A loader defined there with `serverRoute()` is an error, because the page's guards would not run for it: in development every page shows the message, and in production every loader, action and socket request is refused.
 
 ## Streaming loaders
 
@@ -106,10 +102,10 @@ A loader whose function body is an `async function*` is a streaming loader. The 
 
 ```ts
 // src/pages/dashboard.server.ts
-import { defineLoader } from 'hono-preact';
+import { serverRoute } from 'hono-preact';
 
 export const serverLoaders = {
-  metrics: defineLoader(async function* ({ signal }) {
+  metrics: serverRoute('/movies').loader(async function* ({ signal }) {
     while (!signal.aborted) {
       yield await currentMetrics();
       await delay(1000);
@@ -125,10 +121,10 @@ A streaming loader exposes the accumulating `.View(render, { initial, reduce })`
 By default, a streaming loader runs during SSR and pumps chunks into the HTML. Pass `{ live: true }` to skip SSR entirely, making the loader a client-only subscription. This is appropriate for unbounded generators that must not hang the document response:
 
 ```ts
-import { defineLoader } from 'hono-preact';
+import { serverRoute } from 'hono-preact';
 
 export const serverLoaders = {
-  activity: defineLoader(
+  activity: serverRoute('/movies').loader(
     async function* ({ signal }) {
       for await (const event of subscribeToActivity(signal)) {
         yield event;
@@ -141,7 +137,7 @@ export const serverLoaders = {
 
 ### liveStream
 
-`liveStream({ topic, load })` is a generator helper that re-runs a loader on every publish to a channel topic. It yields `load(ctx)` on initial connect, then re-yields each time `publish()` fires on `topic(ctx)`. Because `liveStream` produces an inherently unbounded subscription, it is always live: no `{ live: true }` flag is required. Compose it with either `defineLoader` or `route.loader`:
+`liveStream({ topic, load })` is a generator helper that re-runs a loader on every publish to a channel topic. It yields `load(ctx)` on initial connect, then re-yields each time `publish()` fires on `topic(ctx)`. Because `liveStream` produces an inherently unbounded subscription, it is always live: no `{ live: true }` flag is required. Pass it to `route.loader`:
 
 ```ts
 import { serverRoute, liveStream } from 'hono-preact';
@@ -169,7 +165,7 @@ See [Realtime Channels](/docs/realtime) for channel setup.
 | Streaming (`AsyncGenerator<T>`) | false  | SSR-pumped; chunks flush inline into the HTML (default)    |
 | Streaming (`AsyncGenerator<T>`) | true   | Skipped on SSR; starts as a client-only subscription       |
 
-Both route-bound and route-independent loaders support the streaming and live forms.
+Loaders with and without a route support the streaming and live forms.
 
 ## Consuming loaders
 
@@ -372,10 +368,10 @@ Loaders are exported in a named `serverLoaders` container from a `.server.*` fil
 
 ```ts
 // src/pages/movies.server.ts
-import { defineLoader } from 'hono-preact';
+import { serverRoute } from 'hono-preact';
 
 export const serverLoaders = {
-  default: defineLoader(async ({ c }) => {
+  default: serverRoute('/movies').loader(async ({ c }) => {
     const movies = await getMovies(c.env.MY_KV);
     return { movies };
   }),
@@ -390,7 +386,7 @@ Declare each data source as its own loader in `serverLoaders`. Each one gets its
 
 ```ts
 // src/pages/movie.server.ts
-import { serverRoute, defineLoader } from 'hono-preact';
+import { serverRoute } from 'hono-preact';
 
 const route = serverRoute('/movies/:id');
 
@@ -405,7 +401,7 @@ export const serverLoaders = {
     }
   }),
 
-  similar: defineLoader(async ({ c }) => getFeaturedMovies(c.env.MY_KV)),
+  similar: route.loader(async ({ c }) => getFeaturedMovies(c.env.MY_KV)),
 };
 ```
 
@@ -512,7 +508,7 @@ In dev, binding the exact path while the index child's own `use` widens the chai
 
 ## The loader context
 
-A route-bound loader (`serverRoute(r).loader(fn)`) receives:
+A page's loader (`serverRoute(path).loader(fn)`) receives:
 
 | Field      | Type                   | Description                                                                                                                         |
 | ---------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
@@ -521,7 +517,7 @@ A route-bound loader (`serverRoute(r).loader(fn)`) receives:
 | `signal`   | `AbortSignal`          | Aborts when the user navigates away mid-load. Forward to `fetch` and cancellable work.                                              |
 | `call`     | `ServerCaller['call']` | Invoke another loader or action server-side without an HTTP round-trip.                                                             |
 
-A route-independent loader (`defineLoader(fn)`) receives the same fields except `location`.
+A loader without a route (`serverRoute().loader(fn)`) receives the same fields except `location`.
 
 ### `ctx.c` is an untyped Context
 
@@ -547,7 +543,7 @@ export const bindings = (c: Context): AppBindings => c.env;
 import { bindings } from '../env.js';
 
 export const serverLoaders = {
-  default: defineLoader(async ({ c }) => {
+  default: serverRoute('/movies').loader(async ({ c }) => {
     const movies = await getMovies(bindings(c).MY_KV);
     return { movies };
   }),
@@ -561,7 +557,7 @@ Keeping one accessor also gives you a single place to update when a binding is a
 Pass the signal to upstream `fetch` calls and subscriptions so they clean up promptly:
 
 ```ts
-defineLoader(async ({ c, signal }) => {
+route.loader(async ({ c, signal }) => {
   const token = getCookie(c, 'session');
   const res = await fetch('/api/data', { signal });
   return res.json();
@@ -572,20 +568,20 @@ By convention, loaders read; actions write. Setting cookies or headers from a lo
 
 ### Typing a loader written out of line
 
-A function written inline in `defineLoader(...)` or `route.loader(...)` needs no annotation: the constructor types its context for you. When the function lives on its own, as a named `const` or a helper two loaders share, `LoaderFn` is that type:
+A function written inline in `route.loader(...)` needs no annotation: the call types its context for you. When the function lives on its own, as a named `const` or a helper two loaders share, `LoaderFn` is that type:
 
 ```ts
-import { defineLoader, type LoaderFn } from 'hono-preact';
+import { serverRoute, type LoaderFn } from 'hono-preact';
 
 const listMovies: LoaderFn<{ movies: MovieList }> = async ({ c, signal }) =>
   getMovies({ token: getCookie(c, 'session'), signal });
 
 export const serverLoaders = {
-  default: defineLoader(listMovies),
+  default: serverRoute('/movies').loader(listMovies),
 };
 ```
 
-`LoaderFn<T>` is the route-independent single-value form, and its generics mirror the `LoaderRef<T>` the constructor hands back. The second one is the streaming discriminant: `LoaderFn<T, true>` is an `async function*` yielding `T`. The third supplies path params for a function that reads `ctx.location`, as in `LoaderFn<Movie, false, RouteParams<'/movies/:id'>>`; pass it only when you need it, since a route-independent `LoaderFn` asks less of its context and so composes with `route.loader` as well.
+`LoaderFn<T>` is the single-value form with no `location`, and its generics mirror the `LoaderRef<T>` you get back. The second one is the streaming discriminant: `LoaderFn<T, true>` is an `async function*` yielding `T`. The third supplies path params for a function that reads `ctx.location`, as in `LoaderFn<Movie, false, RouteParams<'/movies/:id'>>`; pass it only when you need it, since a `LoaderFn` without it asks less of its context and works with every route.
 
 ## Search-param dependencies (`cacheKeyParams`)
 
@@ -654,10 +650,10 @@ The loader-cache registry is keyed off `Symbol.for('@hono-preact/iso/loaderCache
 Add `timeout(ms)` to a loader's `use` to limit how long it may take:
 
 ```ts
-import { defineLoader, timeout } from 'hono-preact';
+import { serverRoute, timeout } from 'hono-preact';
 
 export const serverLoaders = {
-  slowReport: defineLoader(
+  slowReport: serverRoute('/movies').loader(
     async ({ signal }) => (await fetch(REPORT_URL, { signal })).json(),
     { use: [timeout(60_000)] }
   ),
@@ -698,15 +694,15 @@ Because every value crosses this boundary as JSON, the client receives the _seri
 
 ## Options
 
-Pass a second argument to `defineLoader` or `route.loader` to configure a loader:
+Pass a second argument to `.loader` to configure a loader:
 
-| Option           | Type               | Default | Description                                                                 |
-| ---------------- | ------------------ | ------- | --------------------------------------------------------------------------- |
-| `cacheKeyParams` | `string[] \| '*'`  | `[]`    | Search params that change the cache key; `'*'` means any. Route-bound only. |
-| `live`           | `boolean`          | `false` | Skip SSR; start as a client-only subscription (streaming loaders only).     |
-| `use`            | `LoaderUse`        | none    | Per-loader middleware, `timeout`, and stream observers.                     |
-| `paramsSchema`   | `StandardSchemaV1` | none    | Route-bound only: validates and coerces `pathParams`. Fails with 404.       |
-| `searchSchema`   | `StandardSchemaV1` | none    | Route-bound only: validates and coerces `searchParams`. Fails with 400.     |
+| Option           | Type               | Default | Description                                                              |
+| ---------------- | ------------------ | ------- | ------------------------------------------------------------------------ |
+| `cacheKeyParams` | `string[] \| '*'`  | `[]`    | Search params that change the cache key; `'*'` means any. Needs a route. |
+| `live`           | `boolean`          | `false` | Skip SSR; start as a client-only subscription (streaming loaders only).  |
+| `use`            | `LoaderUse`        | none    | Per-loader middleware, `timeout`, and stream observers.                  |
+| `paramsSchema`   | `StandardSchemaV1` | none    | Needs a route. Validates and coerces `pathParams`. Fails with 404.       |
+| `searchSchema`   | `StandardSchemaV1` | none    | Needs a route. Validates and coerces `searchParams`. Fails with 400.     |
 
 Most options have a dedicated section above; this table is the at-a-glance summary.
 

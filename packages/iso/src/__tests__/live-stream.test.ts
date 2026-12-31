@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { liveStream, serverRoute } from '../server-route.js';
-import { defineLoader, toInternalLoaderRef } from '../define-loader.js';
+import { toInternalLoaderRef } from '../define-loader.js';
 import { publish } from '../pubsub.js';
 import { __resetPubSubForTesting } from '../internal/pubsub.js';
 import { defineChannel } from '../define-channel.js';
@@ -100,9 +100,9 @@ describe('liveStream', () => {
   });
 
   // Marker-implied liveness: liveStream should tag its output so that
-  // defineLoader and route.loader infer live: true without an explicit flag.
-  it('implies live: true on a defineLoader ref without an explicit flag', () => {
-    const ref = defineLoader(
+  // serverRoute().loader and route.loader infer live: true without an explicit flag.
+  it('implies live: true on a serverRoute().loader ref without an explicit flag', () => {
+    const ref = serverRoute().loader(
       liveStream({
         topic: () => pingChannel.key(),
         load: async () => 42,
@@ -124,7 +124,7 @@ describe('liveStream', () => {
   });
 
   it('defaults live to false for a raw generator loader', () => {
-    const ref = defineLoader(async function* () {
+    const ref = serverRoute().loader(async function* () {
       yield 1;
     });
     expect(toInternalLoaderRef(ref).live).toBe(false);

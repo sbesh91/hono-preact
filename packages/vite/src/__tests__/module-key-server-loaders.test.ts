@@ -17,12 +17,12 @@ function transform(
 }
 
 describe('moduleKeyPlugin: serverLoaders walking', () => {
-  it('injects __moduleKey + __loaderName into each defineLoader call inside serverLoaders', () => {
+  it('injects __moduleKey + __loaderName into each loader call inside serverLoaders', () => {
     const code = `
-      import { defineLoader } from '@hono-preact/iso';
+      import { serverRoute } from '@hono-preact/iso';
       export const serverLoaders = {
-        summary: defineLoader(async () => ({})),
-        cast: defineLoader(async function* () { yield {}; }),
+        summary: serverRoute().loader(async () => ({})),
+        cast: serverRoute().loader(async function* () { yield {}; }),
       };
     `;
     const out = transform(code, '/Users/me/repo/src/pages/movie.server.ts');
@@ -32,17 +32,6 @@ describe('moduleKeyPlugin: serverLoaders walking', () => {
     expect(out).toContain(
       '__moduleKey: "src/pages/movie", __loaderName: "cast"'
     );
-  });
-
-  it('still injects __moduleKey for top-level export const loader = defineLoader(...)', () => {
-    // Backwards behavior is preserved during the transition; once migration
-    // is complete, top-level `loader` exports won't exist anymore.
-    const code = `
-      import { defineLoader } from '@hono-preact/iso';
-      export const loader = defineLoader(async () => ({}));
-    `;
-    const out = transform(code, '/Users/me/repo/src/pages/foo.server.ts');
-    expect(out).toContain('__moduleKey: "src/pages/foo"');
   });
 
   it('injects __moduleKey + __loaderName into serverRoute().loader(...) calls', () => {
@@ -120,9 +109,9 @@ describe('moduleKeyPlugin: serverLoaders walking', () => {
     // __moduleKey/__loaderName threading, mirroring the string-literal action
     // key handling, or its client stub would regress to an unnamed loader.
     const code = `
-      import { defineLoader } from '@hono-preact/iso';
+      import { serverRoute } from '@hono-preact/iso';
       export const serverLoaders = {
-        'my-loader': defineLoader(async () => ({})),
+        'my-loader': serverRoute().loader(async () => ({})),
       };
     `;
     const out =
@@ -132,11 +121,11 @@ describe('moduleKeyPlugin: serverLoaders walking', () => {
     );
   });
 
-  it('does not inject opts when defineLoader already has a second arg', () => {
+  it('does not inject opts when the loader already has a second arg', () => {
     const code = `
-      import { defineLoader } from '@hono-preact/iso';
+      import { serverRoute } from '@hono-preact/iso';
       export const serverLoaders = {
-        x: defineLoader(async () => ({}), { cacheKeyParams: ['q'] }),
+        x: serverRoute().loader(async () => ({}), { cacheKeyParams: ['q'] }),
       };
     `;
     const out = transform(code, '/Users/me/repo/src/pages/foo.server.ts') ?? '';

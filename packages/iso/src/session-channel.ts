@@ -53,7 +53,7 @@ export type SessionChannel<T extends ChannelPayload> = {
    * callable from client code that has no ctx to hand it.
    *
    * Typed as `ServerBaseCtx`, the `{ c, signal }` shape every server-side
-   * context carries, so a route-independent `defineAction` handler can clear a
+   * context carries, so a `serverRoute().action` handler can clear a
    * channel from its own `ActionCtx` without going through route-node
    * middleware. `ClientPageCtx` carries neither field, so the client tier still
    * cannot reach this.

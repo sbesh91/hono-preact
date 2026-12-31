@@ -32,7 +32,7 @@ function warnQueueOverflowOnce(topic: string): void {
  * const activityChannel = defineChannel('activity')<ActivityEvent>();
  *
  * export const serverLoaders = {
- *   activity: defineLoader(
+ *   activity: serverRoute().loader(
  *     async function* ({ signal }) {
  *       for await (const e of eventStream(activityChannel.key(), signal)) {
  *         yield e;

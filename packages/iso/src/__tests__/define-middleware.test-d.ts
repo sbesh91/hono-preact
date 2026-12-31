@@ -2,6 +2,7 @@
 // `pnpm test:types` (`vitest --typecheck.only`). Only `*.test-d.*` files are
 // typechecked by that command, so these assertions are the ones that hold the
 // build accountable for the variance rules below.
+import { serverRoute } from '../server-route.js';
 import { expectTypeOf } from 'vitest';
 import {
   defineServerMiddleware,
@@ -17,8 +18,6 @@ import type { AppUseElement } from '../define-app.js';
 import type { RouteUseElement } from '../internal/use-types.js';
 import type { RouteDef } from '../define-routes.js';
 import { timeout } from '../timeout.js';
-import { defineLoader } from '../define-loader.js';
-import { defineAction } from '../action.js';
 
 // `ServerCtx<Scope>` is the union of the three scope contexts: what an
 // all-scope middleware has to accept.
@@ -123,5 +122,5 @@ void badRouteAction;
 const limit = timeout(30_000);
 expectTypeOf(limit).toExtend<AppUseElement>();
 expectTypeOf(limit).toExtend<RouteUseElement>();
-void defineLoader(async () => 1, { use: [limit, loaderMw] });
-void defineAction(async () => 1, { use: [limit, actionMw] });
+void serverRoute().loader(async () => 1, { use: [limit, loaderMw] });
+void serverRoute().action(async () => 1, { use: [limit, actionMw] });

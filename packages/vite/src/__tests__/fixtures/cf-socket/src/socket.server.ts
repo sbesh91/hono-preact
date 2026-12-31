@@ -1,4 +1,4 @@
-import { defineSocket, defineServerMiddleware, deny } from 'hono-preact';
+import { serverRoute, defineServerMiddleware, deny } from 'hono-preact';
 
 type Incoming = { kind: 'say'; text: string };
 type Outgoing = { kind: 'echo'; text: string; who: string };
@@ -16,7 +16,7 @@ export const serverSockets = {
   // DO per connection, no fan-out. The close/error hooks exercise the DO's
   // webSocketClose/webSocketError socket branch: they must run (not route
   // through the room engine, not throw) when the client disconnects.
-  echo: defineSocket<Incoming, Outgoing, { who: string }>({
+  echo: serverRoute('/').socket<Incoming, Outgoing, { who: string }>({
     data: (c) => ({ who: c.req.query('u') ?? 'anon' }),
     message(socket, msg) {
       if (msg.kind === 'say') {
@@ -28,7 +28,7 @@ export const serverSockets = {
   }),
   // No data factory: socket.data must be `undefined` on Cloudflare, matching
   // Node (the connector omits x-hp-data so the DO never coerces it to null).
-  probe: defineSocket<
+  probe: serverRoute('/').socket<
     Incoming,
     { kind: 'probe'; dataIsUndefined: boolean },
     undefined
@@ -43,7 +43,7 @@ export const serverSockets = {
     },
   }),
   // A socket whose guard always denies; on CF must close 4403 with no DO contact.
-  deniedSocket: defineSocket<Incoming, Outgoing, undefined>({
+  deniedSocket: serverRoute('/').socket<Incoming, Outgoing, undefined>({
     use: [denyAll],
     message() {},
   }),

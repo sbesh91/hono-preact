@@ -8,7 +8,7 @@ import type { ParserOptions } from '@babel/parser';
  * user might reasonably write should round-trip. A user who writes
  * `class Foo { @inject() bar }` or `import data from './x.json' with { type: 'json' }`
  * should not get a silent code-walk failure where the framework expected to
- * find a `defineLoader(...)` call and ran past it.
+ * find a `.loader(...)` call and ran past it.
  *
  * Import attributes (`with { ... }`) and explicit resource management
  * (`using` / `await using`) parse by default in Babel 8, so they no longer

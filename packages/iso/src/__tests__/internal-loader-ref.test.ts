@@ -1,14 +1,14 @@
 import { Hono } from 'hono';
 import { describe, expect, it } from 'vitest';
-import { defineAction } from '../action.js';
-import { defineLoader, toInternalLoaderRef } from '../define-loader.js';
+
+import { toInternalLoaderRef } from '../define-loader.js';
 import { prefetch } from '../prefetch.js';
 import { createCaller } from '../server-caller.js';
 import { serverRoute } from '../server-route.js';
 
 describe('toInternalLoaderRef', () => {
   it('returns the same object for a loader ref', () => {
-    const ref = defineLoader(async () => 1);
+    const ref = serverRoute().loader(async () => 1);
     expect(toInternalLoaderRef(ref)).toBe(ref);
   });
 
@@ -44,13 +44,13 @@ describe('options the Vite plugin injects', () => {
   const fn = async () => 1;
   const loaderKeys = { __moduleKey: 'pages/movies', __loaderName: 'list' };
 
-  it('reach the ref through defineLoader', () => {
+  it('reach the ref through serverRoute().loader', () => {
     expect(
-      Reflect.apply(defineLoader, undefined, [fn, loaderKeys])
+      Reflect.apply(serverRoute().loader, undefined, [fn, loaderKeys])
     ).toMatchObject(loaderKeys);
   });
 
-  it('reach the ref through serverRoute().loader, with the route id', () => {
+  it('reach the ref through serverRoute(route).loader, with the route id', () => {
     const route = serverRoute('/movies/:id');
     expect(Reflect.apply(route.loader, route, [fn, loaderKeys])).toMatchObject({
       ...loaderKeys,
@@ -59,8 +59,8 @@ describe('options the Vite plugin injects', () => {
     });
   });
 
-  it('reach the ref through defineAction', () => {
-    const ref = Reflect.apply(defineAction, undefined, [
+  it('reach the ref through serverRoute().action', () => {
+    const ref = Reflect.apply(serverRoute().action, undefined, [
       async () => 1,
       { __module: 'pages/movies', __action: 'add' },
     ]);

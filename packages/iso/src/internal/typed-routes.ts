@@ -19,7 +19,7 @@ type Here<Parent extends string, Path extends string> = Parent extends ''
 // `layout` keys, and its `children`). Crucially we do NOT constrain nodes to
 // `RouteDef`: that assignability check would resolve each node's
 // `view`/`layout`/`server` import thunk module types, and those leaf modules
-// consume the route registry (`useParams`, `defineLoader(routeId, ...)`),
+// consume the route registry (`useParams`, `serverRoute(routeId)`),
 // forming a type cycle. Reading keys + the `path` literal never resolves them.
 type NodePaths<R, Parent extends string> = R extends {
   path: infer P extends string;

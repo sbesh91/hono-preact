@@ -30,8 +30,8 @@ export function readSourceWithExtensionFallback(
 /**
  * Per-loader metadata threaded from a `.server.*` file into its client stub.
  * `cacheKeyParams` is the cache-key dependency list (omitted when default).
- * `routeBound` marks a loader created via `serverRoute().loader` (omitted
- * when false, i.e. a route-independent bare `defineLoader`) so the client
+ * `routeBound` marks a loader created via `serverRoute(r).loader` (omitted
+ * when false, i.e. `serverRoute().loader`) so the client
  * `LoaderHost` guard can refuse it when consumed with no resolvable
  * location.
  */

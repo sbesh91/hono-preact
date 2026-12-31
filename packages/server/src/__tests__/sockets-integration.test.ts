@@ -13,7 +13,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { Hono } from 'hono';
 import { WebSocket } from 'ws';
 import type { AddressInfo } from 'node:net';
-import { defineSocket } from '@hono-preact/iso';
+import { serverRoute } from '@hono-preact/iso';
 import type { SocketDef } from '@hono-preact/iso/internal';
 import {
   installWebSocketUpgrader,
@@ -127,7 +127,7 @@ const activeTimers = new Set<ReturnType<typeof setInterval>>();
 // data factory provides the initial { n } bag; open mutates it across the
 // per-connection interval. With fix B the factory must be present for data to
 // be defined (no factory means socket.data is undefined, not {}).
-const chatDef = defineSocket<Incoming, Outgoing, { n: number }>({
+const chatDef = serverRoute().socket<Incoming, Outgoing, { n: number }>({
   data: () => ({ n: 0 }),
   open(socket) {
     // `socket.data` is the read-only connect-time seed (a Cloudflare DO is

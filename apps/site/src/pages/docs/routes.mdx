@@ -92,15 +92,15 @@ Discovery reads the inline `() => import()` on the route, so it covers hand-writ
 
 ## The `src/server` registry
 
-Server modules that are not tied to a single page can live in `src/server/` instead of next to a view. Every `.server.*` file under it, at any folder depth, is globbed into the server build, so its units register without a `server:` route field. This is the place to organize route-less server code by domain (`src/server/billing/`, `src/server/audit/`).
+Server modules that are not tied to a single page can live in `src/server/` instead of next to a view. Every `.server.*` file under it, at any folder depth, is globbed into the server build, so its units register without a `server:` route field. This is the place to organize server code by domain (`src/server/billing/`, `src/server/audit/`).
 
-**Route-less** units are addressed by module key: a bare `defineLoader` (over the loaders RPC) or `defineAction` (via the handler's moduleKey fallback), plus rooms and sockets. Both are route-independent: their RPC runs only the app-level `use` and the unit's own unit-level `use`, never a route node's page-layer `use`, so gate a route-less unit with a unit-level `use` (or bind it with `serverRoute(r)`). A page reaches them by importing their `serverLoaders` / `serverActions` exactly as it would a route-attached module.
+**A unit that belongs to no page** is defined with `serverRoute()`, with no path. It runs only the app-level `use` and its own `use`, never a page's, so put any guard it needs in its own `use`. A page reaches them by importing their `serverLoaders` / `serverActions` exactly as it would a route-attached module.
 
 ```
-src/server/audit/log.server.ts   ->  export const serverLoaders = { recent: defineLoader(...) }
+src/server/audit/log.server.ts   ->  export const serverLoaders = { recent: serverRoute().loader(...) }
 ```
 
-**Route-bound** units work here too: bind one to a real route with `serverRoute('/path')` and it inherits that route's page-layer `use` (auth) chain, wherever the file lives. This lets you keep a gated route's server logic under `src/server/` organized by domain rather than beside its view.
+**A page's units** can live here too: define one with `serverRoute('/path')` and it inherits that route's page-layer `use` (auth) chain, wherever the file lives. This lets you keep a gated route's server logic under `src/server/` organized by domain rather than beside its view.
 
 ```ts
 // src/server/audit/project-activity.server.ts
@@ -162,11 +162,11 @@ type RoutesManifest = {
 };
 ```
 
-`tree` is the original input retained for devtools and dev-time introspection. `flat` is what `<Routes>` registers with the router. `serverImports` is what the generated server entry (through `createServerEntry`) adapts into the loader and action handler map. `serverRoutes` and `routeUse` are the introspection surfaces the page-action resolver and the page-layer `use` resolver read to apply a route node's `use` to its actions and route-bound loaders by exact pattern.
+`tree` is the original input retained for devtools and dev-time introspection. `flat` is what `<Routes>` registers with the router. `serverImports` is what the generated server entry (through `createServerEntry`) adapts into the loader and action handler map. `serverRoutes` and `routeUse` are the introspection surfaces the page-action resolver and the page-layer `use` resolver read to apply a route node's `use` to its loaders and actions by exact pattern.
 
 ## Page-layer middleware on a route node
 
-A route entry can carry a `use` field to attach page-layer middleware to that node and all its descendants. The guard applies to the node's own view render (SSR and client navigation), to every action RPC, and to every route-bound loader RPC (`serverRoute(r).loader`) under that subtree. A bare `defineLoader` is the exception: its RPC is route-independent, so it inherits the guard on the SSR render but not on a direct `POST /__loaders` hit. Bind such a loader to its route (or give it a unit-level `use`) to gate it. See [Middleware](/docs/middleware) for the full model.
+A route entry can carry a `use` field to attach page-layer middleware to that node and all its descendants. The guard applies to the node's own view render (SSR and client navigation), and to every loader, action, socket and room of the pages under it. A unit defined with `serverRoute()` in `src/server` belongs to no page, so no route node covers it. See [Middleware](/docs/middleware) for the full model.
 
 ```ts
 import { defineRoutes } from 'hono-preact';

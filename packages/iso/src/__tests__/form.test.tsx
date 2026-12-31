@@ -54,12 +54,12 @@ describe('<Form>', () => {
     expect(a.type).toBe('hidden');
   });
 
-  it('end-to-end: defineAction(__module/__action) threads through to SSR hidden inputs', () => {
+  it('end-to-end: serverRoute().action(__module/__action) threads through to SSR hidden inputs', () => {
     // The single guard tying the whole SSR <Form> chain together: the identity
-    // `defineAction` attaches (as the Vite plugin threads it into a real build)
+    // `serverRoute().action` attaches (as the Vite plugin threads it into a real build)
     // must surface as concrete hidden inputs in the server-rendered HTML, so a
     // no-JS or pre-hydration native POST reaches the right action. If any link
-    // in defineAction -> Form -> server render breaks, this one named test fails.
+    // in serverRoute().action -> Form -> server render breaks, this one named test fails.
     const action = makeActionRef(async () => ({}), {
       __module: 'm',
       __action: 'a',

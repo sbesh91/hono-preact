@@ -1,10 +1,4 @@
-import {
-  defineChannel,
-  defineAction,
-  serverRoute,
-  liveStream,
-  publish,
-} from 'hono-preact';
+import { defineChannel, serverRoute, liveStream, publish } from 'hono-preact';
 
 // A signal-only live demo: `ping` publishes a bare wake (no payload, NO shared
 // server state), and every connected tab's live loader re-runs on that wake. So
@@ -29,7 +23,7 @@ export const serverLoaders = {
 };
 
 export const serverActions = {
-  ping: defineAction<Record<string, never>, { ok: true }>(async () => {
+  ping: route.action<Record<string, never>, { ok: true }>(async () => {
     publish(pingChannel.key());
     return { ok: true };
   }),

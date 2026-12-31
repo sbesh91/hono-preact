@@ -1,27 +1,24 @@
 // @vitest-environment happy-dom
+import { serverRoute } from '../server-route.js';
 import { describe, it, expect } from 'vitest';
-import {
-  defineLoader,
-  makeLoaderRef,
-  toInternalLoaderRef,
-} from '../define-loader.js';
+import { makeLoaderRef, toInternalLoaderRef } from '../define-loader.js';
 import { LoaderDataContext, type LoaderData } from '../internal/contexts.js';
 import { h } from 'preact';
 import { signal } from '@preact/signals';
 import { render } from '@testing-library/preact';
 
-describe('defineLoader', () => {
+describe('serverRoute().loader', () => {
   it('returns an unkeyed LoaderRef when called with only a function (no name, no opts)', () => {
     // The (fn) form is now valid. The plugin will rewrite it to (fn, { __moduleKey })
     // at build time. Without opts the symbol is local (not registered), so
     // Symbol.keyFor returns undefined.
-    const ref = defineLoader(async () => ({}));
+    const ref = serverRoute().loader(async () => ({}));
     expect(typeof toInternalLoaderRef(ref).__id).toBe('symbol');
     expect(Symbol.keyFor(toInternalLoaderRef(ref).__id)).toBeUndefined();
   });
 });
 
-describe('defineLoader (path-keyed __moduleKey form)', () => {
+describe('serverRoute().loader (path-keyed __moduleKey form)', () => {
   it('accepts (fn, { __moduleKey }) and derives __id from the key', () => {
     const ref = makeLoaderRef(async () => ({}), {
       __moduleKey: 'apps/site/src/pages/movies',
@@ -48,7 +45,7 @@ describe('defineLoader (path-keyed __moduleKey form)', () => {
 
 describe('LoaderRef methods', () => {
   it('attaches a cache to every loader by default', () => {
-    const loader = defineLoader(async () => ({ value: 1 }));
+    const loader = serverRoute().loader(async () => ({ value: 1 }));
     expect(toInternalLoaderRef(loader).cache).toBeDefined();
     expect(typeof toInternalLoaderRef(loader).cache.get).toBe('function');
     expect(typeof toInternalLoaderRef(loader).cache.invalidate).toBe(
@@ -57,14 +54,14 @@ describe('LoaderRef methods', () => {
   });
 
   it('invalidate() clears the loader cache', () => {
-    const loader = defineLoader(async () => ({ value: 1 }));
+    const loader = serverRoute().loader(async () => ({ value: 1 }));
     toInternalLoaderRef(loader).cache.set({ value: 1 });
     expect(toInternalLoaderRef(loader).cache.has()).toBe(true);
     loader.invalidate();
     expect(toInternalLoaderRef(loader).cache.has()).toBe(false);
   });
 
-  it('two defineLoader calls with the same __moduleKey share a cache', () => {
+  it('two serverRoute().loader calls with the same __moduleKey share a cache', () => {
     const a = makeLoaderRef(async () => ({ x: 1 }), {
       __moduleKey: 'shared-cache-test',
     });
@@ -79,8 +76,8 @@ describe('LoaderRef methods', () => {
   });
 
   it('unkeyed loaders get distinct caches', () => {
-    const a = defineLoader(async () => ({ x: 1 }));
-    const b = defineLoader(async () => ({ x: 1 }));
+    const a = serverRoute().loader(async () => ({ x: 1 }));
+    const b = serverRoute().loader(async () => ({ x: 1 }));
     toInternalLoaderRef(a).cache.set({ x: 1 });
     expect(toInternalLoaderRef(b).cache.has()).toBe(false);
   });
@@ -89,7 +86,7 @@ describe('LoaderRef methods', () => {
     // useData() returns a ReadonlySignal wrapping the loader context's
     // discriminated union, not the raw value: a resolved loader reads as
     // { status: 'success', data } through `.value`.
-    const loader = defineLoader(async () => ({ value: 42 }));
+    const loader = serverRoute().loader(async () => ({ value: 42 }));
     const Probe = () => {
       const state = loader.useData();
       return h('span', null, JSON.stringify(state.value));
@@ -112,7 +109,7 @@ describe('LoaderRef methods', () => {
   });
 
   it('useData() throws when called outside a <Loader> / loader.View', () => {
-    const loader = defineLoader(async () => ({ value: 1 }));
+    const loader = serverRoute().loader(async () => ({ value: 1 }));
     expect(() => {
       const Probe = () => {
         loader.useData();
@@ -123,9 +120,9 @@ describe('LoaderRef methods', () => {
   });
 });
 
-describe('defineLoader: streaming acceptance', () => {
+describe('serverRoute().loader: streaming acceptance', () => {
   it('accepts an async-generator loader', () => {
-    const ref = defineLoader(async function* () {
+    const ref = serverRoute().loader(async function* () {
       yield { tick: 1 };
       yield { tick: 2 };
     });
@@ -133,7 +130,7 @@ describe('defineLoader: streaming acceptance', () => {
   });
 
   it('accepts a ReadableStream<T>-returning loader', () => {
-    const ref = defineLoader(
+    const ref = serverRoute().loader(
       async () =>
         new ReadableStream<{ tick: number }>({
           start(c) {
@@ -147,7 +144,7 @@ describe('defineLoader: streaming acceptance', () => {
 
   it('passes signal in ctx', async () => {
     let seen: { hasSignal: boolean } | null = null;
-    const ref = defineLoader(async (ctx) => {
+    const ref = serverRoute().loader(async (ctx) => {
       seen = { hasSignal: ctx.signal instanceof AbortSignal };
       return {};
     });

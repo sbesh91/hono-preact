@@ -124,7 +124,7 @@ export function isReservedParamName(name: string): boolean {
  * than one segment (e.g. `user/:id/:constructor`). Shared by the two
  * definition-boundary checks that reject a route or route-bound unit
  * declaring such a param: `defineRoutes`'s route-tree validator and
- * `serverRoute`'s binder (`defineChannel`/`defineRoom` run their own segment
+ * `serverRoute`'s binder (`defineChannel`/`makeRoomRef` run their own segment
  * scan because a channel name is not a slash-joined route path). Keeping the
  * scan in one place means those checks can never disagree on which segments
  * count as a reserved-named param.
@@ -330,7 +330,7 @@ export function isHazardousColonSegment(segment: string): boolean {
  * `key()` to enforce required-presence first.
  *
  * `defineChannel` (define-channel.ts) rejects a channel name with more than
- * one slot from this list at definition time; exported so `defineRoom`'s
+ * one slot from this list at definition time; exported so `makeRoomRef`'s
  * hand-rolled `Channel` re-validation path (define-room.ts, via the shared
  * `assertConformingChannelName`) runs the identical check. Route patterns
  * (`buildPath`) are NOT checked against this predicate: a route with

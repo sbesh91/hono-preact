@@ -14,8 +14,8 @@ Remix, and plain React in ways that trip up assumptions.
 | Routes come from a `pages/` or `app/` folder | Routes are declared in code in `src/routes.ts` with `defineRoutes(...)` (or `contentRoutes(...)` for content globs). There is no file-system routing. |
 | This is React | This is **Preact**. Import hooks from `preact/hooks`, not `react`. JSX renders through Preact. |
 | Server code can live in the page component | Loaders, actions, and guards live in a colocated `*.server.ts` file (e.g. `home.server.ts` next to `home.tsx`). Server code never ships to the client. |
-| Data is fetched with `getServerSideProps`, route handlers, or `fetch` in `useEffect` | Data comes from `defineLoader` in a `.server.ts`; the page reads it through the loader (typed). |
-| Mutations are ad-hoc POST handlers | Mutations are `defineAction`s; forms submit through them and results come back in a uniform `__outcome` envelope (`useActionResult`, `useFormStatus`). |
+| Data is fetched with `getServerSideProps`, route handlers, or `fetch` in `useEffect` | Data comes from `serverRoute('/path').loader(fn)` in the page's `.server.ts`; the page reads it through the loader (typed). |
+| Mutations are ad-hoc POST handlers | Mutations are `serverRoute('/path').action(fn)`s; forms submit through them and results come back in a uniform `__outcome` envelope (`useActionResult`, `useFormStatus`). |
 | You cast to get types | The route table is typed end to end: `useParams()` is typed per route and loader data is typed from the loader. Do not cast; let inference work. |
 | Auth checks are sprinkled per handler | Page guards are a single `use: [...]` array on a route node; they gate render and the loader/action RPC together and inherit down the tree. |
 
@@ -24,11 +24,15 @@ Remix, and plain React in ways that trip up assumptions.
 A page is up to four files:
 
 - `src/pages/home.tsx` - the Preact view (default export).
-- `src/pages/home.server.ts` - loaders/actions for that page. Optional. Use
-  `export const serverLoaders = { default: defineLoader(fn) }` and
-  `export const serverActions = { ... }`. Realtime modules add
-  `export const serverRooms = { ... }` (`defineRoom`) and
-  `export const serverSockets = { ... }` (`defineSocket`). No default export;
+- `src/pages/home.server.ts` - loaders/actions for that page. Optional. Name the
+  page's route once, `const route = serverRoute('/')`, then
+  `export const serverLoaders = { default: route.loader(fn) }` and
+  `export const serverActions = { save: route.action(fn) }`. Realtime modules add
+  `export const serverRooms = { ... }` (`route.room`) and
+  `export const serverSockets = { ... }` (`route.socket`). The path must be the
+  page's own route: its `use` guards run for these units. A unit that belongs to
+  no page goes in `src/server/` and uses `serverRoute()` with no path; only the
+  app-level `use` and its own `use` run for it. No default export;
   `serverLoaders`, `serverActions`, `serverRooms`, and `serverSockets` are the
   only allowed named exports (plus erased `export type`s). Client code imports
   those containers and reads data
@@ -60,7 +64,7 @@ module first in `src/routes.ts` and wrap its body in
 Import from these subpaths of the `hono-preact` package:
 
 - `hono-preact` - routing, loaders, actions, hooks, components, and outcome
-  constructors (`defineRoutes`, `defineLoader`, `defineAction`, `useParams`,
+  constructors (`defineRoutes`, `serverRoute`, `useParams`,
   `Head`, `ClientScript`, `Form`, `useActionResult`, `redirect`, `deny`, ...).
 - `hono-preact/page` - page-scope outcome helpers: `render` (available only
   here) plus re-exports of `redirect` and `deny` for a single import line.

@@ -5,8 +5,9 @@ import { Code } from '../scroll/code.js';
 
 // Exact framework API snippet. Rendered verbatim inside <pre>; the JSX-looking
 // text is a string (no `${` sequences), so a template literal is safe.
-const snippet = `export const serverLoaders = {
-  default: defineLoader(async ({ signal }) => getProjects({ signal })),
+const snippet = `const route = serverRoute('/projects');
+export const serverLoaders = {
+  default: route.loader(async ({ signal }) => getProjects({ signal })),
 };
 const View = serverLoaders.default.View(({ data }) =>
   data ? <List items={data} /> : <Spinner />

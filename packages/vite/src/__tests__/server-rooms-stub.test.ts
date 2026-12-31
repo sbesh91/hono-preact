@@ -95,8 +95,8 @@ describe('serverOnlyPlugin: serverRooms', () => {
 describe('serverLoaderValidationPlugin: serverRooms', () => {
   it('passes a *.server.* file with only serverRooms (no default export)', () => {
     const code = [
-      "import { defineRoom } from '@hono-preact/iso';",
-      'export const serverRooms = { chat: defineRoom({}) };',
+      "import { serverRoute } from '@hono-preact/iso';",
+      'export const serverRooms = { chat: serverRoute().room({}) };',
     ].join('\n');
     const { error } = validateTransform(code, 'chat.server.ts');
     expect(error).toBeNull();

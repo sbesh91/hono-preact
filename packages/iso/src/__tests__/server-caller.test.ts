@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { createCaller } from '../server-caller.js';
-import { defineLoader } from '../define-loader.js';
-import { defineAction } from '../action.js';
+
 import {
   defineServerMiddleware,
   type ServerMiddleware,
@@ -36,23 +35,23 @@ describe('createCaller', () => {
       outcome: { __outcome: 'timeout', timeoutMs: 20 },
     };
     const { call } = createCaller(c);
-    expect(await call(defineLoader(slow, { use: [timeout(20)] }))).toEqual(
-      timedOut
-    );
     expect(
-      await call(defineAction(slow, { use: [timeout(20)] }), undefined)
+      await call(serverRoute().loader(slow, { use: [timeout(20)] }))
+    ).toEqual(timedOut);
+    expect(
+      await call(serverRoute().action(slow, { use: [timeout(20)] }), undefined)
     ).toEqual(timedOut);
   });
 
   it('passes a deadline down through nested calls', async () => {
     const c = await ctx();
     let reason: unknown;
-    const inner = defineLoader(async ({ signal }) => {
+    const inner = serverRoute().loader(async ({ signal }) => {
       signal.addEventListener('abort', () => (reason = signal.reason));
       await new Promise((r) => setTimeout(r, 80));
       return 1;
     });
-    const outer = defineAction(async ({ call }) => call(inner), {
+    const outer = serverRoute().action(async ({ call }) => call(inner), {
       use: [timeout(20)],
     });
     await createCaller(c).call(outer, undefined);
@@ -61,7 +60,7 @@ describe('createCaller', () => {
 
   it('calls a loader and returns the authored T (no Serialize)', async () => {
     const c = await ctx();
-    const movie = defineLoader(async () => ({
+    const movie = serverRoute().loader(async () => ({
       title: 'Dune',
       seen: new Date(),
     }));
@@ -103,7 +102,7 @@ describe('createCaller', () => {
       runs: 'server' as const,
       fn: async () => deny('FORBIDDEN'),
     };
-    const act = defineAction(
+    const act = serverRoute().action(
       async (_c, p: { x: number }) => ({ doubled: p.x * 2 }),
       {
         use: [guard],
@@ -123,7 +122,7 @@ describe('createCaller', () => {
       __kind: 'middleware',
       fn: async () => deny('FORBIDDEN'),
     } as unknown as ServerMiddleware;
-    const act = defineAction(
+    const act = serverRoute().action(
       async (_c, p: { x: number }) => ({ doubled: p.x * 2 }),
       { use: [malformed] }
     );
@@ -140,7 +139,7 @@ describe('createCaller', () => {
       __kind: 'middleware',
       fn: async () => deny('FORBIDDEN'),
     } as unknown as ServerMiddleware;
-    const loader = defineLoader(async () => 1, { use: [malformed] });
+    const loader = serverRoute().loader(async () => 1, { use: [malformed] });
     await expect(createCaller(c).call(loader)).rejects.toThrow(
       /Invalid `use` entry at index 0 of the loader's own `use` for <unkeyed>: a middleware whose `runs` is undefined \(expected 'server' or 'client'\)/
     );
@@ -148,7 +147,7 @@ describe('createCaller', () => {
 
   it('runs an action handler when middleware passes', async () => {
     const c = await ctx();
-    const act = defineAction(async (_c, p: { x: number }) => ({
+    const act = serverRoute().action(async (_c, p: { x: number }) => ({
       doubled: p.x * 2,
     }));
     const r = await createCaller(c).call(act, { x: 21 });
@@ -159,8 +158,8 @@ describe('createCaller', () => {
 describe('ctx.call composition', () => {
   it('lets a loader call another loader via ctx.call', async () => {
     const c = await ctx();
-    const inner = defineLoader(async () => ({ n: 2 }));
-    const outer = defineLoader(async (lc) => {
+    const inner = serverRoute().loader(async () => ({ n: 2 }));
+    const outer = serverRoute().loader(async (lc) => {
       const r = await lc.call(inner);
       return { doubled: (r.ok ? r.value.n : 0) * 2 };
     });
@@ -174,7 +173,7 @@ describe('ctx.call composition', () => {
     const c = await ctx();
     let loaderRan = false;
     const guard = defineServerMiddleware(async () => deny('FORBIDDEN'));
-    const loader = defineLoader(
+    const loader = serverRoute().loader(
       async () => {
         loaderRan = true;
         return 1;
@@ -199,7 +198,7 @@ describe('ctx.call composition', () => {
         await next();
         order.push(`${tag}:after`);
       });
-    const loader = defineLoader(
+    const loader = serverRoute().loader(
       async () => {
         order.push('loader');
         return 7;
@@ -247,7 +246,7 @@ describe('ctx.call composition', () => {
 describe('createCaller streaming', () => {
   it('returns the async generator from a streaming loader and drains it', async () => {
     const c = await ctx();
-    const stream = defineLoader(async function* () {
+    const stream = serverRoute().loader(async function* () {
       yield 1;
       yield 2;
     });
@@ -264,7 +263,7 @@ describe('createCaller streaming', () => {
     const c = await ctx();
     let ran = false;
     const guard = defineServerMiddleware(async () => deny('FORBIDDEN'));
-    const stream = defineLoader(
+    const stream = serverRoute().loader(
       async function* () {
         ran = true;
         yield 1;
@@ -280,7 +279,7 @@ describe('createCaller streaming', () => {
 
   it('threads opts.signal into ctx.signal so an abort ends a parked stream', async () => {
     const c = await ctx();
-    const stream = defineLoader(async function* ({ signal }) {
+    const stream = serverRoute().loader(async function* ({ signal }) {
       yield 'first';
       // Park until the signal aborts, then finish (subscription-style loop).
       await new Promise<void>((resolve) => {
@@ -303,7 +302,7 @@ describe('createCaller streaming', () => {
 
   it('returns the async generator from a streaming action (chunks, then the return value)', async () => {
     const c = await ctx();
-    const act = defineAction(async function* (_ctx, p: { n: number }) {
+    const act = serverRoute().action(async function* (_ctx, p: { n: number }) {
       yield p.n;
       yield p.n + 1;
       return { total: p.n * 2 + 1 };

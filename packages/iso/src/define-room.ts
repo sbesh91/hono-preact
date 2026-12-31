@@ -112,9 +112,8 @@ export interface RoomDef<
   readonly channel: Channel<string, unknown>;
   /**
    * The declared route pattern when constructed via `serverRoute(r).room`.
-   * Same contract as `SocketDef.__routeId`: boot-validated, and preferred
-   * over the module-mount derivation when resolving the page-use chain.
-   * Absent on bare `defineRoom` defs.
+   * Same contract as `SocketDef.__routeId`: boot-validated, and selects the
+   * page-use chain. Absent on `serverRoute().room` defs.
    */
   readonly __routeId?: string;
   readonly __incoming?: Incoming;
@@ -162,28 +161,25 @@ export interface RoomRef<Incoming, Outgoing, State, Params> {
   ): UseRoomResult<RoomRef<Incoming, Outgoing, State, Params>>;
 }
 
-function makeRoomRef<Name extends string, Payload, State, Data>(
+/** Builds every room ref. `routeId` selects the page `use` chain that guards it. */
+export function makeRoomRef<Name extends string, Payload, State, Data>(
   channel: Channel<Name, Payload>,
   handler: RoomHandler<Payload, Payload, State, Data, RouteParams<Name>>,
-  routeId?: string,
-  constructorLabel: string = 'defineRoom'
+  routeId?: string
 ): RoomRef<Payload, Payload, State, RouteParams<Name>> {
   // `Channel` is a public type export, so a hand-rolled `{ name, key }`
   // literal can reach this constructor without ever passing through
-  // `defineChannel`'s own validator. Re-run the SAME check here so every
-  // constructor door (defineRoom, serverRoute(r).room) is closed: an
-  // unvalidated name can carry a non-conforming ':param' segment that
-  // `interpolatePattern` never substitutes, collapsing every connection onto
-  // one degenerate constant topic (see assertConformingChannelName's own
-  // doc for the full hazard). `constructorLabel` names the actual public
-  // constructor the author called, so the thrown message doesn't blame
-  // `defineChannel` for a name the author never passed to it.
-  assertConformingChannelName(channel.name, constructorLabel);
+  // `defineChannel`'s own validator. Re-run the same check here: an unvalidated
+  // name can carry a non-conforming ':param' segment that `interpolatePattern`
+  // never substitutes, collapsing every connection onto one constant topic (see
+  // assertConformingChannelName's own doc). The label makes the message name the
+  // call the author made.
+  assertConformingChannelName(channel.name, 'serverRoute(...).room');
   // The def (handler + channel) IS the runtime value on the server; the type
   // presents as a client `RoomRef`. The build strips the body on the client and
   // replaces it with the descriptor stub, so this object only runs server-side.
   // Single sanctioned cast: the def-doubles-as-client-ref boundary, identical
-  // to how `defineSocket` returns a server def typed as `SocketRef`. The cast is
+  // to how `makeSocketRef` returns a server def typed as `SocketRef`. The cast is
   // bounded to this one return site.
   const def: RoomDef<Payload, Payload, State, Data, RouteParams<Name>> = {
     ...handler,
@@ -205,46 +201,4 @@ function makeRoomRef<Name extends string, Payload, State, Data>(
   // socket) and the markup matches the client's first hydration render.
   ref.useRoom = (...args) => useRoom(ref, ...args);
   return ref;
-}
-
-/**
- * Define a typed broadcasting room bound to a `Channel`. Place it in a
- * `serverRooms` map in a `.server` module; consume it with the rooms client
- * hook. The channel's name pattern (`defineChannel('room/:roomId')`) carries
- * the room-key params, which type `onJoin`'s `ctx.params`.
- *
- * The handler can `broadcast` to other members and publish `presence` state;
- * `presence` seeds the joining member's initial state. `onJoin` may return a
- * teardown fn.
- */
-export function defineRoom<
-  Name extends string,
-  Payload,
-  State = void,
-  Data = undefined,
->(
-  channel: Channel<Name, Payload>,
-  handler: RoomHandler<Payload, Payload, State, Data, RouteParams<Name>>
-): RoomRef<Payload, Payload, State, RouteParams<Name>> {
-  return makeRoomRef(channel, handler);
-}
-
-/**
- * Internal constructor behind `serverRoute(r).room`: a `defineRoom` that
- * stamps the declared route pattern as `__routeId`, so the boot binding guard
- * validates the binding fail-closed and connection resolution resolves the
- * route's page-use (auth) chain from it. Framework-private; not part of the
- * public API.
- */
-export function _defineRouteRoom<
-  Name extends string,
-  Payload,
-  State = void,
-  Data = undefined,
->(
-  routeId: string,
-  channel: Channel<Name, Payload>,
-  handler: RoomHandler<Payload, Payload, State, Data, RouteParams<Name>>
-): RoomRef<Payload, Payload, State, RouteParams<Name>> {
-  return makeRoomRef(channel, handler, routeId, 'serverRoute(r).room');
 }

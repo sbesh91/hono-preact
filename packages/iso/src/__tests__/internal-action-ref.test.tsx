@@ -41,8 +41,10 @@ describe('toInternalActionRef', () => {
 });
 
 describe('a value that is not an action', () => {
-  it('names defineAction when passed to useAction', () => {
+  it('names serverRoute().action when passed to useAction', () => {
     // @ts-expect-error untyped callers can pass anything
-    expect(() => renderHook(() => useAction({}))).toThrow(/defineAction\(\)/);
+    expect(() => renderHook(() => useAction({}))).toThrow(
+      /serverRoute\(\)\.action\(\)/
+    );
   });
 });

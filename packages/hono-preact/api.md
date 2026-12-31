@@ -630,15 +630,12 @@ export interface RoomRef<Incoming, Outgoing, State, Params> {
 ### RouteBinder
 
 ```ts
-export interface RouteBinder<RouteId extends string> {
-    loader<T, O extends LoaderSchemaOptions = {}>(fn: (ctx: LoaderCtx<ParamsFromOptions<O, RouteParams<RouteId>>, SearchFromOptions<O>>) => AsyncGenerator<T, void, unknown>, opts?: DefineLoaderOptions<T> & O): LoaderRef<T, true>;
-    loader<T, O extends LoaderSchemaOptions = {}>(fn: (ctx: LoaderCtx<ParamsFromOptions<O, RouteParams<RouteId>>, SearchFromOptions<O>>) => Promise<T>, opts?: DefineLoaderOptions<T> & O): LoaderRef<T, false>;
-    action<TInput extends StandardSchemaV1, TResult, TChunk = never>(fn: ActionFn<StandardSchemaV1.InferOutput<TInput>, TResult, TChunk>, opts: DefineActionOptions<TChunk, TResult> & {
-        input: TInput;
-    }): ActionRef<StandardSchemaV1.InferOutput<TInput>, TResult, TChunk>;
-    action<TPayload, TResult, TChunk = never>(fn: ActionFn<TPayload, TResult, TChunk>, opts?: DefineActionOptions<TChunk, TResult>): ActionRef<TPayload, TResult, TChunk>;
+export interface RouteBinder<RouteId extends string> extends Pick<RoutelessBinder, 'action' | 'room'> {
+    loader<T>(fn: (ctx: LoaderCtx<RouteParams<RouteId>>) => AsyncGenerator<T, void, unknown>): LoaderRef<T, true>;
+    loader<T>(fn: (ctx: LoaderCtx<RouteParams<RouteId>>) => Promise<T>): LoaderRef<T, false>;
+    loader<T, O extends LoaderSchemaOptions = {}>(fn: (ctx: BoundLoaderCtx<RouteId, O>) => AsyncGenerator<T, void, unknown>, opts: BoundLoaderOptions<T, O>): LoaderRef<T, true>;
+    loader<T, O extends LoaderSchemaOptions = {}>(fn: (ctx: BoundLoaderCtx<RouteId, O>) => Promise<T>, opts: BoundLoaderOptions<T, O>): LoaderRef<T, false>;
     socket<Incoming, Outgoing, Data = undefined>(handler: SocketHandler<Incoming, Outgoing, Data, RouteParams<RouteId>>): SocketRef<Incoming, Outgoing, RouteParams<RouteId>>;
-    room<Name extends string, Payload, State = void, Data = undefined>(channel: Channel<Name, Payload>, handler: RoomHandler<Payload, Payload, State, Data, RouteParams<Name>>): RoomRef<Payload, Payload, State, RouteParams<Name>>;
 }
 ```
 
@@ -699,6 +696,21 @@ export type RouteSubtrees<M> = M extends readonly unknown[] ? TreeSubtrees<M> : 
 
 ```ts
 export type RouteUseElement = ServerMiddleware<Scope> | ClientMiddleware | StreamObserver<unknown, never>;
+```
+
+### RoutelessBinder
+
+```ts
+export interface RoutelessBinder {
+    loader<T>(fn: (ctx: LoaderCtx) => AsyncGenerator<T, void, unknown>, opts?: RoutelessLoaderOptions<T>): LoaderRef<T, true>;
+    loader<T>(fn: (ctx: LoaderCtx) => Promise<T>, opts?: RoutelessLoaderOptions<T>): LoaderRef<T, false>;
+    action<TInput extends StandardSchemaV1, TResult, TChunk = never, const U extends ActionUseElements = ActionUseElements>(fn: ActionFn<StandardSchemaV1.InferOutput<TInput>, TResult, TChunk>, opts: DefineActionOptions<TChunk, TResult, U> & {
+        input: TInput;
+    }): ActionRef<StandardSchemaV1.InferOutput<TInput>, TResult, TChunk, DenyOf<U>>;
+    action<TPayload, TResult, TChunk = never, const U extends ActionUseElements = ActionUseElements>(fn: ActionFn<TPayload, TResult, TChunk>, opts?: DefineActionOptions<TChunk, TResult, U>): ActionRef<TPayload, TResult, TChunk, DenyOf<U>>;
+    socket<Incoming, Outgoing, Data = undefined>(handler: SocketHandler<Incoming, Outgoing, Data>): SocketRef<Incoming, Outgoing>;
+    room<Name extends string, Payload, State = void, Data = undefined>(channel: Channel<Name, Payload>, handler: RoomHandler<Payload, Payload, State, Data, RouteParams<Name>>): RoomRef<Payload, Payload, State, RouteParams<Name>>;
+}
 ```
 
 ### Routes
@@ -1211,15 +1223,6 @@ export declare function contentRoutes(modules: Record<string, () => Promise<unkn
 export declare function createCaller(c: Context): ServerCaller;
 ```
 
-### defineAction
-
-```ts
-export declare function defineAction<TInput extends StandardSchemaV1, TResult, TChunk = never, const U extends ActionUseElements = ActionUseElements>(fn: ActionFn<StandardSchemaV1.InferOutput<TInput>, TResult, TChunk>, opts: DefineActionOptions<TChunk, TResult, U> & {
-    input: TInput;
-}): ActionRef<StandardSchemaV1.InferOutput<TInput>, TResult, TChunk, DenyOf<U>>;
-export declare function defineAction<TPayload, TResult, TChunk = never, const U extends ActionUseElements = ActionUseElements>(fn: ActionFn<TPayload, TResult, TChunk>, opts?: DefineActionOptions<TChunk, TResult, U>): ActionRef<TPayload, TResult, TChunk, DenyOf<U>>;
-```
-
 ### defineApp
 
 ```ts
@@ -1238,23 +1241,10 @@ export declare function defineChannel<const Name extends string>(name: Name): <P
 export declare function defineClientMiddleware(fn: ClientMiddleware['fn']): ClientMiddleware;
 ```
 
-### defineLoader
-
-```ts
-export declare function defineLoader<T>(fn: (ctx: LoaderCtx) => AsyncGenerator<T, void, unknown>, opts?: StandaloneOpts<T>): LoaderRef<T, true>;
-export declare function defineLoader<T>(fn: (ctx: LoaderCtx) => Promise<T>, opts?: StandaloneOpts<T>): LoaderRef<T, false>;
-```
-
 ### definePage
 
 ```ts
 export declare function definePage(Component: ComponentType, bindings?: PageBindings): FunctionComponent<RouteLocation>;
-```
-
-### defineRoom
-
-```ts
-export declare function defineRoom<Name extends string, Payload, State = void, Data = undefined>(channel: Channel<Name, Payload>, handler: RoomHandler<Payload, Payload, State, Data, RouteParams<Name>>): RoomRef<Payload, Payload, State, RouteParams<Name>>;
 ```
 
 ### defineRoutes
@@ -1274,12 +1264,6 @@ export declare function defineServerMiddleware<S extends Scope = Scope, TDeny = 
 
 ```ts
 export declare function defineSessionChannel<T extends ChannelPayload>(id?: string): SessionChannel<T>;
-```
-
-### defineSocket
-
-```ts
-export declare function defineSocket<Incoming, Outgoing, Data = undefined>(handler: SocketHandler<Incoming, Outgoing, Data>): SocketRef<Incoming, Outgoing>;
 ```
 
 ### defineStreamObserver
@@ -1387,6 +1371,7 @@ export declare function redirect(input: RedirectInput): RedirectOutcome;
 ### serverRoute
 
 ```ts
+export declare function serverRoute(): RoutelessBinder;
 export declare function serverRoute<const RouteId extends RegisteredPaths | RegisteredSubtrees>(route: RouteId): RouteBinder<RouteId>;
 ```
 
@@ -1873,6 +1858,20 @@ type AnyRoomRefShape = RoomRefShape<unknown, unknown, unknown, unknown>;
 
 ```ts
 type AnySocketRefShape = SocketRefShape<unknown, unknown, unknown>;
+```
+
+### BoundLoaderCtx
+
+```ts
+type BoundLoaderCtx<RouteId extends string, O extends LoaderSchemaOptions> = LoaderCtx<ParamsFromOptions<O, RouteParams<RouteId>>, SearchFromOptions<O>>;
+```
+
+### BoundLoaderOptions
+
+```ts
+type BoundLoaderOptions<T, O> = DefineLoaderOptions<T> & O & {
+    [K in Exclude<keyof O, keyof DefineLoaderOptions<unknown>>]: never;
+};
 ```
 
 ### BuildArgs
@@ -2421,6 +2420,12 @@ type RoomRefShape<Incoming, Outgoing, State, Params> = {
 export type RoutePattern = RegisteredPaths | (string & {});
 ```
 
+### RoutelessLoaderOptions
+
+```ts
+type RoutelessLoaderOptions<T> = Omit<DefineLoaderOptions<T>, 'paramsSchema' | 'searchSchema' | 'cacheKeyParams'>;
+```
+
 ### RoutesProps
 
 ```ts
@@ -2503,12 +2508,6 @@ type Spec<TChunk, TResult> = Omit<StreamObserver<TChunk, TResult>, '__kind'>;
 
 ```ts
 type StandaloneCtxMarker = typeof STANDALONE_CTX;
-```
-
-### StandaloneOpts
-
-```ts
-type StandaloneOpts<T> = Omit<DefineLoaderOptions<T>, 'paramsSchema' | 'searchSchema' | 'cacheKeyParams'>;
 ```
 
 ### State

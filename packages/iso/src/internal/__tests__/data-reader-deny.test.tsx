@@ -1,16 +1,17 @@
+import { serverRoute } from '../../server-route.js';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { renderToStringAsync } from 'preact-render-to-string';
 import { runRequestScope } from '../../cache.js';
 import { deny } from '../../outcomes.js';
 import { takeServerDeny } from '../server-deny-registry.js';
-import { defineLoader } from '../../define-loader.js';
+
 import { env } from '../../is-browser.js';
 
 // A loader that always denies. `.View` is a FACTORY: call it with the render
 // fn (and optional `{ errorFallback }`) to get a component, then render that
 // component. `<ref.View ...>` as JSX is not the real API (loader-view.test.tsx
 // is the reference for the call shape).
-const denyingLoader = defineLoader(async () => {
+const denyingLoader = serverRoute().loader(async () => {
   throw deny(404, "No project named 'nope'.");
 });
 

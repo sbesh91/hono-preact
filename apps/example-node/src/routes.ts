@@ -1,8 +1,7 @@
 import { defineRoutes } from 'hono-preact';
 
-// chat.server.ts and cursors.server.ts are not route-bound but their
-// serverSockets / serverRooms maps must be discoverable by buildSocketRegistry
-// and buildRoomRegistry, which read from serverImports (the `server` thunks in
+// The serverSockets / serverRooms maps in chat.server.ts and cursors.server.ts
+// must be discoverable by buildSocketRegistry and buildRoomRegistry, which read from serverImports (the `server` thunks in
 // the route tree). Bare-grouping parents (no view/layout, has children) are the
 // mechanism: each contributes its server module to serverImports without adding
 // a page route, while the home and about leaves keep their own modules and URLs.

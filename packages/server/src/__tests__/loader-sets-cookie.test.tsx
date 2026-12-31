@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import { setCookie } from 'hono/cookie';
 import type { Context } from 'hono';
 import type { RouteLocation } from '@hono-preact/iso/internal/router';
-import { defineLoader } from '@hono-preact/iso';
+import { serverRoute } from '@hono-preact/iso';
 import { Loader } from '@hono-preact/iso/internal';
 import { loadersHandler } from '../loaders-handler.js';
 import { renderPage } from '../render.js';
@@ -47,7 +47,7 @@ describe('V3 - loader can set a response cookie', () => {
   });
 
   it('SSR path: a loader rendered during prerender can set a response cookie', async () => {
-    const ref = defineLoader(async (ctx) => {
+    const ref = serverRoute().loader(async (ctx) => {
       setCookie(ctx.c, 'rotated-ssr', 'ssr-value');
       return { ok: true };
     });
@@ -98,7 +98,7 @@ describe('V3 - loader can set a response cookie', () => {
     // so a cookie set before that yield is still recoverable. The streaming
     // branch routes the response through `c.body()` so Hono merges the
     // prepared headers, just as the non-streaming branch does via `c.html()`.
-    const ref = defineLoader(async function* (ctx) {
+    const ref = serverRoute().loader(async function* (ctx) {
       setCookie(ctx.c, 'rotated-stream', 'stream-value');
       yield { progress: 50 };
       yield { progress: 100 };
@@ -145,7 +145,7 @@ describe('V3 - loader can set a response cookie', () => {
     // pump advances generators with the headers already sent. A cookie set
     // between yields never reaches the response. Rotate sessions from an
     // action (or before the first yield) when the page streams.
-    const ref = defineLoader(async function* (ctx) {
+    const ref = serverRoute().loader(async function* (ctx) {
       yield { progress: 50 };
       setCookie(ctx.c, 'too-late', 'nope');
       yield { progress: 100 };

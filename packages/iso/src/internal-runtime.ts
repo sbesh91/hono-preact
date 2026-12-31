@@ -71,16 +71,16 @@ export { subtreePatternOf } from './define-routes.js';
 // route-id conformance check, so it and defineChannel's own definition-time
 // check can never disagree on which ':'-segment spellings are a real hazard.
 // isReservedParamName is the convergent prototype-chain fix: shared by
-// defineRoutes's route-tree validator and defineChannel/defineRoom's own
+// defineRoutes's route-tree validator and defineChannel/makeRoomRef's own
 // definition-time checks, so a route or channel can never DECLARE a param
 // named after an Object.prototype member, closing the prototype-chain
 // param-read hazard on every guard tier structurally rather than per
 // construction site.
 // guardReadableParamSlots is shared with the same boot binding guard's
-// colocated-unit advisory and its room/channel congruence check: it answers
+// room/channel congruence check: it answers
 // "what param could a guard actually read" per preact-iso's own (wider)
 // `exec` matcher, so a hyphenated route param is no longer invisible to
-// those two detections the way it is to declaredParamSlots.
+// that detection the way it is to declaredParamSlots.
 export {
   requiredParamSlots,
   declaredParamSlots,
