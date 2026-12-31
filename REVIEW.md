@@ -138,7 +138,7 @@ Triage happens after, via the rubric.
   progressive-enhancement forms, WebSocket, top-layer/Popover, `@starting-style`,
   and native navigation. Prefer the platform primitive to a reimplementation.
 - **Check Baseline support before relying on an API.** Not everything is
-  Baseline: `subscribeViewTransitionTypes` fires only inside
+  Baseline: view-transition types exist only inside
   `startViewTransition`, so nav-gating uses a `popstate` + `pushState` wrap
   instead. Honor the documented browser-support constraint for UI primitives.
 - **Progressive enhancement is first class.** Forms must work without client JS;

@@ -17,11 +17,7 @@ import {
   resetHistoryShimForTesting,
   setNavDirectionForTesting,
 } from '../internal/history-shim.js';
-import {
-  ViewTransitionName,
-  useViewTransitionLifecycle,
-  useViewTransitionTypes,
-} from '../index.js';
+import { ViewTransitionName, useViewTransitionLifecycle } from '../index.js';
 
 afterEach(() => {
   cleanup();
@@ -176,14 +172,14 @@ describe('toolkit integration', () => {
     const phases: string[] = [];
     function App() {
       useViewTransitionLifecycle({
-        onBeforeTransition: () => {
+        onBeforeTransition: (event) => {
           phases.push('bt');
+          event.types.push('custom-type');
         },
         onAfterSwap: () => {
           phases.push('as');
         },
       });
-      useViewTransitionTypes(['custom-type']);
       return (
         <div>
           <ViewTransitionName name="hero">
@@ -200,8 +196,9 @@ describe('toolkit integration', () => {
     await Promise.resolve();
 
     // A: view-transition-name applied to the hero element
-    const heroes = document.querySelectorAll('[style*="view-transition-name"]');
-    expect(heroes.length).toBeGreaterThan(0);
+    // (happy-dom does not reflect this property into the style attribute)
+    const hero = document.querySelector('h1')!.parentElement!;
+    expect(Reflect.get(hero.style, 'viewTransitionName')).toBe('hero');
 
     // B: lifecycle phases fired in order
     expect(phases).toEqual(expect.arrayContaining(['bt', 'as']));

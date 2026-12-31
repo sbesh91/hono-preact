@@ -82,7 +82,6 @@ export type { StandardSchemaV1 } from '@standard-schema/spec';
 // Hooks.
 export { useReload } from './reload-context.js';
 export { useOptimistic } from './optimistic.js';
-export type { UseOptimisticOptions } from './optimistic.js';
 export { useNavigate, type NavigateOptions } from './use-navigate.js';
 export { useParams } from './use-params.js';
 
@@ -276,19 +275,8 @@ export type {
   ViewTransitionReason,
 } from './internal/view-transition-event.js';
 
-// View transitions types.
+// Names an element for view transitions.
 export {
-  useViewTransitionTypes,
-  subscribeViewTransitionTypes,
-  type ViewTransitionTypesInput,
-  type ViewTransitionTypesNav,
-} from './view-transition-types.js';
-// View transition name + group hooks and components.
-export {
-  useViewTransitionName,
-  useViewTransitionClass,
   ViewTransitionName,
-  ViewTransitionGroup,
   type ViewTransitionNameProps,
-  type ViewTransitionGroupProps,
 } from './view-transition-name.js';

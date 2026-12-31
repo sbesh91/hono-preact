@@ -136,25 +136,4 @@ describe('useViewTransitionLifecycle', () => {
     expect(reason).toBe('skipped');
     unmount();
   });
-
-  it('stash via event.set/get carries data across phases', async () => {
-    const { resolveFinished } = installFakeVt();
-    const KEY = Symbol('scroll');
-    let observed: number | undefined;
-    const { unmount } = renderHook(() =>
-      useViewTransitionLifecycle({
-        onBeforeSwap: (e) => e.set(KEY, 42),
-        onAfterSwap: (e) => {
-          observed = e.get<number>(KEY);
-        },
-      })
-    );
-
-    __dispatchRouteChange('/a', undefined);
-    resolveFinished();
-    await Promise.resolve();
-
-    expect(observed).toBe(42);
-    unmount();
-  });
 });

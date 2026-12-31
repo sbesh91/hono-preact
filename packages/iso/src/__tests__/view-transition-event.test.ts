@@ -46,20 +46,6 @@ describe('ViewTransitionEvent', () => {
     event.skip();
     expect(event._skipped).toBe(true);
   });
-
-  it('set/get round-trips arbitrary keys', () => {
-    const event = new ViewTransitionEvent({
-      to: '/a',
-      from: undefined,
-      direction: 'initial',
-    });
-    const SYM = Symbol('test');
-    event.set(SYM, { scrollY: 42 });
-    event.set('s', 'hi');
-    expect(event.get(SYM)).toEqual({ scrollY: 42 });
-    expect(event.get('s')).toBe('hi');
-    expect(event.get('missing')).toBeUndefined();
-  });
 });
 
 // Type-level assertion that NavDirection admits exactly these members; `void`

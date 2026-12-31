@@ -203,23 +203,20 @@ describe('__dispatchRouteChange phase dispatcher', () => {
     u3();
   });
 
-  it('shares the event instance across all phases (stash continuity)', async () => {
+  it('shares the event instance across all phases', async () => {
     const { resolveFinished } = installFakeVt();
-    const KEY = Symbol('cross-phase');
-    let observed: number | undefined;
-    const u1 = __subscribePhase('beforeTransition', (e) => {
-      e.set(KEY, 42);
-    });
-    const u2 = __subscribePhase('afterTransition', (e) => {
-      observed = e.get<number>(KEY);
-    });
+    const seen: unknown[] = [];
+    const record = (e: unknown) => void seen.push(e);
+    const u1 = __subscribePhase('beforeTransition', record);
+    const u2 = __subscribePhase('afterTransition', record);
 
     __dispatchRouteChange('/a', undefined);
     resolveFinished();
     await Promise.resolve();
     await Promise.resolve();
 
-    expect(observed).toBe(42);
+    expect(seen).toHaveLength(2);
+    expect(seen[1]).toBe(seen[0]);
     u1();
     u2();
   });

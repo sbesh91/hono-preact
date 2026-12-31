@@ -22,6 +22,23 @@ afterEach(() => {
 });
 
 describe('NavLink', () => {
+  // Preact 11 passes `ref` to function components as a prop; Preact 10 strips
+  // it, so the prop is set on the vnode here.
+  it('gives a forwarded ref the anchor', () => {
+    const ref = vi.fn();
+    const link = h(NavLink, { href: '/docs' }, 'Docs');
+    Object.assign(link.props, { ref });
+    const { getByText, rerender } = render(
+      <LocationProvider>{link}</LocationProvider>
+    );
+    expect(ref).toHaveBeenCalledExactlyOnceWith(getByText('Docs'));
+
+    const again = h(NavLink, { href: '/docs' }, 'Docs');
+    Object.assign(again.props, { ref });
+    rerender(<LocationProvider>{again}</LocationProvider>);
+    expect(ref).toHaveBeenCalledOnce();
+  });
+
   it('applies activeClass and aria-current="page" when active', () => {
     history.replaceState(null, '', '/docs');
     const { getByText } = render(

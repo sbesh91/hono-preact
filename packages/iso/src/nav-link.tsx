@@ -5,8 +5,15 @@ import type {
   TargetedPointerEvent,
   TargetedFocusEvent,
 } from 'preact';
-import { useCallback, useContext, useEffect, useRef } from 'preact/hooks';
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+} from 'preact/hooks';
 import type { DistributiveOmit } from './internal/element-props.js';
+import { mergeRefs } from './internal/merge-refs.js';
 import { useRouteActive } from './route-active.js';
 import type { RoutePattern } from './internal/typed-routes.js';
 import { skipNextNavTransition } from './internal/route-change.js';
@@ -95,6 +102,8 @@ export function NavLink(props: NavLinkProps): VNode {
     onFocus: onFocusProp,
     'aria-current': ariaCurrentProp,
     children,
+    // Preact 11 passes `ref` as a prop; Preact 10 never does.
+    ref,
     ...rest
   } = props;
 
@@ -107,6 +116,8 @@ export function NavLink(props: NavLinkProps): VNode {
   const prefetchEnabled = prefetch === 'hover' || prefetch === 'visible';
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const anchorRef = useRef<HTMLAnchorElement | null>(null);
+  // Memoized so a re-render does not detach and re-attach the caller's ref.
+  const mergedRef = useMemo(() => mergeRefs(anchorRef, ref), [ref]);
   // Fires at most once per href: a warm loader cache already makes repeat
   // `runPrefetch()` calls a no-op, but this also skips the redundant call.
   // Preact can reuse a component instance across a re-render with a different
@@ -223,7 +234,7 @@ export function NavLink(props: NavLinkProps): VNode {
   return (
     <a
       {...rest}
-      ref={anchorRef}
+      ref={mergedRef}
       href={href}
       class={className}
       aria-current={ariaCurrent}

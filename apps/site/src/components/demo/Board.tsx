@@ -46,12 +46,10 @@ const Board: FunctionComponent<Props> = ({ tasks, projectSlug, users }) => {
   });
   // Deletes layer over the patched list: the card disappears same-frame, stays
   // gone once the server confirms, and comes back if the delete fails.
-  // transition: true animates that return where supported.
   const visibleTasks = useOptimistic(
     del,
     patchedTasks.value,
-    (current, payload) => current.filter((t) => t.id !== payload.taskId),
-    { transition: true }
+    (current, payload) => current.filter((t) => t.id !== payload.taskId)
   );
   const restore = useAction(serverActions.restoreTask, {
     invalidate: { clear: [serverLoaders.default] },
