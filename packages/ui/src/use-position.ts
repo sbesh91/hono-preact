@@ -10,7 +10,6 @@ import {
   arrow as arrowMiddleware,
   type Placement,
   type VirtualElement,
-  type ClientRectObject,
 } from '@floating-ui/dom';
 
 export type Side = 'top' | 'right' | 'bottom' | 'left';
@@ -25,10 +24,9 @@ export interface PositioningProps {
   offset?: number;
 }
 
-// A rect-getter for positioning against a point or virtual element. Lets other
-// modules (e.g. the context menu) name the option type without importing
-// floating-ui directly.
-export type ClientRectGetter = () => ClientRectObject | null;
+// A rect-getter for positioning against a point or virtual element. Typed over
+// the DOM's rect, so a floating-ui major is not a breaking change here.
+export type ClientRectGetter = () => Omit<DOMRectReadOnly, 'toJSON'> | null;
 
 // Our (side, align) maps to a floating-ui Placement: center is the bare side,
 // start/end become the `-start` / `-end` suffix. After the center early-return,
@@ -62,7 +60,7 @@ export function sideAlignFromPlacement(placement: Placement): {
   return { side, align };
 }
 
-function defaultRect(): ClientRectObject {
+function defaultRect() {
   return {
     width: 0,
     height: 0,
