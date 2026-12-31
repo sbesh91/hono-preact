@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'preact/hooks';
 import { toast, Toaster, Toast, type ToastRecord } from 'hono-preact-ui';
 
 function renderToast(t: ToastRecord) {
@@ -16,6 +17,20 @@ function renderToast(t: ToastRecord) {
 }
 
 export function ToastDemo() {
+  // Alt+T moves focus to the toasts.
+  const region = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      // `code`, because Alt+T types a symbol on macOS.
+      if (event.altKey && event.code === 'KeyT') {
+        event.preventDefault();
+        region.current?.focus();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   return (
     <div class="docs-toast-demo">
       <div class="docs-toast-controls">
@@ -55,7 +70,11 @@ export function ToastDemo() {
           Promise
         </button>
       </div>
-      <Toaster class="toaster" position="bottom-right">
+      <Toaster
+        class="toaster"
+        position="bottom-right"
+        render={<section ref={region} />}
+      >
         {renderToast}
       </Toaster>
     </div>

@@ -1,4 +1,10 @@
-import { cloneElement, type VNode } from 'preact';
+import {
+  cloneElement,
+  type HTMLAttributes,
+  type TargetedFocusEvent,
+  type TargetedPointerEvent,
+  type VNode,
+} from 'preact';
 import {
   useCallback,
   useEffect,
@@ -11,24 +17,18 @@ import {
   type ToastPosition,
   type ToastRecord,
 } from './toast-store.js';
+import { renderElement, type RenderProp } from '../render-element.js';
 import { ToasterContext } from './context.js';
 import { ToastAnnouncer, useAnnouncer, announcementText } from './announcer.js';
 import { pruneMapToIds } from './prune-map.js';
 
-// Stable default hotkey to prevent useEffect re-runs on every render.
-const DEFAULT_HOTKEY = ['altKey', 'KeyT'];
-
-export interface ToasterProps {
-  position?: ToastPosition;
-  label?: string;
-  gap?: number;
-  visibleToasts?: number;
-  expand?: boolean;
-  hotkey?: string[];
-  // Applied to the region element so the popover can be styled/positioned.
-  class?: string;
+// No `ref`: Preact 10 does not pass one to a component. Put it on the `render`
+// element to get the region.
+export type ToasterProps = {
+  position?: ToastPosition; // also sets the swipe direction
+  render?: RenderProp<{ position: ToastPosition }>;
   children: (toast: ToastRecord) => VNode;
-}
+} & Omit<HTMLAttributes<HTMLElement>, 'children' | 'ref'>;
 
 // Subscribe to the store with a force-update; no preact/compat.
 function useStoreToasts(): ToastRecord[] {
@@ -40,13 +40,14 @@ function useStoreToasts(): ToastRecord[] {
 export function Toaster(props: ToasterProps): VNode {
   const {
     position = 'bottom-right',
-    label = 'Notifications',
-    gap = 14,
-    visibleToasts = 3,
-    expand = false,
-    hotkey = DEFAULT_HOTKEY,
-    class: className,
+    render,
     children,
+    'aria-label': ariaLabel = 'Notifications',
+    onPointerEnter,
+    onPointerLeave,
+    onFocusIn,
+    onFocusOut,
+    ...rest
   } = props;
 
   const toasts = useStoreToasts();
@@ -73,31 +74,6 @@ export function Toaster(props: ToasterProps): VNode {
     return () => document.removeEventListener('visibilitychange', onVis);
   }, []);
   const paused = hovered || focused || docHidden;
-
-  // Focus the region when the configured hotkey chord is pressed.
-  useEffect(() => {
-    const want = {
-      altKey: hotkey.includes('altKey'),
-      ctrlKey: hotkey.includes('ctrlKey'),
-      metaKey: hotkey.includes('metaKey'),
-      shiftKey: hotkey.includes('shiftKey'),
-    };
-    const code = hotkey.find((k) => !k.endsWith('Key'));
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (code && event.code !== code) return;
-      if (
-        want.altKey !== event.altKey ||
-        want.ctrlKey !== event.ctrlKey ||
-        want.metaKey !== event.metaKey ||
-        want.shiftKey !== event.shiftKey
-      ) {
-        return;
-      }
-      regionRef.current?.focus();
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [hotkey]);
 
   // Promote the region to the top layer. Guarded for the happy-dom test env,
   // which may not implement the Popover API; production browsers always do.
@@ -151,46 +127,57 @@ export function Toaster(props: ToasterProps): VNode {
   const ctx = useMemo(
     () => ({
       position,
-      gap,
-      visibleToasts,
-      expanded: expand || hovered || focused,
+      expanded: hovered || focused,
       paused,
       orderedIds,
       heights,
       registerHeight,
     }),
-    [
-      position,
-      gap,
-      visibleToasts,
-      expand,
-      hovered,
-      focused,
-      paused,
-      orderedIds,
-      heights,
-      registerHeight,
-    ]
+    [position, hovered, focused, paused, orderedIds, heights, registerHeight]
   );
 
+  const content = (
+    <>
+      <ToastAnnouncer politeRef={politeRef} assertiveRef={assertiveRef} />
+      <ol>{toasts.map((t) => cloneElement(children(t), { key: t.id }))}</ol>
+    </>
+  );
+
+  const region = renderElement<{ position: ToastPosition }>({
+    render,
+    defaultTag: 'section',
+    props: {
+      ...rest,
+      // Also in the props, because a `render` function receives only those.
+      children: content,
+      ref: regionRef,
+      popover: 'manual',
+      role: 'region',
+      'aria-label': ariaLabel,
+      'data-position': position,
+      tabIndex: -1,
+      onPointerEnter: (event: TargetedPointerEvent<HTMLElement>) => {
+        onPointerEnter?.(event);
+        setHovered(true);
+      },
+      onPointerLeave: (event: TargetedPointerEvent<HTMLElement>) => {
+        onPointerLeave?.(event);
+        setHovered(false);
+      },
+      onFocusIn: (event: TargetedFocusEvent<HTMLElement>) => {
+        onFocusIn?.(event);
+        setFocused(true);
+      },
+      onFocusOut: (event: TargetedFocusEvent<HTMLElement>) => {
+        onFocusOut?.(event);
+        setFocused(false);
+      },
+    },
+    state: { position },
+    children: content,
+  });
+
   return (
-    <ToasterContext.Provider value={ctx}>
-      <section
-        ref={regionRef}
-        popover="manual"
-        role="region"
-        aria-label={label}
-        data-position={position}
-        class={className}
-        tabIndex={-1}
-        onPointerEnter={() => setHovered(true)}
-        onPointerLeave={() => setHovered(false)}
-        onFocusIn={() => setFocused(true)}
-        onFocusOut={() => setFocused(false)}
-      >
-        <ToastAnnouncer politeRef={politeRef} assertiveRef={assertiveRef} />
-        <ol>{toasts.map((t) => cloneElement(children(t), { key: t.id }))}</ol>
-      </section>
-    </ToasterContext.Provider>
+    <ToasterContext.Provider value={ctx}>{region}</ToasterContext.Provider>
   );
 }

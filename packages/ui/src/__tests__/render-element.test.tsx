@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render } from '@testing-library/preact';
-import { h } from 'preact';
+import { createRef, h } from 'preact';
 import { renderElement, type RenderProp } from '../render-element.js';
 
 function Widget(props: {
@@ -83,6 +83,22 @@ describe('renderElement', () => {
     expect(el.className).toBe('user fw');
     expect(el.getAttribute('data-fw')).toBe('yes');
     expect(refNode).toBe(el);
+  });
+
+  it('gives the element to both the framework ref and the ref on a render element', () => {
+    const frameworkRef = createRef<HTMLElement>();
+    const userRef = createRef<HTMLElement>();
+    const { container } = render(
+      renderElement({
+        render: <span ref={userRef} />,
+        defaultTag: 'button',
+        props: { ref: frameworkRef },
+      })
+    );
+    const el = container.querySelector('span');
+    expect(el).not.toBeNull();
+    expect(frameworkRef.current).toBe(el);
+    expect(userRef.current).toBe(el);
   });
 
   it('calls a function render with merged props and state', () => {

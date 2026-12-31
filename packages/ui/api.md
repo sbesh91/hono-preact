@@ -1763,16 +1763,13 @@ export declare function Toaster(props: ToasterProps): VNode;
 ### ToasterProps
 
 ```ts
-export interface ToasterProps {
+export type ToasterProps = {
     position?: ToastPosition;
-    label?: string;
-    gap?: number;
-    visibleToasts?: number;
-    expand?: boolean;
-    hotkey?: string[];
-    class?: string;
+    render?: RenderProp<{
+        position: ToastPosition;
+    }>;
     children: (toast: ToastRecord) => VNode;
-}
+} & Omit<HTMLAttributes<HTMLElement>, 'children' | 'ref'>;
 ```
 
 ### Tooltip.Arrow
@@ -2029,7 +2026,7 @@ export declare function matchSubstring(label: string, query: string): boolean;
 ### mergeRefs
 
 ```ts
-export declare function mergeRefs<T>(...refs: AnyRef<T>[]): (node: T | null) => void;
+export declare function mergeRefs<T>(...refs: AnyRef<T>[]): RefCallback<T | null>;
 ```
 
 ### normalizeSelectionProps
