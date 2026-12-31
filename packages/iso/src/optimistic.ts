@@ -16,56 +16,6 @@ const asActive = <TPayload>(
   submission: Submission<TPayload>
 ): Entry<TPayload> => ({ ...submission, status: 'active' });
 
-export type UseOptimisticOptions = {
-  /**
-   * When true, a change that fails or is cancelled leaves inside
-   * `document.startViewTransition`. The optimistic update itself is never
-   * wrapped (it must paint same-frame), and a success changes nothing on screen.
-   * Falls back to a synchronous update when `document.startViewTransition` is
-   * unavailable.
-   */
-  transition?: boolean;
-};
-
-/**
- * Run `update` in a view transition where the browser has them.
- *
- * The callback returns a promise that resolves on the next animation frame so
- * the browser snapshots Preact's POST-render DOM as "new state". Without the
- * rAF wait, the queue signal write has not yet flushed through Preact's
- * scheduled re-render of any subscribed component when `startViewTransition`
- * snapshots, and the transition captures identical before/after frames with no
- * visible animation.
- */
-function runInTransition(update: () => void): void {
-  if (
-    typeof document === 'undefined' ||
-    typeof document.startViewTransition !== 'function'
-  ) {
-    update();
-    return;
-  }
-  const t = document.startViewTransition(async () => {
-    update();
-    await new Promise<void>((resolve) => {
-      if (typeof requestAnimationFrame === 'function') {
-        requestAnimationFrame(() => resolve());
-      } else {
-        // Non-DOM environment (shouldn't reach this branch given the outer
-        // check, but defensive). Resolve on next microtask so Preact's
-        // scheduled render runs.
-        queueMicrotask(resolve);
-      }
-    });
-  });
-  // An aborted or skipped transition is a cosmetic downgrade, not an error: the
-  // update already ran inside the callback. Swallow the rejections so they do
-  // not surface as unhandled.
-  t.finished.catch(() => {});
-  t.ready.catch(() => {});
-  t.updateCallbackDone.catch(() => {});
-}
-
 /**
  * Optimistic UI: `base` with `apply` folded over the submissions of `action`,
  * oldest first, as a `ReadonlySignal<TBase>`. `action` is the value `useAction`
@@ -102,8 +52,7 @@ function runInTransition(update: () => void): void {
 export function useOptimistic<TPayload, TResult, TDenyData, TBase>(
   action: UseActionResult<TPayload, TResult, TDenyData>,
   base: TBase,
-  apply: (current: TBase, payload: TPayload) => TBase,
-  options?: UseOptimisticOptions
+  apply: (current: TBase, payload: TPayload) => TBase
 ): ReadonlySignal<TBase> {
   const submissions = getActionInternals(action.mutate);
   // A projection that mounts mid-flight starts with what is already running.
@@ -118,8 +67,6 @@ export function useOptimistic<TPayload, TResult, TDenyData, TBase>(
   // an inline `?? []` does not hold still.
   const baseState = useSignal<TBase>(base);
   const lastBaseRef = useRef(base);
-  const transitionRef = useRef(false);
-  transitionRef.current = options?.transition === true;
 
   // Contents, not identity. Reference equality here republished an unchanged
   // `base` on every render that rebuilt it inline, waking every consumer bound
@@ -197,9 +144,6 @@ export function useOptimistic<TPayload, TResult, TDenyData, TBase>(
       begin(submission) {
         queue.value = [...queue.peek(), asActive(submission)];
       },
-      // Read the queue here and not before `wrapRevert`: a view transition
-      // runs this a frame or more later, and by then another submission may have
-      // joined or ended.
       end(id, outcome) {
         queue.value =
           outcome === 'reverted'
@@ -207,10 +151,6 @@ export function useOptimistic<TPayload, TResult, TDenyData, TBase>(
             : queue
                 .peek()
                 .map((e) => (e.id === id ? { ...e, status: 'ready' } : e));
-      },
-      // A getter, since `transition` can change between submissions.
-      get wrapRevert() {
-        return transitionRef.current ? runInTransition : undefined;
       },
     };
     return submissions.subscribe(listener);

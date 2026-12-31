@@ -1,50 +1,8 @@
 // @vitest-environment happy-dom
-/**
- * `useOptimistic` with `transition: true` under a `startViewTransition` that
- * runs its callback later, as browsers do. A stub that runs it at once hides
- * every ordering bug between an outcome and the queue write it causes.
- */
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import { render, act } from '@testing-library/preact';
 import { useOptimistic } from '../optimistic.js';
 import { manualAction, type ManualSubmission } from './submission-harness.js';
-
-// A DEFERRING startViewTransition: the update callback is parked and only runs
-// when the test explicitly flushes, modelling the >=1-frame delay a real
-// browser imposes. (Per spec, a transition skipped by a later one still runs
-// its update callback, so parking both callbacks of two concurrent
-// transitions is faithful.)
-const parked: Array<() => unknown> = [];
-
-function installDeferringSVT() {
-  document.startViewTransition = ((cb: () => unknown) => {
-    parked.push(cb);
-    return {
-      finished: Promise.resolve(),
-      ready: Promise.resolve(),
-      updateCallbackDone: Promise.resolve(),
-    };
-  }) as never;
-}
-
-async function flushTransitions() {
-  const cbs = parked.splice(0);
-  for (const cb of cbs) await cb();
-}
-
-let originalSVT: typeof document.startViewTransition | undefined;
-beforeEach(() => {
-  originalSVT = document.startViewTransition;
-  parked.length = 0;
-  installDeferringSVT();
-});
-afterEach(() => {
-  if (originalSVT === undefined) {
-    delete (document as { startViewTransition?: unknown }).startViewTransition;
-  } else {
-    document.startViewTransition = originalSVT;
-  }
-});
 
 // Stable base references (the hook documents `base` must be stable).
 const BASE_1: string[] = ['server'];
@@ -56,14 +14,12 @@ beforeEach(() => {
 });
 
 function Probe({ base }: { base: string[] }) {
-  const value = useOptimistic(h.action, base, (acc, p) => [...acc, p], {
-    transition: true,
-  });
+  const value = useOptimistic(h.action, base, (acc, p) => [...acc, p]);
   return <span>{value.value.join('|')}</span>;
 }
 
-describe('useOptimistic outcomes under a deferred view transition', () => {
-  it('keeps a submission that starts between a revert and its transition', async () => {
+describe('useOptimistic outcomes in quick succession', () => {
+  it('keeps a submission that starts right after a revert', async () => {
     const { container } = render(<Probe base={BASE_1} />);
     let hx!: ManualSubmission;
     act(() => {
@@ -72,9 +28,6 @@ describe('useOptimistic outcomes under a deferred view transition', () => {
     act(() => hx.revert());
     act(() => {
       h.begin('y');
-    });
-    await act(async () => {
-      await flushTransitions();
     });
     expect(container.textContent).toBe('server|y');
   });
@@ -87,9 +40,6 @@ describe('useOptimistic outcomes under a deferred view transition', () => {
     });
     act(() => hx.settle());
     rerender(<Probe base={BASE_2} />);
-    await act(async () => {
-      await flushTransitions();
-    });
     expect(container.textContent).toBe('server|saved-x');
   });
 
@@ -108,10 +58,6 @@ describe('useOptimistic outcomes under a deferred view transition', () => {
 
     act(() => hx.settle());
     act(() => hy.settle());
-
-    await act(async () => {
-      await flushTransitions();
-    });
 
     // Server data arrives carrying BOTH mutations; `base`-change eviction drops
     // `ready` entries, so nothing optimistic should be folded on top.

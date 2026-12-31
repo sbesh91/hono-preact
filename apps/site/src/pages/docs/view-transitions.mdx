@@ -2,14 +2,14 @@
 
 The framework wraps every same-document route change in `document.startViewTransition` automatically. You don't opt in. A route change is a path or query change; hash-only URL changes (in-page anchors) never animate. Style the default root transition with `::view-transition-old(root)` and `::view-transition-new(root)`, and respect `prefers-reduced-motion`.
 
-On top of that, three primitives let you scale view transitions across many elements, hook into the navigation lifecycle, and target CSS by direction.
+On top of that, you can animate an element from one page to the next, hook into the navigation lifecycle, and target CSS by direction.
 
 ## Named elements
 
-Use `<ViewTransitionName>` to give an element a stable identity that participates in the transition. The component is polymorphic (Base UI `renderElement` style): pass a `render` prop to control which element actually mounts.
+Two elements with the same `view-transition-name` on the outgoing and incoming page animate as one. `<ViewTransitionName>` sets it, and `render` chooses the element:
 
 ```tsx
-import { ViewTransitionName } from 'hono-preact';
+import { NavLink, ViewTransitionName } from 'hono-preact';
 
 // list page
 {
@@ -18,7 +18,7 @@ import { ViewTransitionName } from 'hono-preact';
       key={post.id}
       name={`post-${post.id}`}
       groupClass="post-card"
-      render={<article class="card" />}
+      render={<NavLink href={`/posts/${post.id}`} class="card" />}
     >
       <h2>{post.title}</h2>
     </ViewTransitionName>
@@ -31,29 +31,46 @@ import { ViewTransitionName } from 'hono-preact';
 </ViewTransitionName>;
 ```
 
-The matching `name` between list and detail tells the browser to animate the elements as a continuous group.
+A name must be unique on the page. With a duplicate, the browser skips the whole transition and logs an error.
 
 ### Props
 
-| Prop         | Type                                    | Default  | Description                                                        |
-| ------------ | --------------------------------------- | -------- | ------------------------------------------------------------------ |
-| `name`       | `string \| null \| undefined`           | required | The `view-transition-name` to apply; `null`/`undefined` clears it. |
-| `groupClass` | `string \| string[]`                    | none     | Adds a `view-transition-class` for grouping.                       |
-| `render`     | `VNode \| string \| ((props) => VNode)` | `<div>`  | The element to render: a tag string, an element, or a function.    |
-| `children`   | `ComponentChildren`                     | none     | Content.                                                           |
+| Prop         | Type                                    | Default  | Description                                                                             |
+| ------------ | --------------------------------------- | -------- | --------------------------------------------------------------------------------------- |
+| `name`       | `string \| null \| undefined`           | required | The `view-transition-name`. `null` or `undefined` sets none.                            |
+| `groupClass` | `string \| string[]`                    | none     | The `view-transition-class`, to style many named elements with one rule.                |
+| `render`     | `VNode \| string \| ((props) => VNode)` | `<div>`  | The element to render: an element, a tag name, or a function that receives the `style`. |
+| `children`   | `ComponentChildren`                     | none     | Content.                                                                                |
 
-For hand-written components, the `useViewTransitionName` hook returns a ref callback:
+Style every element with a `groupClass` at once:
 
-```tsx
-import { useViewTransitionName } from 'hono-preact';
-
-function PostCard({ post }: { post: Post }) {
-  const vt = useViewTransitionName(`post-${post.id}`);
-  return <article ref={vt}>{post.title}</article>;
+```css
+::view-transition-group(*.post-card) {
+  animation-duration: 200ms;
 }
 ```
 
-`<ViewTransitionGroup class="post-card">` (or `useViewTransitionClass`) sets `view-transition-class` so you can target many elements at once via `::view-transition-group(*.post-card)` in CSS. The class only takes effect on elements that also carry a `view-transition-name`: a class with no named elements captures nothing. Pair it with a per-element name: `<ViewTransitionName name={postName} groupClass="post-card">` sets both on one wrapper.
+Any text works as a `name`. Characters CSS does not allow in one are escaped, so `docs/intro` is `docs\/intro` in a stylesheet.
+
+### Your own components
+
+The name and class go in the element's `style`, merged with the `style` you give it. A component passed to `render` has to accept `style`, and merge it if it has its own:
+
+```tsx
+function Card({ style, ...props }: CardProps) {
+  return <article {...props} style={{ padding: '1rem', ...style }} />;
+}
+```
+
+If it ignores `style`, the element gets no name. If it spreads its props after its own `style`, that style is replaced.
+
+You can also set the two CSS properties yourself, for example on an element whose name never changes:
+
+```tsx
+<aside style={{ viewTransitionName: 'sidebar' }}>…</aside>
+```
+
+Here the browser ignores a name that is not a valid CSS identifier, and TypeScript does not report a misspelled property.
 
 ## Lifecycle hooks
 
@@ -84,14 +101,13 @@ useViewTransitionLifecycle({
 
 Each callback receives a `ViewTransitionEvent`:
 
-| Member                         | Type                                                      | Description                                |
-| ------------------------------ | --------------------------------------------------------- | ------------------------------------------ |
-| `to`                           | `string`                                                  | Destination path.                          |
-| `from`                         | `string \| undefined`                                     | Source path; `undefined` on initial load.  |
-| `direction`                    | `'initial' \| 'push' \| 'replace' \| 'back' \| 'forward'` | Navigation direction.                      |
-| `types`                        | `string[]`                                                | Mutable list of transition type names.     |
-| `skip()`                       | `() => void`                                              | Skip this transition.                      |
-| `set(key, value)` / `get(key)` | method                                                    | Per-event scratch shared across callbacks. |
+| Member      | Type                                                      | Description                               |
+| ----------- | --------------------------------------------------------- | ----------------------------------------- |
+| `to`        | `string`                                                  | Destination path.                         |
+| `from`      | `string \| undefined`                                     | Source path; `undefined` on initial load. |
+| `direction` | `'initial' \| 'push' \| 'replace' \| 'back' \| 'forward'` | Navigation direction.                     |
+| `types`     | `string[]`                                                | Mutable list of transition type names.    |
+| `skip()`    | `() => void`                                              | Skip this transition.                     |
 
 The four callbacks (`onBeforeTransition`, `onBeforeSwap`, `onAfterSwap`, `onAfterTransition`) each have the signature `(event) => void | Promise<void>`.
 
@@ -115,34 +131,52 @@ Target them with `:active-view-transition-type(...)`:
 }
 ```
 
-Add your own types with `useViewTransitionTypes`:
+Add your own types in `onBeforeTransition`:
 
 ```tsx
-import { useViewTransitionTypes } from 'hono-preact';
+import { useViewTransitionLifecycle } from 'hono-preact';
 
-useViewTransitionTypes((nav) =>
-  nav.from?.startsWith('/posts/') && nav.to === '/posts' ? ['back-to-list'] : []
-);
-```
-
-For a rule that should apply regardless of what is mounted, for example a calm
-transition whenever a navigation enters or leaves a whole section, use the
-always-on `subscribeViewTransitionTypes`. A hook in a section layout only sees
-navigations within the section: it is not subscribed yet when you navigate in, and
-is torn down before you navigate out. A single subscriber registered at client
-startup sees every navigation's `from` and `to`.
-
-```ts
-import { subscribeViewTransitionTypes } from 'hono-preact';
-
-subscribeViewTransitionTypes((nav) => {
-  const inDocs = (p?: string) => p === '/docs' || p?.startsWith('/docs/');
-  return inDocs(nav.to) || inDocs(nav.from) ? ['docs'] : [];
+useViewTransitionLifecycle({
+  onBeforeTransition: ({ from, to, types }) => {
+    if (from?.startsWith('/posts/') && to === '/posts') {
+      types.push('back-to-list');
+    }
+  },
 });
 ```
 
-It returns an unsubscribe and is a no-op on the server, so it is safe to register
-as a module side effect.
+Call the hook from a component that is already mounted when the navigation starts. A section's layout sees navigations within and out of the section, but not the one that enters it. For a rule that covers all three, use a root layout, a route with an empty path around the others:
+
+```ts
+// src/routes.ts
+export default defineRoutes([
+  {
+    path: '',
+    layout: () => import('./RootLayout.js'),
+    children: [
+      { path: '/', view: () => import('./pages/home.js') },
+      { path: '/docs', view: () => import('./pages/docs.js') },
+    ],
+  },
+]);
+```
+
+```tsx
+// src/RootLayout.tsx
+import { useViewTransitionLifecycle, type LayoutProps } from 'hono-preact';
+
+const inDocs = (path?: string) =>
+  path === '/docs' || path?.startsWith('/docs/');
+
+export default function RootLayout({ children }: LayoutProps) {
+  useViewTransitionLifecycle({
+    onBeforeTransition: ({ from, to, types }) => {
+      if (inDocs(from) || inDocs(to)) types.push('docs');
+    },
+  });
+  return <>{children}</>;
+}
+```
 
 ## Opting out of the transition
 
@@ -172,5 +206,5 @@ useViewTransitionLifecycle({
 
 ## See also
 
-- [Optimistic UI](/docs/optimistic-ui): the `transition` option on `useOptimistic` animates a failed change as it leaves.
+- [Layouts](/docs/layouts): layouts that stay mounted across navigations.
 - [Loading States](/docs/loading-states): coordinating loading indicators with transitions.

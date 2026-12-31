@@ -5,7 +5,6 @@ import {
   useNavigate,
   NavLink,
   useRouteMatch,
-  useViewTransitionName,
 } from 'hono-preact';
 import { toast } from 'hono-preact-ui';
 import type { FunctionComponent } from 'preact';
@@ -49,7 +48,6 @@ function Sidebar({
   // its VT group cancelled ~30ms in by the post-nav flush. A single element that
   // never unmounts survives that flush, so its group is not cancelled. No CSS
   // transition here: the VT owns the motion.
-  const indicatorNameRef = useViewTransitionName('demo-sidebar-active');
   const navRef = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const nav = navRef.current;
@@ -117,8 +115,8 @@ function Sidebar({
               plain tinted pill — its rounded shape reads cleanly as it glides,
               with no left stripe fighting the corners. */}
           <span
-            ref={indicatorNameRef}
             data-active-indicator
+            style={{ viewTransitionName: 'demo-sidebar-active' }}
             aria-hidden
             class="pointer-events-none absolute left-0 top-0 -z-10 rounded-lg bg-accent/10 opacity-0"
           />

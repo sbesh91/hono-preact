@@ -58,18 +58,12 @@ const ALLOWLIST: Record<string, string> = {
   isRedirect: 'exercised by the demo server tests, not shipped demo code',
   isRender: 'exercised by the demo server tests, not shipped demo code',
   isTimeout: 'timeout-outcome predicate; no demo loader or action times out',
-  subscribeViewTransitionTypes:
-    'used by the site-wide docs-transition.ts subscriber, outside the demo surface',
   useLang:
     'head hook for switching <html lang>; the demo is single-language and never calls it',
   useRouteActive:
     'used by the site chrome (DocsLayout.tsx), outside the demo surface',
   useScript:
     'head hook for injecting third-party <script> tags; the demo needs none',
-  useViewTransitionClass:
-    'ref-callback hook form; the demo uses the ViewTransitionName component (Board.tsx), whose groupClass prop is built on it',
-  ViewTransitionGroup:
-    'class-only wrapper is inert without a view-transition-name; the demo pairs names with groupClass via ViewTransitionName instead (#282 finding)',
   // The @preact/signals primitives re-exported first-party. `useComputed` is
   // NOT here: InsightsPanel binds each stat to its own projection with it. The
   // rest stay waived on their merits, not on a schedule.

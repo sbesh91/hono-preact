@@ -230,35 +230,3 @@ describe('with a form', () => {
     expect(text()).toBe('x');
   });
 });
-
-describe('transition: true', () => {
-  it('one outcome starts one view transition for every projection', async () => {
-    const start = vi.fn((update: () => unknown) => {
-      void update();
-      const done = Promise.resolve();
-      return { finished: done, ready: done, updateCallbackDone: done };
-    });
-    Object.defineProperty(document, 'startViewTransition', {
-      configurable: true,
-      value: start,
-    });
-    const { action, begin } = manualAction<Add>();
-    const options = { transition: true };
-    function Page() {
-      const titles = useOptimistic(action, ['x'], append, options);
-      const count = useOptimistic(action, 1, (n) => n + 1, options);
-      const plain = useOptimistic(action, 1, (n) => n + 1);
-      return <>{[titles.value.join(), count.value, plain.value].join(' ')}</>;
-    }
-    const { container } = render(<Page />);
-    let submission!: ReturnType<typeof begin>;
-    act(() => {
-      submission = begin({ title: 'a' });
-    });
-    expect(container.textContent).toBe('x,a 2 2');
-    expect(start).not.toHaveBeenCalled();
-    act(() => submission.revert());
-    expect(container.textContent).toBe('x 1 1');
-    expect(start).toHaveBeenCalledTimes(1);
-  });
-});

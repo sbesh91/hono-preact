@@ -1034,14 +1034,6 @@ export type UseActionResult<TPayload, TResult, TDenyData = unknown> = {
 };
 ```
 
-### UseOptimisticOptions
-
-```ts
-export type UseOptimisticOptions = {
-    transition?: boolean;
-};
-```
-
 ### UseRoomArgs
 
 ```ts
@@ -1138,27 +1130,8 @@ export declare class ViewTransitionEvent {
     transition: ViewTransition | null;
     reason: ViewTransitionReason | undefined;
     _skipped: boolean;
-    private readonly stash;
     constructor(init: ViewTransitionEventInit);
     skip(): void;
-    set(key: unknown, value: unknown): void;
-    get<T = unknown>(key: unknown): T | undefined;
-}
-```
-
-### ViewTransitionGroup
-
-```ts
-export declare function ViewTransitionGroup(props: ViewTransitionGroupProps): VNode;
-```
-
-### ViewTransitionGroupProps
-
-```ts
-export interface ViewTransitionGroupProps {
-    class: string | string[];
-    render?: RenderElementRender;
-    children?: ComponentChildren;
 }
 ```
 
@@ -1200,22 +1173,6 @@ export type ViewTransitionPhaseCallback = (event: ViewTransitionEvent) => void |
 
 ```ts
 export type ViewTransitionReason = 'skipped' | 'unsupported' | 'aborted';
-```
-
-### ViewTransitionTypesInput
-
-```ts
-export type ViewTransitionTypesInput = string | string[] | ((nav: ViewTransitionTypesNav) => string | string[] | null | undefined);
-```
-
-### ViewTransitionTypesNav
-
-```ts
-export interface ViewTransitionTypesNav {
-    to: string;
-    from: string | undefined;
-    direction: NavDirection;
-}
 ```
 
 ### WrapperProps
@@ -1437,12 +1394,6 @@ export declare function serverRoute<const RouteId extends RegisteredPaths | Regi
 
 signal (re-export from '@preact/signals')
 
-### subscribeViewTransitionTypes
-
-```ts
-export declare function subscribeViewTransitionTypes(input: ViewTransitionTypesInput): () => void;
-```
-
 ### timeout
 
 ```ts
@@ -1527,7 +1478,7 @@ export declare function useNavigate(): (path: string, options?: NavigateOptions)
 ### useOptimistic
 
 ```ts
-export declare function useOptimistic<TPayload, TResult, TDenyData, TBase>(action: UseActionResult<TPayload, TResult, TDenyData>, base: TBase, apply: (current: TBase, payload: TPayload) => TBase, options?: UseOptimisticOptions): ReadonlySignal<TBase>;
+export declare function useOptimistic<TPayload, TResult, TDenyData, TBase>(action: UseActionResult<TPayload, TResult, TDenyData>, base: TBase, apply: (current: TBase, payload: TPayload) => TBase): ReadonlySignal<TBase>;
 ```
 
 ### useParams
@@ -1604,28 +1555,10 @@ export declare function useTitle(title: string, template?: boolean): void;
 export declare function useTitleTemplate(template: string): void;
 ```
 
-### useViewTransitionClass
-
-```ts
-export declare function useViewTransitionClass(cls: string | string[] | null | undefined): (node: Element | null) => void;
-```
-
 ### useViewTransitionLifecycle
 
 ```ts
 export declare function useViewTransitionLifecycle(lifecycle: ViewTransitionLifecycle): void;
-```
-
-### useViewTransitionName
-
-```ts
-export declare function useViewTransitionName(name: string | null | undefined): (node: Element | null) => void;
-```
-
-### useViewTransitionTypes
-
-```ts
-export declare function useViewTransitionTypes(input: ViewTransitionTypesInput): void;
 ```
 
 ## hono-preact/page

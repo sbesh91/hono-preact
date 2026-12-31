@@ -5,7 +5,7 @@ import {
   useLocation,
   useMeta,
   useTitleTemplate,
-  useViewTransitionTypes,
+  useViewTransitionLifecycle,
 } from 'hono-preact';
 import { useHonoContext } from 'hono-preact/server';
 import { Toast, Toaster, type ToastRecord } from 'hono-preact-ui';
@@ -46,13 +46,13 @@ const renderDemoToast = (t: ToastRecord) => (
 // on the just-mounted destination (which subscribes a tick too late) would miss
 // the event. Only a layout mounted across the whole navigation catches it.
 export default function DemoLayout({ children }: LayoutProps) {
-  useViewTransitionTypes((nav) => {
-    const types: string[] = [];
-    if (nav.from && nav.from.startsWith(nav.to + '/')) types.push('nav-up');
-    const fromProjects = nav.from?.startsWith('/demo/projects') ?? false;
-    const toProjects = nav.to?.startsWith('/demo/projects') ?? false;
-    if (fromProjects && toProjects) types.push('demo-within');
-    return types;
+  useViewTransitionLifecycle({
+    onBeforeTransition: ({ to, from, types }) => {
+      if (from?.startsWith(to + '/')) types.push('nav-up');
+      const inProjects = (path?: string) =>
+        path?.startsWith('/demo/projects') ?? false;
+      if (inProjects(from) && inProjects(to)) types.push('demo-within');
+    },
   });
   useTitleTemplate('%s · hono-preact demo');
   useMeta({ property: 'og:site_name', content: 'hono-preact demo' });

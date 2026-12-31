@@ -216,17 +216,23 @@ function retry(message: { text: string }) {
 }
 ```
 
-## View transitions
+## Animating a returning item
 
-Pass `transition: true` to animate a failed or cancelled change as it leaves, with [`document.startViewTransition`](https://developer.mozilla.org/en-US/docs/Web/API/Document/startViewTransition):
+When a delete fails, its row is inserted again. Fade it in with [`@starting-style`](https://developer.mozilla.org/en-US/docs/Web/CSS/@starting-style):
 
-```tsx
-const movies = useOptimistic(addMovie, base, apply, { transition: true });
+```css
+.row {
+  transition: opacity 200ms;
+}
+
+@starting-style {
+  .row {
+    opacity: 0;
+  }
+}
 ```
 
-The optimistic paint is never animated, so it stays instant, and a success changes nothing on screen. One failure starts one transition, however many values it updates. A browser without view transitions updates without the animation.
-
-Give a row its own animation with `view-transition-name`. See [View Transitions](/docs/view-transitions) for named elements and lifecycle hooks.
+The rule runs for every row that is inserted, including the first time the list renders.
 
 ## See also
 
