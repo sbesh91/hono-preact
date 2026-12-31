@@ -164,7 +164,7 @@ export function SubmenuTrigger(props: SubmenuTriggerProps): VNode {
     anchorRef: sub.anchorRef,
     floatingRef: sub.floatingRef,
     onClose: (event) => sub.setOpen(false, { reason: 'hover', event }),
-    graceMs: sub.closeDelay,
+    closeDelay: sub.closeDelay,
   });
 
   const handlePointerEnter = (event: TargetedPointerEvent<HTMLDivElement>) => {

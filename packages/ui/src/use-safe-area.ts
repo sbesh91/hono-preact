@@ -15,11 +15,11 @@ export interface UseSafeAreaOptions {
   // The pointer left the safe region and the grace expired. Receives the
   // pointer event that left it.
   onClose: (event: PointerEvent) => void;
-  graceMs?: number; // close grace after leaving the safe region, default 300
+  closeDelay?: number; // close grace after leaving the safe region, default 300
 }
 
 export function useSafeArea(opts: UseSafeAreaOptions): void {
-  const { enabled, anchorRef, floatingRef, onClose, graceMs = 300 } = opts;
+  const { enabled, anchorRef, floatingRef, onClose, closeDelay = 300 } = opts;
 
   // Forward to the latest onClose without re-subscribing the listener.
   const onCloseRef = useRef(onClose);
@@ -51,7 +51,7 @@ export function useSafeArea(opts: UseSafeAreaOptions): void {
     // and re-entering (clearGrace) cancels it.
     const armGrace = (event: PointerEvent) => {
       if (graceTimer == null) {
-        graceTimer = setTimeout(() => close(event), graceMs);
+        graceTimer = setTimeout(() => close(event), closeDelay);
       }
     };
 
@@ -109,5 +109,5 @@ export function useSafeArea(opts: UseSafeAreaOptions): void {
       document.removeEventListener('pointermove', onPointerMove);
       root.removeEventListener('pointerleave', onDocumentLeave);
     };
-  }, [enabled, graceMs]);
+  }, [enabled, closeDelay]);
 }

@@ -229,6 +229,42 @@ describe('usePresence', () => {
     vi.useRealTimers();
   });
 
+  it('lets a long exit run for its full length, then finalizes if it is stuck', async () => {
+    vi.useFakeTimers();
+    const restore = installGetAnimations([makeAnimation({ endTime: 5000 })]);
+    const { rerender, queryByTestId } = render(<Harness present />);
+    rerender(<Harness present={false} />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(4900);
+    });
+    expect(queryByTestId('box')).not.toBeNull();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300);
+    });
+    expect(queryByTestId('box')).toBeNull();
+    restore();
+    vi.useRealTimers();
+  });
+
+  it('waits 3 seconds for an animation with no finite end time', async () => {
+    vi.useFakeTimers();
+    const restore = installGetAnimations([
+      makeAnimation({ endTime: Infinity }),
+    ]);
+    const { rerender, queryByTestId } = render(<Harness present />);
+    rerender(<Harness present={false} />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2900);
+    });
+    expect(queryByTestId('box')).not.toBeNull();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(200);
+    });
+    expect(queryByTestId('box')).toBeNull();
+    restore();
+    vi.useRealTimers();
+  });
+
   it('does not finalize twice when the timeout fires then a late animation settles', async () => {
     vi.useFakeTimers();
     const a1 = makeAnimation({ endTime: 100 });

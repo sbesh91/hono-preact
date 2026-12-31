@@ -8,11 +8,6 @@ export interface UsePresenceOptions {
   // Intentionally argument-less; if a "why did it finalize" reason is ever
   // wanted, add it as an optional arg (non-breaking for existing callers).
   onExitComplete?: () => void;
-  // Hard cap (ms) on the wait once an exit animation is RUNNING; guards a stuck
-  // or under-reported animation, or a backgrounded tab. Default 3000. It does
-  // not bound the separate, shorter wait for an animation to START
-  // (NO_ANIMATION_FALLBACK_MS).
-  timeoutCap?: number;
 }
 
 export interface UsePresenceResult {
@@ -33,13 +28,14 @@ export interface UsePresenceResult {
 // there is none. The animated element is often a child that flips its
 // data-state a render-tick after this hook's effect runs, so an empty first
 // read is not proof of "no exit". This is a "did anything start?" detector, NOT
-// an animation timer, and is unrelated to timeoutCap. Erring high avoids
+// an animation timer, and is unrelated to exitTimeout. Erring high avoids
 // silently skipping the exit on a slow commit; it only delays teardown when
 // there is genuinely no exit animation.
 const NO_ANIMATION_FALLBACK_MS = 250;
-// Grace added to the longest running animation's end time before the safety cap.
+// Grace added to the longest running animation's end time before giving up on it.
 const TIMEOUT_SLACK_MS = 100;
-const DEFAULT_TIMEOUT_CAP_MS = 3000;
+// How long to wait for running animations that report no usable end time.
+const UNKNOWN_LENGTH_TIMEOUT_MS = 3000;
 
 function prefersReducedMotion(): boolean {
   return (
@@ -49,23 +45,23 @@ function prefersReducedMotion(): boolean {
   );
 }
 
-// Longest end time across the given animations + slack, capped. Assumes
-// infinite-iteration animations are already filtered out.
-function exitTimeout(animations: Animation[], cap: number): number {
+// How long to wait before finalizing without the given animations: the longest
+// end time + slack. Only finite end times count, since setTimeout(Infinity)
+// fires at once.
+function exitTimeout(animations: Animation[]): number {
   let max = 0;
   for (const a of animations) {
-    const timing = a.effect?.getComputedTiming();
-    const end = typeof timing?.endTime === 'number' ? timing.endTime : 0;
-    if (end > max) max = end;
+    const end = a.effect?.getComputedTiming().endTime;
+    if (typeof end === 'number' && Number.isFinite(end) && end > max) max = end;
   }
-  return Math.min(max > 0 ? max + TIMEOUT_SLACK_MS : cap, cap);
+  return max > 0 ? max + TIMEOUT_SLACK_MS : UNKNOWN_LENGTH_TIMEOUT_MS;
 }
 
 export function usePresence(
   present: boolean,
   options: UsePresenceOptions = {}
 ): UsePresenceResult {
-  const { onExitComplete, timeoutCap = DEFAULT_TIMEOUT_CAP_MS } = options;
+  const { onExitComplete } = options;
 
   const [status, setStatus] = useState<PresenceStatus>(
     present ? 'open' : 'closed'
@@ -75,11 +71,9 @@ export function usePresence(
   const prevPresent = useRef(present);
   const genRef = useRef(0);
 
-  // Keep the latest callback/cap without re-running the exit effect.
+  // Keep the latest callback without re-running the exit effect.
   const onExitCompleteRef = useRef(onExitComplete);
   onExitCompleteRef.current = onExitComplete;
-  const timeoutCapRef = useRef(timeoutCap);
-  timeoutCapRef.current = timeoutCap;
 
   const ref = useCallback((node: Element | null) => {
     nodeRef.current = node;
@@ -174,10 +168,7 @@ export function usePresence(
           fallbackTimer = undefined;
         }
         if (capTimer !== undefined) clearTimeout(capTimer);
-        capTimer = setTimeout(
-          finalize,
-          exitTimeout([...tracked], timeoutCapRef.current)
-        );
+        capTimer = setTimeout(finalize, exitTimeout([...tracked]));
       }
     };
 

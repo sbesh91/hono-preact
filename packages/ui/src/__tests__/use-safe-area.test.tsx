@@ -32,15 +32,15 @@ function rect(
 function Harness({
   enabled,
   onClose,
-  graceMs,
+  closeDelay,
 }: {
   enabled: boolean;
   onClose: (event: PointerEvent) => void;
-  graceMs?: number;
+  closeDelay?: number;
 }) {
   const anchorRef = useRef<HTMLDivElement>(null);
   const floatingRef = useRef<HTMLDivElement>(null);
-  useSafeArea({ enabled, anchorRef, floatingRef, onClose, graceMs });
+  useSafeArea({ enabled, anchorRef, floatingRef, onClose, closeDelay });
   return (
     <div>
       <div ref={anchorRef}>anchor</div>
@@ -64,7 +64,7 @@ describe('useSafeArea', () => {
   it('does not close before the pointer has touched a reference (engaged gate)', () => {
     const onClose = vi.fn();
     const { getByText } = render(
-      <Harness enabled onClose={onClose} graceMs={300} />
+      <Harness enabled onClose={onClose} closeDelay={300} />
     );
     stub(getByText);
     move(150, 130); // gap, outside corridor, but no reference hit yet
@@ -77,7 +77,7 @@ describe('useSafeArea', () => {
   it('hands over the move that left the safe region, not a later one', () => {
     const onClose = vi.fn<(event: PointerEvent) => void>();
     const { getByText } = render(
-      <Harness enabled onClose={onClose} graceMs={300} />
+      <Harness enabled onClose={onClose} closeDelay={300} />
     );
     stub(getByText);
     move(50, 25); // engaged
@@ -94,7 +94,7 @@ describe('useSafeArea', () => {
   it('stays open while the pointer dwells inside the corridor', () => {
     const onClose = vi.fn();
     const { getByText } = render(
-      <Harness enabled onClose={onClose} graceMs={300} />
+      <Harness enabled onClose={onClose} closeDelay={300} />
     );
     stub(getByText);
     move(50, 25); // engaged
@@ -108,7 +108,7 @@ describe('useSafeArea', () => {
   it('closes after the grace period when the pointer leaves the corridor', () => {
     const onClose = vi.fn();
     const { getByText } = render(
-      <Harness enabled onClose={onClose} graceMs={300} />
+      <Harness enabled onClose={onClose} closeDelay={300} />
     );
     stub(getByText);
     move(50, 25); // over the anchor -> engaged
@@ -123,7 +123,7 @@ describe('useSafeArea', () => {
   it('does not re-arm the grace timer while the pointer stays outside the corridor', () => {
     const onClose = vi.fn();
     const { getByText } = render(
-      <Harness enabled onClose={onClose} graceMs={300} />
+      <Harness enabled onClose={onClose} closeDelay={300} />
     );
     stub(getByText);
     move(50, 25); // engaged
@@ -142,7 +142,7 @@ describe('useSafeArea', () => {
   it('cancels a pending close when the pointer re-enters the corridor', () => {
     const onClose = vi.fn();
     const { getByText } = render(
-      <Harness enabled onClose={onClose} graceMs={300} />
+      <Harness enabled onClose={onClose} closeDelay={300} />
     );
     stub(getByText);
     move(50, 25); // engaged
@@ -160,7 +160,7 @@ describe('useSafeArea', () => {
   it('cancels a pending close when the pointer reaches the floating element', () => {
     const onClose = vi.fn();
     const { getByText } = render(
-      <Harness enabled onClose={onClose} graceMs={300} />
+      <Harness enabled onClose={onClose} closeDelay={300} />
     );
     stub(getByText);
     move(50, 25); // engaged
@@ -175,7 +175,7 @@ describe('useSafeArea', () => {
   it('closes after the grace period when the pointer leaves the document', () => {
     const onClose = vi.fn();
     const { getByText } = render(
-      <Harness enabled onClose={onClose} graceMs={300} />
+      <Harness enabled onClose={onClose} closeDelay={300} />
     );
     stub(getByText);
     move(50, 25); // engaged over the anchor
@@ -190,7 +190,7 @@ describe('useSafeArea', () => {
   it('ignores a document leave before the session is engaged', () => {
     const onClose = vi.fn();
     const { getByText } = render(
-      <Harness enabled onClose={onClose} graceMs={300} />
+      <Harness enabled onClose={onClose} closeDelay={300} />
     );
     stub(getByText);
     leaveDocument(); // never engaged -> nothing to close
@@ -203,7 +203,7 @@ describe('useSafeArea', () => {
   it('ignores touch pointers', () => {
     const onClose = vi.fn();
     const { getByText } = render(
-      <Harness enabled onClose={onClose} graceMs={300} />
+      <Harness enabled onClose={onClose} closeDelay={300} />
     );
     stub(getByText);
     fireEvent.pointerMove(document, {
@@ -225,11 +225,11 @@ describe('useSafeArea', () => {
   it('stops listening once disabled', () => {
     const onClose = vi.fn();
     const { getByText, rerender } = render(
-      <Harness enabled onClose={onClose} graceMs={300} />
+      <Harness enabled onClose={onClose} closeDelay={300} />
     );
     stub(getByText);
     move(50, 25); // engaged
-    rerender(<Harness enabled={false} onClose={onClose} graceMs={300} />);
+    rerender(<Harness enabled={false} onClose={onClose} closeDelay={300} />);
     move(150, 130); // would arm a close if still listening
     leaveDocument(); // and so would this
     act(() => {

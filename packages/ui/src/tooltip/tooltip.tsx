@@ -235,7 +235,7 @@ export function TooltipPopup(props: TooltipPopupProps): VNode {
     anchorRef: ctx.anchorRef,
     floatingRef: ctx.floatingRef,
     onClose: (event) => ctx.setOpenImmediate(false, { reason: 'hover', event }),
-    graceMs: ctx.closeDelay,
+    closeDelay: ctx.closeDelay,
   });
 
   // Hoverable (WCAG 1.4.13): moving onto the popup keeps it open. The close is

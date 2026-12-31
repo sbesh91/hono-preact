@@ -1983,7 +1983,6 @@ export interface UsePositionerResult {
 ```ts
 export interface UsePresenceOptions {
     onExitComplete?: () => void;
-    timeoutCap?: number;
 }
 ```
 
@@ -2005,7 +2004,7 @@ export interface UseSafeAreaOptions {
     anchorRef: RefObject<HTMLElement | null>;
     floatingRef: RefObject<HTMLElement | null>;
     onClose: (event: PointerEvent) => void;
-    graceMs?: number;
+    closeDelay?: number;
 }
 ```
 
@@ -2013,7 +2012,7 @@ export interface UseSafeAreaOptions {
 
 ```ts
 export interface UseTypeaheadOptions {
-    idleMs?: number;
+    resetDelay?: number;
 }
 ```
 
