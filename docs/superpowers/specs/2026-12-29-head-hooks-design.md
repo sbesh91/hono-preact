@@ -27,6 +27,7 @@ Links and scripts are not ranked. Each `useLink` call owns one tag.
 
 - **Title.** The fallback is `renderPage`'s `defaultTitle`, or the Layout's own `<title>`. When a page sets a title, the server adds the fallback to the tag: `<title data-hp-default="My App">Movies</title>`. With no page title, the `<title>` text already is the fallback, and the browser records it in the same attribute before its first change.
 - **Language.** Works the same way, with `data-hp-default-lang` on `<html>` holding the Layout's own `lang`. If the Layout has none, the `lang` attribute is removed.
+- **Layout values.** `src/Layout.tsx` renders on the server only, so the document carries what its hooks set, as JSON in `<script type="application/json" data-hp-head>`. In both places these values rank below every call inside `<Routes>` and above the fallbacks here. A link set there is not marked, so no page adopts or removes it.
 - **Template.** A template applies only to a title set by `useTitle`. The fallback title is shown as written, on both sides.
 
 ## Tags the hooks own

@@ -17,16 +17,24 @@ export default function Movie({ movie }: { movie: { title: string } }) {
 }
 ```
 
-Set a site-wide title template once in a layout, and page titles slot into it:
+Set a site-wide title template once in `src/Layout.tsx`, and page titles slot into it:
 
 ```tsx
-// src/pages/layout.tsx
-import { useTitleTemplate, useLang } from 'hono-preact';
+// src/Layout.tsx
+import { ClientScript, Head, useLang, useTitleTemplate } from 'hono-preact';
 
 export default function Layout({ children }) {
   useTitleTemplate('%s | My App');
   useLang('en');
-  return <>{children}</>;
+  return (
+    <html>
+      <Head defaultTitle="My App" />
+      <body>
+        <main id="app">{children}</main>
+        <ClientScript />
+      </body>
+    </html>
+  );
 }
 ```
 
@@ -51,6 +59,15 @@ useLink({ rel: 'canonical', href: 'https://example.com/movies' });
 ## Tags on every page
 
 Put a tag that never changes in `<Head>` in `src/Layout.tsx`: icons, a web app manifest, [speculation rules](/docs/link-prefetch), an inline theme script. The root layout renders only on the server, so these tags add nothing to the client bundle.
+
+## Values for the whole app
+
+Call `useTitleTemplate`, `useLang` and `useMeta` in `src/Layout.tsx` to set a value for every page. Any [route layout](/docs/layouts) or page can override it, and the value returns when that page unmounts.
+
+`src/Layout.tsx` renders only on the server, once per page load, so its values stay the same while the user navigates. Put these in a route layout instead, which also runs in the browser:
+
+- A value that depends on the current URL or on state that changes, such as `og:url`.
+- `useScript`, which does nothing in `src/Layout.tsx`. To load a script on every page from there, render a `<script>` tag in `<Head>`.
 
 ## Links in the response header
 

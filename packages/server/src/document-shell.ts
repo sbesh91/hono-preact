@@ -127,7 +127,7 @@ export function assembleDocument(opts: {
     globalStyleSheets = [],
     channels,
   } = opts;
-  const { title, lang, metas = [], links = [] } = head;
+  const { title, lang, metas = [], links = [], layout: layoutHead } = head;
 
   // Resolve the document's single title: the collected title when a page
   // set one (useTitle/useTitleTemplate), else the caller's defaultTitle. Only
@@ -157,7 +157,10 @@ export function assembleDocument(opts: {
       ? `<title${titleAttrs}>${escapeHtml(titleSource)}</title>`
       : '',
     ...metas.map((m) => `<meta ${toAttrs({ ...m, 'data-hp-head': '' })} />`),
-    ...links.map((l) => `<link ${toAttrs({ ...l, 'data-hp-head': '' })} />`),
+    ...links.map((l) => `<link ${toAttrs(l)} />`),
+    layoutHead
+      ? `<script type="application/json" data-hp-head>${serializeForScript(layoutHead)}</script>`
+      : '',
   ].filter(Boolean);
 
   // Preload hints go first (earliest discovery) and reuse toAttrs so their href
