@@ -597,35 +597,41 @@ export const serverLoaders = {
 
 `LoaderFn<T>` is the single-value form with no `location`, and its generics mirror the `LoaderRef<T>` you get back. The second one is the streaming discriminant: `LoaderFn<T, true>` is an `async function*` yielding `T`. The third supplies path params for a function that reads `ctx.location`, as in `LoaderFn<Movie, false, RouteParams<'/movies/:id'>>`; pass it only when you need it, since a `LoaderFn` without it asks less of its context and works with every route.
 
-## Search-param dependencies (`cacheKeyParams`)
+## Search params and refetching
 
-By default, a loader's cache key includes only the path and path params. Declare search-param dependencies per loader with the `cacheKeyParams` option:
+A loader runs again when the path changes, and when a search param it read changes. The framework records the reads on the server, so there is nothing to declare:
 
 ```ts
 const route = serverRoute('/movies/:id');
 
 export const serverLoaders = {
-  // path-only cache key (default); never refetches on search-param changes
+  // reads no search param: a query change never refetches it
   summary: route.loader(async ({ location }) =>
     getMovie(location.pathParams.id)
   ),
 
-  // refetches when ?genre changes, but not on other params
-  similar: route.loader(
-    async ({ location }) =>
-      fetchSimilar(location.pathParams.id, location.searchParams.genre),
-    { cacheKeyParams: ['genre'] }
+  // refetches when ?genre changes, and for no other param
+  similar: route.loader(async ({ location }) =>
+    fetchSimilar(location.pathParams.id, location.searchParams.genre)
   ),
 
-  // refetches on any search-param change; for search/filter pages
-  results: route.loader(
-    async ({ location }) => searchMovies(location.searchParams),
-    { cacheKeyParams: '*' }
+  // refetches when any param changes, because a spread reads them all
+  results: route.loader(async ({ location }) =>
+    searchMovies({ ...location.searchParams })
   ),
 };
 ```
 
-The RPC request always sends the full location to the server; `cacheKeyParams` only narrows the client-side cache key.
+The loader cache follows the same rule, so `?genre=drama&tab=cast` finds what `?genre=drama` stored.
+
+What counts as a read:
+
+- **Any read of `location.searchParams`** in the loader, in the middleware that runs for it, or by its `searchSchema`. Reading a param that is not in the URL counts, so adding it refetches.
+- **Listing the params** (a spread, `Object.keys`, `JSON.stringify`) counts as reading all of them. So do schemas that reject unknown keys, such as Zod's `z.strictObject`.
+- **The latest run decides.** A loader that reads `page` only when `tab` is `list` depends on `page` only then. When a [streaming loader](#streaming-loaders) reads a param partway through, it depends on it from that point.
+- **`ctx.c.req` is not tracked.** Read the query through `location.searchParams`; the browser cannot tell that `ctx.c.req.query('genre')` was used.
+
+`structuredClone(location.searchParams)` throws, because the object records its reads. Copy it with a spread.
 
 ## Cross-page invalidation
 
@@ -698,12 +704,11 @@ Because every value crosses this boundary as JSON, the client receives the _seri
 
 Pass a second argument to `.loader` to configure a loader:
 
-| Option           | Type               | Default | Description                                                              |
-| ---------------- | ------------------ | ------- | ------------------------------------------------------------------------ |
-| `cacheKeyParams` | `string[] \| '*'`  | `[]`    | Search params that change the cache key; `'*'` means any. Needs a route. |
-| `use`            | `LoaderUse`        | none    | Per-loader middleware, `timeout`, and stream observers.                  |
-| `paramsSchema`   | `StandardSchemaV1` | none    | Needs a route. Validates and coerces `pathParams`. Fails with 404.       |
-| `searchSchema`   | `StandardSchemaV1` | none    | Needs a route. Validates and coerces `searchParams`. Fails with 400.     |
+| Option         | Type               | Default | Description                                                          |
+| -------------- | ------------------ | ------- | -------------------------------------------------------------------- |
+| `use`          | `LoaderUse`        | none    | Per-loader middleware, `timeout`, and stream observers.              |
+| `paramsSchema` | `StandardSchemaV1` | none    | Needs a route. Validates and coerces `pathParams`. Fails with 404.   |
+| `searchSchema` | `StandardSchemaV1` | none    | Needs a route. Validates and coerces `searchParams`. Fails with 400. |
 
 Most options have a dedicated section above; this table is the at-a-glance summary.
 

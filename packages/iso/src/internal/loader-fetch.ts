@@ -1,3 +1,9 @@
+import {
+  decodeSearchReads,
+  SEARCH_READS_EVENT,
+  SEARCH_READS_HEADER,
+  type SearchReads,
+} from './search-reads.js';
 import { readSSE } from './sse-decoder.js';
 import { TimeoutError } from '../action.js';
 import { LOADERS_RPC_PATH } from './contract.js';
@@ -52,7 +58,8 @@ export function fetchLoaderData<T>(
   loaderName: string,
   location: SerializedLocation,
   signal: AbortSignal,
-  onStream: () => void = () => {}
+  onStream: () => void = () => {},
+  onReads: (reads: SearchReads) => void = () => {}
 ): LoaderFetchHandle<T> {
   // Populated only when the response is SSE and its first chunk has been read.
   // `subscribe` pumps off this iterator; null means a non-streaming response
@@ -71,6 +78,7 @@ export function fetchLoaderData<T>(
     // denied or errored round-trip still updates the store. A 401 is exactly
     // the response that should clear a stale session hint.
     applyChannelHeaders(res.headers);
+    onReads(decodeSearchReads(res.headers.get(SEARCH_READS_HEADER)));
 
     if (!res.ok) throw await loaderHttpError(res);
     if (!isEventStream(res)) return readJsonResult<T>(res);
@@ -80,7 +88,7 @@ export function fetchLoaderData<T>(
     // SSE: read the first message event (await first chunk). Hand the iterator
     // to `subscribe` so later chunks pump on demand.
     const iter = readSSE(res.body);
-    const firstChunk = await readFirstChunk<T>(iter);
+    const firstChunk = await readFirstChunk<T>(iter, onReads);
     streamIter = iter;
     return firstChunk;
   })();
@@ -92,7 +100,13 @@ export function fetchLoaderData<T>(
     first.then(
       () => {
         if (stopped || streamIter === null) return;
-        void pumpStream<T>(streamIter, () => stopped, signal, callbacks);
+        void pumpStream<T>(
+          streamIter,
+          () => stopped,
+          signal,
+          callbacks,
+          onReads
+        );
       },
       () => {
         /* first rejected before any chunk: no stream to pump */
@@ -195,13 +209,14 @@ type LoaderStreamEvent<T> =
   | { kind: 'chunk'; value: T }
   | { kind: 'error'; error: Error }
   | { kind: 'malformed'; which: 'chunk' | 'error'; cause: unknown }
+  | { kind: 'reads'; reads: SearchReads }
   | { kind: 'ignore' };
 
 /**
  * Classify one SSE event from the loader RPC stream. Single source of truth for
- * the wire protocol (message = chunk, error = named Error) and the JSON
- * parsing. Callers decide disposition (resolve/throw on the first chunk vs. fire
- * callbacks while pumping) and how to surface a malformed event.
+ * the wire protocol (message = chunk, error = named Error, search = reads) and
+ * the JSON parsing. Callers decide disposition (resolve/throw on the first chunk
+ * vs. fire callbacks while pumping) and how to surface a malformed event.
  */
 function classifyLoaderEvent<T>(ev: SSEMessage): LoaderStreamEvent<T> {
   if (ev.event === 'message') {
@@ -233,6 +248,9 @@ function classifyLoaderEvent<T>(ev: SSEMessage): LoaderStreamEvent<T> {
       return { kind: 'malformed', which: 'error', cause };
     }
   }
+  if (ev.event === SEARCH_READS_EVENT) {
+    return { kind: 'reads', reads: decodeSearchReads(ev.data) };
+  }
   return { kind: 'ignore' };
 }
 
@@ -241,7 +259,10 @@ function classifyLoaderEvent<T>(ev: SSEMessage): LoaderStreamEvent<T> {
  * An `error` event before the first message rejects with that error. Other event
  * types are ignored.
  */
-async function readFirstChunk<T>(iter: AsyncGenerator<SSEMessage>): Promise<T> {
+async function readFirstChunk<T>(
+  iter: AsyncGenerator<SSEMessage>,
+  onReads: (reads: SearchReads) => void
+): Promise<T> {
   while (true) {
     const step = await iter.next();
     if (step.done) {
@@ -260,6 +281,9 @@ async function readFirstChunk<T>(iter: AsyncGenerator<SSEMessage>): Promise<T> {
           throw new Error('Malformed first chunk in streaming loader');
         }
         throw new Error('Malformed error event in streaming loader');
+      case 'reads':
+        onReads(event.reads);
+        break;
       case 'ignore':
         break;
     }
@@ -275,12 +299,14 @@ async function pumpStream<T>(
   iter: AsyncGenerator<SSEMessage>,
   isStopped: () => boolean,
   signal: AbortSignal,
-  callbacks: LoaderFetchCallbacks<T>
+  callbacks: LoaderFetchCallbacks<T>,
+  onReads: (reads: SearchReads) => void
 ): Promise<void> {
   try {
     while (true) {
       if (isStopped()) return;
       const step = await iter.next();
+      if (signal.aborted) return;
       if (step.done) {
         callbacks.onEnd();
         return;
@@ -302,6 +328,9 @@ async function pumpStream<T>(
           if (event.which === 'chunk') break;
           callbacks.onError(new Error('Streamed error'));
           return;
+        case 'reads':
+          onReads(event.reads);
+          break;
         case 'ignore':
           break;
       }

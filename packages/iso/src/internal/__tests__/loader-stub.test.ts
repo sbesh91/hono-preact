@@ -21,7 +21,6 @@ describe('__$createLoaderStub_hpiso', () => {
     expect(typeof stub.invalidate).toBe('function');
     expect(typeof stub.View).toBe('function');
     expect(stub.Boundary).toBeDefined();
-    expect(toInternalLoaderRef(stub).cacheKeyParams).toEqual([]);
   });
 
   it('two stubs with the same key share __id (and thus cache)', () => {
@@ -34,31 +33,5 @@ describe('__$createLoaderStub_hpiso', () => {
       __loaderName: 'foo',
     });
     expect(toInternalLoaderRef(a).__id).toBe(toInternalLoaderRef(b).__id);
-  });
-
-  it('passes cacheKeyParams array through to the LoaderRef', () => {
-    const stub = __$createLoaderStub_hpiso({
-      __moduleKey: 'pages/movie',
-      __loaderName: 'summary',
-      cacheKeyParams: ['genre'],
-    });
-    expect(toInternalLoaderRef(stub).cacheKeyParams).toEqual(['genre']);
-  });
-
-  it('passes cacheKeyParams wildcard through to the LoaderRef', () => {
-    const stub = __$createLoaderStub_hpiso({
-      __moduleKey: 'pages/movie',
-      __loaderName: 'cast',
-      cacheKeyParams: '*',
-    });
-    expect(toInternalLoaderRef(stub).cacheKeyParams).toBe('*');
-  });
-
-  it('defaults cacheKeyParams to [] when not provided', () => {
-    const stub = __$createLoaderStub_hpiso({
-      __moduleKey: 'pages/movie',
-      __loaderName: 'info',
-    });
-    expect(toInternalLoaderRef(stub).cacheKeyParams).toEqual([]);
   });
 });

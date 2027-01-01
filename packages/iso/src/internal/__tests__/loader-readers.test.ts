@@ -15,11 +15,12 @@ import {
   type LoaderPhaseOps,
 } from '../loader-readers.js';
 
-const LOC = {
-  path: '/',
+const at = (path: string): RouteLocation => ({
+  path,
   pathParams: {},
   searchParams: {},
-} as unknown as RouteLocation;
+});
+const LOC = at('/');
 
 /** A recording stand-in for the loader's write surface. */
 function spyOps<T>(): LoaderPhaseOps<T> & { readonly log: string[] } {
@@ -68,8 +69,7 @@ describe('buildLoaderReader: mode dispatch', () => {
       session,
       ops,
       loaderRef: ref,
-      location: LOC,
-      locKey: 'k',
+      location: at('/k'),
       id: 'L1',
       mode: { kind: 'value' },
     });
@@ -91,8 +91,7 @@ describe('buildLoaderReader: mode dispatch', () => {
       session,
       ops: spyOps<number>(),
       loaderRef: makeLoaderRef<number>(async () => 1, { __moduleKey: 'm' }),
-      location: LOC,
-      locKey: 'k',
+      location: at('/k'),
       id: 'LT',
       mode: { kind: 'value' },
     });
@@ -114,15 +113,14 @@ describe('buildLoaderReader: mode dispatch', () => {
       session,
       ops: spyOps<{ n: number }>(),
       loaderRef: ref,
-      location: LOC,
-      locKey: 'k2',
+      location: at('/k2'),
       id: 'L2',
       mode: { kind: 'value' },
     });
 
     expect(session.preloadConsumed).toBe(true);
     expect(session.sync).toEqual({ present: true, value: { n: 7 } });
-    expect(ref.cache.get('k2')).toEqual({ n: 7 });
+    expect(ref.cache.find(at('/k2'))?.value).toEqual({ n: 7 });
     expect(reader.read()).toEqual({ n: 7 });
     expect(fetchSpy).not.toHaveBeenCalled();
   });
@@ -139,8 +137,7 @@ describe('buildLoaderReader: mode dispatch', () => {
       session,
       ops: spyOps<null>(),
       loaderRef: ref,
-      location: LOC,
-      locKey: 'k3',
+      location: at('/k3'),
       id: 'L3',
       mode: { kind: 'value' },
     });
@@ -155,15 +152,14 @@ describe('buildLoaderReader: mode dispatch', () => {
     const ref = makeLoaderRef<{ n: number }>(async () => ({ n: 0 }), {
       __moduleKey: 'm',
     });
-    ref.cache.set({ n: 42 }, 'k4');
+    ref.cache.put({ n: 42 }, at('/k4'), '*');
     const session = createLoaderSession<{ n: number }>();
 
     const reader = buildLoaderReader({
       session,
       ops: spyOps<{ n: number }>(),
       loaderRef: ref,
-      location: LOC,
-      locKey: 'k4',
+      location: at('/k4'),
       id: 'L4',
       mode: { kind: 'value' },
     });
@@ -190,8 +186,7 @@ describe('buildLoaderReader: mode dispatch', () => {
       session,
       ops: spyOps<{ n: number }>(),
       loaderRef: ref,
-      location: LOC,
-      locKey: 'k5',
+      location: at('/k5'),
       id: 'L5',
       mode: { kind: 'value' },
     });
@@ -224,6 +219,7 @@ describe('buildLoaderReader: mode dispatch', () => {
     ops.open = (signal) =>
       runLoader(ref, LOC, signal, {
         onStream: () => {},
+        onReads: () => {},
         onChunk: () => {},
         onError: () => {},
         onEnd: () => {},
@@ -233,8 +229,7 @@ describe('buildLoaderReader: mode dispatch', () => {
       session,
       ops,
       loaderRef: ref,
-      location: LOC,
-      locKey: 'k5b',
+      location: at('/k5b'),
       id: 'L5b',
       mode: { kind: 'value' },
     });
@@ -259,8 +254,7 @@ describe('buildLoaderReader: mode dispatch', () => {
       session,
       ops,
       loaderRef: ref,
-      location: LOC,
-      locKey: 'k6',
+      location: at('/k6'),
       id: 'L6',
       mode: { kind: 'fold', initial: { n: 0 }, reduce: (_a, c) => c },
     });
@@ -287,8 +281,7 @@ describe('buildLoaderReader: mode dispatch', () => {
       session,
       ops: spyOps<{ n: number }>(),
       loaderRef: ref,
-      location: LOC,
-      locKey: 'k7',
+      location: at('/k7'),
       id: 'L7',
       mode: { kind: 'value' },
     });
@@ -309,15 +302,14 @@ describe('buildLoaderReader: mode dispatch', () => {
     const ref = makeLoaderRef<{ n: number }>(async () => ({ n: 0 }), {
       __moduleKey: 'm',
     });
-    ref.cache.set({ n: 1 }, 'k8'); // a stale cache entry for the same key
+    ref.cache.put({ n: 1 }, at('/k8'), '*'); // a stale cache entry for the same key
     const session = createLoaderSession<{ n: number }>();
 
     const reader = buildLoaderReader({
       session,
       ops: spyOps<{ n: number }>(),
       loaderRef: ref,
-      location: LOC,
-      locKey: 'k8',
+      location: at('/k8'),
       id: 'L8',
       mode: { kind: 'value' },
     });
@@ -327,7 +319,7 @@ describe('buildLoaderReader: mode dispatch', () => {
     // Preload-specific bookkeeping the cache reader does not do: the attribute
     // is marked consumed, and the stale cache entry is overwritten.
     expect(session.preloadConsumed).toBe(true);
-    expect(ref.cache.get('k8')).toEqual({ n: 99 });
+    expect(ref.cache.find(at('/k8'))?.value).toEqual({ n: 99 });
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 });
@@ -339,18 +331,18 @@ describe('buildLoaderReader: mode dispatch', () => {
 describe('selectReaderMode: the precedence table', () => {
   const ref = () =>
     makeLoaderRef<{ n: number }>(async () => ({ n: 0 }), { __moduleKey: 'm' });
-  // A distinct locKey per case: loaders share a cache, so a key reused across
+  // A distinct path per case: loaders share a cache, so a path reused across
   // cases leaks a previous case's entry into this one.
   const pick = (
     id: string,
     loaderRef: ReturnType<typeof ref>,
-    locKey: string,
+    path: string,
     mode: Parameters<typeof selectReaderMode>[0]['mode'] = { kind: 'value' }
   ) =>
     selectReaderMode<{ n: number }>({
       session: createLoaderSession<{ n: number }>(),
       loaderRef,
-      locKey,
+      location: at(path),
       id,
       mode,
     }).kind;
@@ -361,8 +353,8 @@ describe('selectReaderMode: the precedence table', () => {
       'data-loader-deny': JSON.stringify({ message: 'no' }),
     });
     const r = ref();
-    r.cache.set({ n: 2 }, 'p1');
-    expect(pick('P1', r, 'p1', { kind: 'value' })).toBe('bakedDeny');
+    r.cache.put({ n: 2 }, at('/p1'), '*');
+    expect(pick('P1', r, '/p1', { kind: 'value' })).toBe('bakedDeny');
   });
 
   const fold = { kind: 'fold', initial: 0, reduce: () => 0 } as const;
@@ -370,32 +362,32 @@ describe('selectReaderMode: the precedence table', () => {
   it('a stream anchor outranks a cache hit', () => {
     plantEnvelope('P2', { 'data-loader': 'stream' });
     const r = ref();
-    r.cache.set({ n: 2 }, 'p2');
-    expect(pick('P2', r, 'p2')).toBe('streamAnchor');
+    r.cache.put({ n: 2 }, at('/p2'), '*');
+    expect(pick('P2', r, '/p2')).toBe('streamAnchor');
   });
 
   it('a fold host skips a preload and a cache hit', () => {
     plantEnvelope('P2b', { 'data-loader': JSON.stringify({ n: 1 }) });
     const r = ref();
-    r.cache.set({ n: 2 }, 'p2b');
-    expect(pick('P2b', r, 'p2b', fold)).toBe('cold');
+    r.cache.put({ n: 2 }, at('/p2b'), '*');
+    expect(pick('P2b', r, '/p2b', fold)).toBe('cold');
   });
 
   it('preload outranks a cache hit', () => {
     plantEnvelope('P3', { 'data-loader': JSON.stringify({ n: 1 }) });
     const r = ref();
-    r.cache.set({ n: 2 }, 'p3');
-    expect(pick('P3', r, 'p3')).toBe('preload');
+    r.cache.put({ n: 2 }, at('/p3'), '*');
+    expect(pick('P3', r, '/p3')).toBe('preload');
   });
 
   it('cache outranks a cold fetch', () => {
     const r = ref();
-    r.cache.set({ n: 2 }, 'p4');
-    expect(pick('P4', r, 'p4')).toBe('cache');
+    r.cache.put({ n: 2 }, at('/p4'), '*');
+    expect(pick('P4', r, '/p4')).toBe('cache');
   });
 
   it('falls through to a cold fetch with nothing available', () => {
-    expect(pick('P5', ref(), 'p5')).toBe('cold');
+    expect(pick('P5', ref(), '/p5')).toBe('cold');
   });
 
   it('ignores the SSR envelope after the first render', () => {
@@ -409,7 +401,7 @@ describe('selectReaderMode: the precedence table', () => {
       selectReaderMode<{ n: number }>({
         session,
         loaderRef: ref(),
-        locKey: 'p6',
+        location: at('/p6'),
         id: 'P6',
         mode: { kind: 'value' },
       }).kind

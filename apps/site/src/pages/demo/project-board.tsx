@@ -22,7 +22,7 @@ const ProjectBoardPage: FunctionComponent = () => {
 
   // Keep the last good board on screen during a SAME-PROJECT reload instead of
   // flashing the full-page skeleton. A ?priority= change is a COLD keyed reload
-  // (the loader has no stale value across cache keys, so `data` is briefly
+  // (the loader has no stale value across queries, so `data` is briefly
   // undefined) even though we already have a board to show. A mutation reload is
   // `revalidating` and keeps `data`, so it never reaches here.
   //

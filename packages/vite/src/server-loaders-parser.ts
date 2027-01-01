@@ -1,17 +1,10 @@
-import type {
-  Program,
-  CallExpression,
-  Node,
-  ObjectExpression,
-} from '@babel/types';
+import type { Program, CallExpression, Node } from '@babel/types';
 
 export type ParsedLoaderEntry = {
   /** Loader name (the key in serverLoaders, e.g. "summary"). */
   name: string;
   /** The loader CallExpression node -- for AST-mutation consumers. */
   call: CallExpression;
-  /** The opts ObjectExpression if the call has an opts arg; otherwise null. */
-  optsArg: ObjectExpression | null;
   /** Whether the loader has a route: false when its binder is a zero-argument
    * `serverRoute()`. The client stub carries this so `LoaderHost` can refuse a
    * route-bound loader consumed with no resolvable location. A binder this file
@@ -108,13 +101,6 @@ export function parseServerLoaders(program: Program): ParsedLoaderEntry[] {
         const call = prop.value;
         if (!isLoaderCall(call)) continue;
 
-        // A loader takes (fn, opts?). The opts arg, when present, is the second
-        // argument; narrow it to an ObjectExpression (no cast: a `.type` check
-        // narrows the const binding).
-        const optsCandidate = call.arguments[1];
-        const optsArg =
-          optsCandidate?.type === 'ObjectExpression' ? optsCandidate : null;
-
         const binder =
           call.callee.type === 'MemberExpression' ? call.callee.object : null;
         const routeBound = !(
@@ -125,7 +111,6 @@ export function parseServerLoaders(program: Program): ParsedLoaderEntry[] {
         entries.push({
           name,
           call,
-          optsArg,
           routeBound,
         });
       }
@@ -133,37 +118,4 @@ export function parseServerLoaders(program: Program): ParsedLoaderEntry[] {
   }
 
   return entries;
-}
-
-/**
- * Read the `cacheKeyParams` option from a loader opts ObjectExpression
- * literal. Returns `string[]` for array literals of string literals, `'*'`
- * for the wildcard string literal, or undefined if not present or
- * unsupported shape.
- */
-export function readCacheKeyParamsOption(
-  opts: ObjectExpression
-): string[] | '*' | undefined {
-  for (const prop of opts.properties) {
-    if (
-      prop.type !== 'ObjectProperty' ||
-      prop.key.type !== 'Identifier' ||
-      prop.key.name !== 'cacheKeyParams'
-    )
-      continue;
-
-    const val = prop.value;
-    if (val.type === 'StringLiteral' && val.value === '*') {
-      return '*';
-    }
-    if (val.type === 'ArrayExpression') {
-      const items: string[] = [];
-      for (const el of val.elements) {
-        if (el?.type === 'StringLiteral') items.push(el.value);
-      }
-      if (items.length > 0) return items;
-    }
-  }
-
-  return undefined;
 }

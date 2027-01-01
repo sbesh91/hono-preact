@@ -25,8 +25,8 @@ import { recordServerDeny } from './server-deny-registry.js';
 import { useLoaderRunner } from './use-loader-runner.js';
 import type { LoaderMode } from './loader-mode.js';
 import { STREAM } from './stream-result.js';
+import type { SearchReads } from './search-reads.js';
 import { createCollectSignals } from './loader-signal.js';
-export { serializeLocationForCache } from './cache-key.js';
 
 // What `useData(initial, reduce)` reads during a server render: `connecting`
 // with an empty log, since the browser opens the stream. Nothing writes to its
@@ -75,7 +75,8 @@ export function renderDenyFallback(
     | ((err: Error, reset: () => void) => ComponentChildren),
   error: Error,
   reset: () => void,
-  message: string
+  message: string,
+  reads?: SearchReads
 ): ComponentChildren {
   const rendered =
     typeof errorFallback === 'function'
@@ -83,7 +84,7 @@ export function renderDenyFallback(
       : errorFallback;
   const timeoutMs = error instanceof TimeoutError ? error.timeoutMs : undefined;
   return (
-    <Envelope anchor={{ kind: 'deny', message, timeoutMs }}>
+    <Envelope anchor={{ kind: 'deny', message, timeoutMs, reads }}>
       {rendered}
     </Envelope>
   );
@@ -91,12 +92,15 @@ export function renderDenyFallback(
 
 function DataReader<T>({
   loaderId,
+  reads,
   reader,
   mode,
   errorFallback,
   children,
 }: {
   loaderId: symbol;
+  /** What the settled loader read. Called once `reader` has settled. */
+  reads: () => SearchReads;
   reader: { read: () => T | typeof STREAM };
   /** How the host consumes this loader: see `LoaderHostProps.mode`. */
   mode: LoaderMode;
@@ -132,7 +136,13 @@ function DataReader<T>({
       : new Error(e.message);
     // On the server there is no client runner to reset; the real reload is
     // wired on hydration. A noop keeps the (error, reset) signature.
-    return renderDenyFallback(errorFallback, error, NOOP_RESET, error.message);
+    return renderDenyFallback(
+      errorFallback,
+      error,
+      NOOP_RESET,
+      error.message,
+      reads()
+    );
   }
   // What the client's first render shows: `connecting` for a stream, which the
   // browser opens on mount, and for a fold host, which renders only what its own
@@ -146,7 +156,7 @@ function DataReader<T>({
       ? { kind: 'stream' }
       : mode.kind === 'fold'
         ? { kind: 'none' }
-        : { kind: 'data', value: raw };
+        : { kind: 'data', value: raw, reads: reads() };
   // The server provides the SAME signal-valued channel the client does. The
   // state is settled by the time this renders and never changes again, but the
   // channel's shape is not allowed to differ by environment: a consumer that
@@ -208,8 +218,7 @@ export function LoaderHost<T>({
     );
   }
   // Route-independent loader: run with the shared empty location (the runner
-  // tolerates empty pathParams/searchParams; the cache key becomes module::name
-  // only).
+  // tolerates empty pathParams/searchParams).
   const location: RouteLocation = resolved ?? EMPTY_LOCATION;
 
   // CLIENT: state-based rendering. The runner exposes `data`/`loading` directly,
@@ -228,6 +237,7 @@ export function LoaderHost<T>({
     reloading,
     reload,
     reader,
+    reads,
     collect: collectSignals,
   } = useLoaderRunner<T>(loaderRef, location, id, mode);
 
@@ -308,6 +318,7 @@ export function LoaderHost<T>({
   ) : (
     <DataReader
       loaderId={loaderRef.__id}
+      reads={reads}
       reader={reader}
       mode={mode}
       errorFallback={errorFallback}

@@ -40,7 +40,7 @@ describe('moduleKeyPlugin: serverLoaders walking', () => {
       const route = serverRoute('/movies/:id');
       export const serverLoaders = {
         summary: route.loader(async () => ({})),
-        cast: route.loader(async function* () { yield {}; }, { cacheKeyParams: ['q'] }),
+        cast: route.loader(async function* () { yield {}; }, { use: [guard] }),
       };
     `;
     const out = transform(code, '/Users/me/repo/src/pages/movie.server.ts');
@@ -52,7 +52,7 @@ describe('moduleKeyPlugin: serverLoaders walking', () => {
     expect(out).toContain(
       '__moduleKey: "src/pages/movie", __loaderName: "cast"'
     );
-    expect(out).toContain("cacheKeyParams: ['q']");
+    expect(out).toContain('use: [guard]');
   });
 
   it('serverRoute().loader: route id literal survives the transform (runtime sets __routeId)', () => {
@@ -125,7 +125,7 @@ describe('moduleKeyPlugin: serverLoaders walking', () => {
     const code = `
       import { serverRoute } from '@hono-preact/iso';
       export const serverLoaders = {
-        x: serverRoute().loader(async () => ({}), { cacheKeyParams: ['q'] }),
+        x: serverRoute().loader(async () => ({}), { use: [guard] }),
       };
     `;
     const out = transform(code, '/Users/me/repo/src/pages/foo.server.ts') ?? '';
@@ -135,6 +135,6 @@ describe('moduleKeyPlugin: serverLoaders walking', () => {
     // into the existing object literal.
     expect(out).toContain('__moduleKey: "src/pages/foo"');
     expect(out).toContain('__loaderName: "x"');
-    expect(out).toContain("cacheKeyParams: ['q']");
+    expect(out).toContain('use: [guard]');
   });
 });

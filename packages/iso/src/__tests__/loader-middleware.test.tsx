@@ -44,6 +44,7 @@ describe('loader middleware runs around the loader fn (SSR-inline path)', () => 
           new AbortController().signal,
           {
             onStream: () => {},
+            onReads: () => {},
             onChunk: () => {},
             onError: () => {},
             onEnd: () => {},
@@ -77,6 +78,7 @@ describe('loader middleware runs around the loader fn (SSR-inline path)', () => 
             new AbortController().signal,
             {
               onStream: () => {},
+              onReads: () => {},
               onChunk: () => {},
               onError: () => {},
               onEnd: () => {},

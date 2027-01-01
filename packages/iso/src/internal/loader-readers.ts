@@ -5,6 +5,7 @@ import { isBrowser } from '../is-browser.js';
 import {
   getPreloadedData,
   getPreloadedDeny,
+  getPreloadedReads,
   hasStreamAnchor,
 } from './preload.js';
 import wrapPromise from './wrap-promise.js';
@@ -17,6 +18,7 @@ import {
 } from './loader-session.js';
 import type { LoaderMode } from './loader-mode.js';
 import type { STREAM } from './stream-result.js';
+import type { SearchReads } from './search-reads.js';
 import { findPreResolvedLoader, type SettledLoader } from './pre-resolved.js';
 
 /**
@@ -51,8 +53,6 @@ export type BuildReaderArgs<T> = {
   ops: LoaderPhaseOps<T>;
   loaderRef: InternalLoaderRef<T, boolean>;
   location: RouteLocation;
-  /** Cache key for this location, already serialized by the caller. */
-  locKey: string;
   /** The `useId()` anchoring this loader's SSR envelope. */
   id: string;
   mode: LoaderMode;
@@ -67,9 +67,13 @@ export type BuildReaderArgs<T> = {
 export type ReaderMode<T> =
   | { kind: 'bakedDeny'; message: string; timeoutMs?: number }
   | { kind: 'streamAnchor' }
-  | { kind: 'preResolved'; settled: SettledLoader<T> }
+  | {
+      kind: 'preResolved';
+      settled: SettledLoader<T>;
+      reads: SearchReads;
+    }
   | { kind: 'preload'; preloaded: Extract<SyncValue<T>, { present: true }> }
-  | { kind: 'cache' }
+  | { kind: 'cache'; value: T; reads: SearchReads }
   | { kind: 'cold' };
 
 /**
@@ -88,8 +92,8 @@ export type ReaderMode<T> =
  * - **A fold host skips the cache and the preload**: it renders what its own
  *   subscription delivers, and both of those hold a single settled value.
  * - **The browser cache is read on every reader build**, not only the first: it
- *   carries its own `locKey`, so it cannot go stale the way the SSR handoff
- *   below can, and a hit revalidates in the background.
+ *   carries the location it was requested for, so it cannot go stale the way
+ *   the SSR handoff below can, and a hit revalidates in the background.
  * - **The SSR handoff is first-render only.** On a later client navigation the
  *   same `<section>` is still mounted carrying whatever the client `<Envelope>`
  *   re-wrote last render; re-reading it would adopt stale server state and skip
@@ -98,10 +102,10 @@ export type ReaderMode<T> =
 export function selectReaderMode<T>(
   args: Pick<
     BuildReaderArgs<T>,
-    'session' | 'loaderRef' | 'locKey' | 'id' | 'mode'
+    'session' | 'loaderRef' | 'location' | 'id' | 'mode'
   >
 ): ReaderMode<T> {
-  const { session, loaderRef, locKey, id, mode } = args;
+  const { session, loaderRef, location, id, mode } = args;
   const isFirstRender = session.reader === null;
 
   const bakedDeny =
@@ -122,8 +126,14 @@ export function selectReaderMode<T>(
     !isBrowser() &&
     (typeof import.meta.env === 'undefined' || import.meta.env.SSR)
   ) {
-    const settled = findPreResolvedLoader(loaderRef, locKey);
-    if (settled) return { kind: 'preResolved', settled };
+    const found = findPreResolvedLoader(loaderRef, location);
+    if (found) {
+      return {
+        kind: 'preResolved',
+        settled: found.settled,
+        reads: found.reads,
+      };
+    }
   }
 
   if (mode.kind === 'fold') return { kind: 'cold' };
@@ -133,9 +143,8 @@ export function selectReaderMode<T>(
     : { present: false };
   if (preloaded.present) return { kind: 'preload', preloaded };
 
-  if (isBrowser() && loaderRef.cache.has(locKey)) {
-    return { kind: 'cache' };
-  }
+  const hit = loaderRef.cache.find(location);
+  if (hit) return { kind: 'cache', value: hit.value, reads: hit.reads };
 
   return { kind: 'cold' };
 }
@@ -162,6 +171,7 @@ function buildDenyReader<T>(
   ctx.session.denyConsumed = true;
   ctx.session.bakedDeny =
     timeoutMs === undefined ? new Error(message) : new TimeoutError(timeoutMs);
+  ctx.session.reads = getPreloadedReads(ctx.id);
   return { read: () => undefined as unknown as T };
 }
 
@@ -189,13 +199,14 @@ function buildPreloadReader<T>(
   ctx: ReaderCtx<T>,
   preloaded: Extract<SyncValue<T>, { present: true }>
 ): { read: () => T } {
-  const { session, loaderRef, locKey } = ctx;
+  const { session, loaderRef, location, id } = ctx;
   // Record that we consumed the SSR preload payload so the runner's effect can
   // clear the DOM attribute AFTER commit instead of mutating the DOM during
   // render. A PRESENT preload value of `null` / `undefined` is adopted exactly
   // like any other (no `!== null` refetch).
   session.preloadConsumed = true;
-  loaderRef.cache.set(preloaded.value, locKey);
+  session.reads = getPreloadedReads(id);
+  loaderRef.cache.put(preloaded.value, location, session.reads);
   // Synchronously available (non-throwing): carry it structurally.
   session.sync = preloaded;
   return { read: () => preloaded.value };
@@ -207,16 +218,18 @@ function buildPreloadReader<T>(
  * cache never expires an entry, so a hit that did not revalidate would be
  * served stale for the life of the page.
  */
-function buildCacheReader<T>(ctx: ReaderCtx<T>): { read: () => T } {
-  const { session } = ctx;
-  const cached = ctx.loaderRef.cache.get(ctx.locKey)!;
+function buildCacheReader<T>(
+  { session }: ReaderCtx<T>,
+  { value, reads }: { value: T; reads: SearchReads }
+): { read: () => T } {
+  session.reads = reads;
   // A fetch for the location this reader replaces must not land on this one.
   session.abort?.abort();
   abandonReload(session);
   // Synchronously available (non-throwing): carry it structurally.
-  session.sync = { present: true, value: cached };
+  session.sync = { present: true, value };
   session.revalidateOnCommit = true;
-  return { read: () => cached };
+  return { read: () => value };
 }
 
 /**
@@ -271,11 +284,12 @@ export function buildLoaderReader<T>(args: BuildReaderArgs<T>): {
       ctx.session.preloadConsumed = true;
       return buildColdFetchReader(ctx);
     case 'preResolved':
+      ctx.session.reads = selected.reads;
       return buildPreResolvedReader(selected.settled);
     case 'preload':
       return buildPreloadReader(ctx, selected.preloaded);
     case 'cache':
-      return buildCacheReader(ctx);
+      return buildCacheReader(ctx, selected);
     case 'cold':
       return buildColdFetchReader(ctx);
     default: {

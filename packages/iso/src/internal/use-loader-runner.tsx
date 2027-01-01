@@ -12,9 +12,8 @@ import { createLoaderSession, type LoaderSession } from './loader-session.js';
 import { buildLoaderReader, type LoaderPhaseOps } from './loader-readers.js';
 import { runReload, requestReload } from './loader-reload.js';
 import { runLoader } from './loader-runner.js';
-import { serializeLocationForCache } from './cache-key.js';
+import { sameForReads, type SearchReads } from './search-reads.js';
 import { STREAM } from './stream-result.js';
-import { isBrowser } from '../is-browser.js';
 import type { LoaderMode } from './loader-mode.js';
 import type {
   LoaderPhase,
@@ -159,6 +158,8 @@ export type LoaderRunnerState<T> = {
    * on `LoaderStreamContext`. `undefined` for a fold host.
    */
   collect?: CollectView;
+  /** What the settled value was computed from, for the SSR payload. */
+  reads: () => SearchReads;
 };
 
 export function useLoaderRunner<T>(
@@ -274,6 +275,20 @@ export function useLoaderRunner<T>(
     [mode]
   );
 
+  const [, rerender] = useState(0);
+  // The response says what its value was computed from. If the page has since
+  // moved in a way that matters, drop it: the render this asks for refetches.
+  const landed =
+    (requested: RouteLocation, signal: AbortSignal) => (reads: SearchReads) => {
+      if (signal.aborted) return;
+      session.at = requested;
+      session.reads = reads;
+      if (!sameForReads(reads, requested, locationRef.current)) {
+        session.abort?.abort();
+        rerender((n) => n + 1);
+      }
+    };
+
   const applyFold = useCallback(
     (chunk: unknown) => {
       if (mode.kind !== 'fold') return;
@@ -292,7 +307,9 @@ export function useLoaderRunner<T>(
   const openFold = useCallback(
     async (signal: AbortSignal) => {
       if (mode.kind === 'fold') session.acc = mode.initial;
-      const first = await runLoader<T>(loaderRef, locationRef.current, signal, {
+      const requested = locationRef.current;
+      const first = await runLoader<T>(loaderRef, requested, signal, {
+        onReads: landed(requested, signal),
         onStream: () => {},
         onChunk: applyFold,
         onError: (err) => setError(err),
@@ -317,6 +334,7 @@ export function useLoaderRunner<T>(
       let streams = false;
       const requested = locationRef.current;
       const first = await runLoader<T>(loaderRef, requested, signal, {
+        onReads: landed(requested, signal),
         onStream: () => {
           streams = true;
           session.stream = true;
@@ -331,12 +349,7 @@ export function useLoaderRunner<T>(
       } else if (first !== STREAM) {
         session.stream = false;
         setStreaming(false);
-        if (isBrowser()) {
-          loaderRef.cache.set(
-            first,
-            serializeLocationForCache(requested, loaderRef.cacheKeyParams)
-          );
-        }
+        loaderRef.cache.put(first, requested, session.reads);
         setPhase({ tag: 'success', value: first });
       }
       return first;
@@ -365,22 +378,23 @@ export function useLoaderRunner<T>(
   // into Suspense, unmounting the children and wiping any optimistic UI
   // state below.
   //
-  // The location key includes path AND searchParams so /movies?genre=action →
-  // /movies?genre=drama refetches even though preact-iso doesn't remount on
-  // querystring changes.
-  const locKey = serializeLocationForCache(location, loaderRef.cacheKeyParams);
+  // The comparison covers the search params the loader read, so for one that
+  // reads `genre`, /movies?genre=action → /movies?genre=drama refetches even
+  // though preact-iso doesn't remount on querystring changes.
+  //
   // Seed once, to the first render's values, so neither reads as "changed" on
-  // the first render (this reproduces the previous `useRef(locKey)` init).
+  // the first render.
   if (session.loaderId === null) {
-    session.locKey = locKey;
+    session.at = location;
     session.loaderId = loaderRef.__id;
   }
 
-  const locationChanged = session.locKey !== locKey;
+  const locationChanged = !sameForReads(session.reads, session.at, location);
   const loaderChanged = session.loaderId !== loaderRef.__id;
 
   if (session.reader === null || locationChanged || loaderChanged) {
-    session.locKey = locKey;
+    session.at = location;
+    session.reads = '*';
     session.loaderId = loaderRef.__id;
     if (locationChanged || loaderChanged) {
       setPhase({ tag: 'loading' });
@@ -406,7 +420,6 @@ export function useLoaderRunner<T>(
       ops,
       loaderRef,
       location,
-      locKey,
       id,
       mode,
     });
@@ -458,6 +471,7 @@ export function useLoaderRunner<T>(
     // Non-null here: every branch above assigns `session.reader` before
     // this point.
     reader: session.reader,
+    reads: () => session.reads,
     collect: collectRef.current ?? undefined,
   };
 }

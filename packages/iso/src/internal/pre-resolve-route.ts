@@ -2,7 +2,7 @@ import type { Context } from 'hono';
 import { loadingRoutes, type RoutesManifest } from '../define-routes.js';
 import type { InternalLoaderRef } from '../define-loader.js';
 import { isInternalLoaderRef } from './loader-ref.js';
-import { serializeLocationForCache } from './cache-key.js';
+import type { SearchReads } from './search-reads.js';
 import { runLoaderServer } from './loader-runner-server.js';
 import { startChain } from './page-middleware-host.js';
 import { matchRouteBranch, type MatchedNode } from './route-match.js';
@@ -10,6 +10,7 @@ import {
   writePreResolved,
   type PreResolved,
   type SettledGuard,
+  type SettledLoader,
 } from './pre-resolved.js';
 
 function declaredLoaders(mod: unknown): InternalLoaderRef<unknown, boolean>[] {
@@ -85,28 +86,23 @@ export async function preResolveRoute(args: {
       const loaders = declaredLoaders(await node.server());
       await Promise.all(
         loaders.map(async (loader) => {
-          const locKey = serializeLocationForCache(
-            node.loaderLocation,
-            loader.cacheKeyParams
+          const location = node.loaderLocation;
+          let reads: SearchReads = '*';
+          const settled = await runLoaderServer(
+            loader,
+            location,
+            signal,
+            (read) => {
+              reads = read;
+            }
+          ).then(
+            (value): SettledLoader<unknown> => ({ kind: 'value', value }),
+            (error: unknown): SettledLoader<unknown> => ({
+              kind: 'error',
+              error,
+            })
           );
-          try {
-            const value = await runLoaderServer(
-              loader,
-              node.loaderLocation,
-              signal
-            );
-            record.loaders.push({
-              loader,
-              locKey,
-              settled: { kind: 'value', value },
-            });
-          } catch (error) {
-            record.loaders.push({
-              loader,
-              locKey,
-              settled: { kind: 'error', error },
-            });
-          }
+          record.loaders.push({ loader, location, reads, settled });
         })
       );
     })

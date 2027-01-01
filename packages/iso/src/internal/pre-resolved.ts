@@ -4,6 +4,7 @@ import type { RoutesManifest } from '../define-routes.js';
 import type { Outcome } from '../outcomes.js';
 import type { UseEntry } from './use-entry.js';
 import { getRequestStore } from '../cache.js';
+import { sameForReads, type SearchReads } from './search-reads.js';
 import type { STREAM } from './stream-result.js';
 import {
   globalRequestSlotKey,
@@ -43,7 +44,8 @@ type LoaderEntry<T = unknown> = {
   // invariant in its value type, and a typed field would stop an entry for
   // one loader from sitting in a list of entries for all of them.
   loader: object;
-  locKey: string;
+  location: RouteLocation;
+  reads: SearchReads;
   settled: SettledLoader<T>;
 };
 
@@ -114,16 +116,16 @@ export function findPreResolvedGuard(
 }
 
 /**
- * The settled result for a loader at a location. `locKey` is the loader's
- * cache key for that location, the same identity its client cache uses.
+ * The settled result for a loader at exactly this location, and what it read.
  */
 export function findPreResolvedLoader<T>(
   loader: LoaderRef<T, boolean>,
-  locKey: string
-): SettledLoader<T> | undefined {
+  location: RouteLocation
+): LoaderEntry<T> | undefined {
   // The record holds loaders of every value type. An entry for this very
   // loader holds this loader's value type, which the predicate states.
   return readRequestSlot(KEY)?.loaders.find(
-    (l): l is LoaderEntry<T> => l.loader === loader && l.locKey === locKey
-  )?.settled;
+    (l): l is LoaderEntry<T> =>
+      l.loader === loader && sameForReads('*', l.location, location)
+  );
 }

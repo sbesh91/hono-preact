@@ -11,6 +11,10 @@ import {
   fanError,
   fanAbort,
   CHANNEL_HEADER,
+  encodeSearchReads,
+  SEARCH_READS_EVENT,
+  SEARCH_READS_HEADER,
+  type SearchReadTracker,
 } from '@hono-preact/iso/internal';
 import { maskStreamError } from './stream-error.js';
 
@@ -30,6 +34,11 @@ export type SseResponseOptions = {
    * generator-sourced responses; ignored for `ReadableStream` sources.
    */
   emitResult?: boolean;
+  /**
+   * Which search params the source has read. The headers carry them, and a
+   * `search` frame updates them when the source reads another one later.
+   */
+  reads?: SearchReadTracker;
   /**
    * Stream observers harvested from the loader/action's `use` array (the
    * non-middleware partition). Hooks are isolated: a throwing observer
@@ -127,11 +136,21 @@ function buildSseResponse(
     dev = false,
     channelHeader,
     outcomeBody,
+    reads,
   } = options;
+  let sentReads = reads && encodeSearchReads(reads.reads);
   const obs = observers ?? [];
   let chunks = 0;
   let started = false;
   let finished = false;
+
+  // Sent before the chunk, or the error, they led to.
+  function* newReads(): Generator<SSEFrame, void, unknown> {
+    const now = reads && encodeSearchReads(reads.reads);
+    if (now === undefined || now === sentReads) return;
+    sentReads = now;
+    yield { event: SEARCH_READS_EVENT, data: now };
+  }
 
   async function* framePump(): AsyncGenerator<SSEFrame, void, unknown> {
     if (obs.length > 0 && observerCtx) {
@@ -141,6 +160,7 @@ function buildSseResponse(
     try {
       while (true) {
         const step = await source.next();
+        yield* newReads();
         if (step.done) {
           if (emitResult && step.value !== undefined) {
             yield { event: 'result', data: JSON.stringify(step.value) };
@@ -162,6 +182,7 @@ function buildSseResponse(
       if (started && observerCtx) {
         fanError(obs, observerCtx, err, { chunks });
       }
+      yield* newReads();
       yield { event: 'error', data: encodeErrorPayload(err, dev, outcomeBody) };
       finished = true;
     }
@@ -193,6 +214,7 @@ function buildSseResponse(
     headers: {
       'content-type': 'text/event-stream',
       'cache-control': 'no-cache',
+      ...(sentReads !== undefined ? { [SEARCH_READS_HEADER]: sentReads } : {}),
       ...(channelHeader !== undefined
         ? { [CHANNEL_HEADER]: channelHeader }
         : {}),

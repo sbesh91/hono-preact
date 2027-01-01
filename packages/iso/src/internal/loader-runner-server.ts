@@ -12,6 +12,9 @@ import { partitionUse } from './use-partitioner.js';
 import { coerceLoaderLocation, type LooseLoaderFn } from './loader-schema.js';
 import { callerFor } from '../server-caller.js';
 import { isAsyncGenerator } from './async-generator.js';
+import { withDocumentReads } from './document-search-reads.js';
+import { SearchReadTracker } from './search-read-tracker.js';
+import type { SearchReads } from './search-reads.js';
 import { STREAM } from './stream-result.js';
 import type { LoaderRunCallbacks } from './loader-runner.js';
 
@@ -24,8 +27,33 @@ import type { LoaderRunCallbacks } from './loader-runner.js';
  * A loader that returns a generator or a `ReadableStream` resolves to `STREAM`
  * without producing a value. With `callbacks` (a component test, where there is
  * no server to stream from) a generator is read in place.
+ *
+ * `onReads` gets the search params the value, or the failure, depends on.
  */
 export async function runLoaderServer<T>(
+  loaderRef: InternalLoaderRef<T, boolean>,
+  location: RouteLocation,
+  requestSignal: AbortSignal,
+  onReads: (reads: SearchReads) => void,
+  callbacks?: LoaderRunCallbacks<T>
+): Promise<T | typeof STREAM> {
+  const tracker = new SearchReadTracker();
+  try {
+    return await runTracked(
+      loaderRef,
+      {
+        ...location,
+        searchParams: tracker.track(location.searchParams ?? {}),
+      },
+      requestSignal,
+      callbacks
+    );
+  } finally {
+    onReads(withDocumentReads(tracker.reads));
+  }
+}
+
+async function runTracked<T>(
   loaderRef: InternalLoaderRef<T, boolean>,
   location: RouteLocation,
   requestSignal: AbortSignal,

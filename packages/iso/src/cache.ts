@@ -1,14 +1,24 @@
 import type { ActionResolution } from './internal/action-envelope.js';
+import type { RouteLocation } from './internal/router.js';
+import { sameForReads, type SearchReads } from './internal/search-reads.js';
 import { isBrowser } from './is-browser.js';
 import {
   requestSlotKey,
   type RequestSlotKey,
 } from './internal/request-slot-key.js';
 
+type CacheEntry<T> = {
+  value: T;
+  /** The location the value was requested for, and which of it was read. */
+  location: RouteLocation;
+  reads: SearchReads;
+};
+
+/** One loader's values in the browser. On the server it holds nothing. */
 export interface LoaderCache<T> {
-  get(locKey?: string): T | null;
-  set(value: T, locKey?: string): void;
-  has(locKey?: string): boolean;
+  /** The latest value whose reads match `location`. */
+  find(location: RouteLocation): CacheEntry<T> | undefined;
+  put(value: T, location: RouteLocation, reads: SearchReads): void;
   invalidate(): void;
 }
 
@@ -138,8 +148,6 @@ export function runRequestScope<R>(
   return alsInstance.run(store, fn);
 }
 
-type CacheEntry<T> = { value: T; locKey: string | undefined };
-
 // Entries the browser keeps per loader before evicting the least recently
 // used. Every hit is revalidated, so eviction costs a loading state, never
 // correctness, and this bounds memory only.
@@ -151,68 +159,29 @@ type CacheEntry<T> = { value: T; locKey: string | undefined };
 // hold about 2.5 MB of heap, and of a 20-row payload about 0.3 MB.
 const MAX_ENTRIES = 50;
 
-let warnedFallback = false;
-function warnFallbackOnce(): void {
-  if (warnedFallback) return;
-  warnedFallback = true;
-  console.warn(
-    'hono-preact: the loader cache is running without a request store (AsyncLocalStorage absent); ' +
-      'falling back to a module-global store shared across requests. ' +
-      'Cache reads may leak between requests. Ensure the server entry initializes the request store.'
-  );
-}
-
 export function createCache<T>(): LoaderCache<T> {
-  const key = requestSlotKey<CacheEntry<T>>('cache');
-  // Browser store: insertion order is recency order, oldest first.
-  // Boxed so a cached `undefined` reads as a hit.
-  const entries = new Map<string | undefined, { value: T }>();
-
-  // The server holds a single entry: a request renders one location.
-  function requestStore(): RequestStore | undefined {
-    if (isBrowser()) return undefined;
-    const reqStore = getRequestStore();
-    if (!reqStore) warnFallbackOnce();
-    return reqStore;
-  }
-
-  function has(locKey?: string): boolean {
-    const reqStore = requestStore();
-    if (reqStore) return reqStore.get(key)?.locKey === locKey;
-    return entries.has(locKey);
-  }
+  // Most recently used first.
+  let entries: CacheEntry<T>[] = [];
 
   return {
-    get(locKey) {
-      const reqStore = requestStore();
-      if (reqStore) {
-        const entry = reqStore.get(key);
-        return entry && entry.locKey === locKey ? entry.value : null;
-      }
-      const hit = entries.get(locKey);
-      if (!hit) return null;
-      entries.delete(locKey);
-      entries.set(locKey, hit);
-      return hit.value;
+    find(location) {
+      const hit = entries.find((e) =>
+        sameForReads(e.reads, e.location, location)
+      );
+      if (hit) entries = [hit, ...entries.filter((e) => e !== hit)];
+      return hit;
     },
-    set(value, locKey) {
-      const reqStore = requestStore();
-      if (reqStore) {
-        reqStore.set(key, { value, locKey });
-        return;
-      }
-      entries.delete(locKey);
-      entries.set(locKey, { value });
-      if (entries.size > MAX_ENTRIES) {
-        // Non-empty here, so the first key exists; it may itself be `undefined`.
-        entries.delete(entries.keys().next().value);
-      }
+    put(value, location, reads) {
+      // A cache outlives the request on the server, so a value kept there
+      // would reach other visitors.
+      if (!isBrowser()) return;
+      const others = entries.filter(
+        (e) => !sameForReads(e.reads, e.location, location)
+      );
+      entries = [{ value, location, reads }, ...others].slice(0, MAX_ENTRIES);
     },
-    has,
     invalidate() {
-      const reqStore = requestStore();
-      if (reqStore) reqStore.delete(key);
-      else entries.clear();
+      entries = [];
     },
   };
 }

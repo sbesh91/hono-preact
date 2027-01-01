@@ -26,7 +26,7 @@ The result is written into the loader's cache (when one is configured), and a na
 
 **Programmatic prefetch** works anywhere: a router transition listener, a search-as-you-type debounce, an intersection observer for cards scrolling into view.
 
-`prefetch` checks the loader's cache first and returns immediately when the destination is already warm. A hover handler firing repeatedly (mouse over → off → back over the same link), an intersection observer re-entering visibility, or duplicate idle-callback scheduling will not issue redundant network requests. The cache key combines path with whatever `searchParams` the loader's `params` option declares.
+`prefetch` checks the loader's cache first and returns immediately when the destination is already warm. A hover handler firing repeatedly (mouse over → off → back over the same link), an intersection observer re-entering visibility, or duplicate idle-callback scheduling will not issue redundant network requests. A cached value matches a destination with the same path and the same value for every [search param the loader read](/docs/loaders#search-params-and-refetching), so a link that adds `?from=home` is warm too.
 
 The cache holds one entry per location, so a set of destinations can be warm at once: prefetching `/movies/41` and then `/movies/42` leaves both ready. Navigating to a warm destination renders it immediately and refetches in the background, so prefetching removes the loading state, not the request.
 
@@ -45,7 +45,7 @@ function onMovieCreated(movie: { id: number; title: string }) {
 }
 ```
 
-The destination renders the value immediately and refetches in the background, like any warm destination. `data` replaces a value already cached for that location. It does not update a component already showing the location; use [optimistic UI](/docs/optimistic-ui) or [reload](/docs/reloading) there.
+The destination renders the value immediately and refetches in the background, like any warm destination. `data` replaces a value already cached for that location. Nothing records which search params it depends on, so it matches only the exact query string it was stored under. It does not update a component already showing the location; use [optimistic UI](/docs/optimistic-ui) or [reload](/docs/reloading) there.
 
 `data` has the full type that `useData()` reads, so a list row missing fields the destination needs is a type error. When `data` is `undefined`, `prefetch` fetches as usual, so the result of a lookup can be passed directly. `data` needs a `url` or a `location`; without one, `prefetch` rejects. Streaming loaders do not read the cache, so `data` has no effect on them. Without `data`, prefetching one resolves to its first value and closes the connection; it works in the browser only.
 

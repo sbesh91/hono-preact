@@ -62,7 +62,7 @@ describe('renderPage: loaders', () => {
     // this for preload pickup; without it Suspense kicks the SSR'd children
     // out during hydration.
     expect(body).toMatch(
-      /<section id="[^"]+" data-loader><p>static<\/p><script type="application\/json" data-loader-payload>\{"msg":"hello-preload"\}<\/script><\/section>/
+      /<section id="[^"]+" data-loader data-loader-search(="")?><p>static<\/p><script type="application\/json" data-loader-payload>\{"msg":"hello-preload"\}<\/script><\/section>/
     );
   });
 

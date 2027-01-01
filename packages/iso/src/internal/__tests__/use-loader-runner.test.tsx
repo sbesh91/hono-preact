@@ -21,6 +21,7 @@ vi.mock('../preload.js', () => ({
   hasStreamAnchor: () => false,
   getPreloadedDeny: vi.fn(() => ({ present: false })),
   deletePreloadedDeny: vi.fn(),
+  getPreloadedReads: vi.fn(() => '*'),
 }));
 
 // State-machine tests for useLoaderRunner. They drive the runner DIRECTLY (no
@@ -196,9 +197,7 @@ describe('useLoaderRunner exposes data/loading state without throwing', () => {
   it('browser-cache hit renders immediately, then revalidates in the background', async () => {
     const fn = vi.fn(() => Promise.resolve({ msg: 'fetched' }));
     const ref = makeLoaderRef<Data>(fn);
-    // Seed the loader cache under the key the runner derives for stateLoc
-    // (serializeLocationForCache: `${path}?${sortedSearch}`, no params here).
-    ref.cache.set({ msg: 'cached' }, '/state?');
+    ref.cache.put({ msg: 'cached' }, stateLoc, new Set());
 
     render(<Probe loaderRef={ref} />);
 
@@ -270,7 +269,7 @@ describe('useLoaderRunner exposes data/loading state without throwing', () => {
         })
     );
     const ref = makeLoaderRef<Data>(fn);
-    ref.cache.set({ msg: 'one, cached' }, '/movies/1?');
+    ref.cache.put({ msg: 'one, cached' }, loc('1'), new Set());
 
     const view = render(<Probe loaderRef={ref} location={loc('2')} />);
     await waitFor(() => expect(fn).toHaveBeenCalledTimes(1));
@@ -284,7 +283,7 @@ describe('useLoaderRunner exposes data/loading state without throwing', () => {
       await new Promise((r) => setTimeout(r, 20));
     });
     expect(viewData(captured)).toEqual({ msg: 'one, cached' });
-    expect(ref.cache.get('/movies/1?')).toEqual({ msg: 'one, cached' });
+    expect(ref.cache.find(loc('1'))?.value).toEqual({ msg: 'one, cached' });
 
     await act(async () => {
       resolvers[1]({ msg: 'one, refreshed' });
@@ -352,7 +351,11 @@ describe('useLoaderRunner exposes data/loading state without throwing', () => {
 
     it('revalidates a cache hit that interrupts a reload, then reloads on request', async () => {
       const { fn, resolvers, ref } = deferredLoader();
-      toInternalLoaderRef(ref).cache.set({ msg: 'two, cached' }, '/movies/2?');
+      toInternalLoaderRef(ref).cache.put(
+        { msg: 'two, cached' },
+        loc('2'),
+        new Set()
+      );
       const view = render(<Probe loaderRef={ref} location={loc('1')} />);
       await waitFor(() => expect(fn).toHaveBeenCalledTimes(1));
       await act(async () => resolvers[0]({ msg: 'one' }));
@@ -370,7 +373,7 @@ describe('useLoaderRunner exposes data/loading state without throwing', () => {
         await new Promise((r) => setTimeout(r, 20));
       });
       expect(viewData(captured)).toEqual({ msg: 'two, cached' });
-      expect(toInternalLoaderRef(ref).cache.get('/movies/2?')).toEqual({
+      expect(toInternalLoaderRef(ref).cache.find(loc('2'))?.value).toEqual({
         msg: 'two, cached',
       });
       await act(async () => resolvers[2]({ msg: 'two, fresh' }));
@@ -495,5 +498,53 @@ describe('useLoaderRunner exposes data/loading state without throwing', () => {
     await waitFor(() => expect(viewData(captured)).toEqual({ msg: 'B' }));
     // The preload was NOT consulted again on the navigation.
     expect(preload.getPreloadedData).toHaveBeenCalledTimes(1);
+  });
+
+  // The value (or the deny) came with the server's HTML, and so did what it
+  // was computed from.
+  describe.each(['value', 'deny'])('a server-rendered %s', (kind) => {
+    it('is kept until a param the server read changes', async () => {
+      vi.mocked(preload.getPreloadedReads).mockReturnValueOnce(
+        new Set(['page'])
+      );
+      if (kind === 'value') {
+        vi.mocked(preload.getPreloadedData).mockReturnValue({
+          present: true,
+          value: { msg: 'server' },
+        });
+      } else {
+        vi.mocked(preload.getPreloadedDeny).mockReturnValueOnce({
+          present: true,
+          message: 'no such page',
+        });
+      }
+      const fn = vi.fn(async (): Promise<Data> => ({ msg: 'fetched' }));
+      const ref = serverRoute().loader<Data>(fn);
+      const at = (searchParams: Record<string, string>) => ({
+        path: '/state',
+        pathParams: {},
+        searchParams,
+      });
+      const { rerender } = render(
+        <Probe loaderRef={ref} location={at({ page: '1' })} />
+      );
+      const first = captured.view;
+
+      await act(async () => {
+        rerender(
+          <Probe loaderRef={ref} location={at({ page: '1', tab: 'x' })} />
+        );
+      });
+      expect(captured.view).toEqual(first);
+      expect(fn).not.toHaveBeenCalled();
+
+      await act(async () => {
+        rerender(<Probe loaderRef={ref} location={at({ page: '2' })} />);
+      });
+      await waitFor(() =>
+        expect(viewData(captured)).toEqual({ msg: 'fetched' })
+      );
+      expect(fn).toHaveBeenCalledTimes(1);
+    });
   });
 });

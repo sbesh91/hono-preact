@@ -4,14 +4,20 @@ import { useCallback, useContext, useLayoutEffect, useRef } from 'preact/hooks';
 import { isBrowser } from '../is-browser.js';
 import { LoaderIdContext } from './contexts.js';
 import { PAYLOAD_ATTR } from './preload.js';
+import { encodeSearchReads, type SearchReads } from './search-reads.js';
 
 /** What the envelope hands to hydration. Discriminated + extensible. */
 export type HydrationAnchor =
   | { kind: 'none' }
   /** The loader streams: the browser opens it and waits for a first value. */
   | { kind: 'stream' }
-  | { kind: 'data'; value: unknown }
-  | { kind: 'deny'; message: string; timeoutMs?: number };
+  | { kind: 'data'; value: unknown; reads?: SearchReads }
+  | {
+      kind: 'deny';
+      message: string;
+      timeoutMs?: number;
+      reads?: SearchReads;
+    };
 
 type EnvelopeProps = {
   // Intrinsic elements only. A custom-component wrapper cannot forward the ref
@@ -93,12 +99,22 @@ export const Envelope: FunctionComponent<EnvelopeProps> = ({
     });
   }, [id]);
 
+  const reads =
+    'reads' in anchor && anchor.reads !== undefined
+      ? encodeSearchReads(anchor.reads)
+      : undefined;
+
   // `h()` rather than JSX: a `ref` on a `<Tag>` whose type is the full
   // `keyof JSX.IntrinsicElements` union makes that union "too complex to
   // represent". `h(string, props)` types props loosely and sidesteps it.
   const attrs: Record<string, unknown> =
     anchor.kind === 'deny'
-      ? { id, 'data-loader-deny': denyAttr, ref: setLive }
+      ? {
+          id,
+          'data-loader-deny': denyAttr,
+          'data-loader-search': reads,
+          ref: setLive,
+        }
       : {
           id,
           'data-loader': payload
@@ -106,6 +122,7 @@ export const Envelope: FunctionComponent<EnvelopeProps> = ({
             : anchor.kind === 'stream'
               ? 'stream'
               : undefined,
+          'data-loader-search': reads,
           ref: setLive,
         };
   return payload ? h(as, attrs, children, payload) : h(as, attrs, children);

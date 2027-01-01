@@ -2,6 +2,7 @@ import type { RouteLocation } from './router.js';
 import type { InternalLoaderRef } from '../define-loader.js';
 import { isBrowser } from '../is-browser.js';
 import { fetchLoaderData } from './loader-fetch.js';
+import type { SearchReads } from './search-reads.js';
 import type { STREAM } from './stream-result.js';
 
 export type LoaderRunCallbacks<T> = {
@@ -10,6 +11,8 @@ export type LoaderRunCallbacks<T> = {
   onChunk: (value: T) => void;
   onError: (err: Error) => void;
   onEnd: () => void;
+  /** What the value was computed from. A stream can call it again. */
+  onReads: (reads: SearchReads) => void;
 };
 
 /**
@@ -45,7 +48,8 @@ export function runLoader<T>(
         searchParams: (location.searchParams ?? {}) as Record<string, string>,
       },
       signal,
-      callbacks.onStream
+      callbacks.onStream,
+      callbacks.onReads
     );
     // Stream subsequent chunks to the caller's callbacks. Teardown is driven by
     // the request `signal` (abort stops the pump), so the unsubscribe handle is
@@ -66,6 +70,7 @@ export function runLoader<T>(
         loaderRef,
         location,
         signal,
+        callbacks.onReads,
         isBrowser() ? callbacks : undefined
       )
     ),
