@@ -25,4 +25,14 @@ describe('matchRouteParams', () => {
       matchRouteParams('/other/x', '/projects/:projectId', false)
     ).toBeNull();
   });
+
+  it('matches the root of a subtree pattern in non-exact mode only', () => {
+    expect(matchRouteParams('/a/p1', '/a/:x/*', false)).toMatchObject({
+      x: 'p1',
+    });
+    expect(matchRouteParams('/', '/*', false)).not.toBeNull();
+    expect(matchRouteParams('/a/p1', '/a/:x/*', true)).toBeNull();
+    expect(matchRouteParams('/b/p1', '/a/:x/*', false)).toBeNull();
+    expect(matchRouteParams('/a', '/a/:x/*', false)).toBeNull();
+  });
 });
