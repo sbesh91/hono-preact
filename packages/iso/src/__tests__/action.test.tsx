@@ -2,6 +2,8 @@
 import { serverRoute } from '../server-route.js';
 import { describe, it, expect } from 'vitest';
 
+const HERE = { path: '/x', pathParams: {}, searchParams: {} };
+
 describe('serverRoute().action', () => {
   it('returns the function unchanged at runtime', () => {
     const fn = async (_ctx: unknown, _payload: { name: string }) => ({
@@ -386,10 +388,10 @@ describe('useAction', () => {
   it('calls .invalidate() on each loader ref after a successful mutation', async () => {
     const a = makeLoaderRef(async () => ({ a: 1 }));
     const b = makeLoaderRef(async () => ({ b: 2 }));
-    a.cache.set({ a: 1 });
-    b.cache.set({ b: 2 });
-    expect(a.cache.has()).toBe(true);
-    expect(b.cache.has()).toBe(true);
+    a.cache.put({ a: 1 }, HERE, '*');
+    b.cache.put({ b: 2 }, HERE, '*');
+    expect(a.cache.find(HERE)).toBeDefined();
+    expect(b.cache.find(HERE)).toBeDefined();
 
     const refStub = {
       __module: 'm',
@@ -420,8 +422,8 @@ describe('useAction', () => {
     });
 
     await waitFor(() => {
-      expect(a.cache.has()).toBe(false);
-      expect(b.cache.has()).toBe(false);
+      expect(a.cache.find(HERE)).toBeUndefined();
+      expect(b.cache.find(HERE)).toBeUndefined();
     });
   });
 
@@ -802,8 +804,8 @@ describe('useAction — outcome envelope decoding', () => {
     // invalidated client-side can affect it, and doing so would race the
     // document teardown with a redundant fetch.
     const loader = makeLoaderRef(async () => ({ n: 1 }));
-    loader.cache.set({ n: 1 });
-    expect(loader.cache.has()).toBe(true);
+    loader.cache.put({ n: 1 }, HERE, '*');
+    expect(loader.cache.find(HERE)).toBeDefined();
     const invalidateSpy = vi.spyOn(loader, 'invalidate');
 
     vi.stubGlobal(
@@ -835,7 +837,7 @@ describe('useAction — outcome envelope decoding', () => {
       await result.current.mutate({});
     });
 
-    expect(loader.cache.has()).toBe(true);
+    expect(loader.cache.find(HERE)).toBeDefined();
     expect(invalidateSpy).not.toHaveBeenCalled();
   });
 

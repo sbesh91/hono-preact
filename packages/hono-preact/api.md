@@ -1887,7 +1887,6 @@ export type DefineActionOptions<TChunk = never, TResult = unknown, U extends Act
 ```ts
 export type DefineLoaderOptions<T> = {
     use?: LoaderUse<T, boolean>;
-    cacheKeyParams?: string[] | '*';
     searchSchema?: StandardSchemaV1;
     paramsSchema?: StandardSchemaV1;
 };
@@ -2381,7 +2380,7 @@ export type RoutePattern = RegisteredPaths | (string & {});
 ### RoutelessLoaderOptions
 
 ```ts
-type RoutelessLoaderOptions<T> = Omit<DefineLoaderOptions<T>, 'paramsSchema' | 'searchSchema' | 'cacheKeyParams'>;
+type RoutelessLoaderOptions<T> = Omit<DefineLoaderOptions<T>, 'paramsSchema' | 'searchSchema'>;
 ```
 
 ### RoutesProps

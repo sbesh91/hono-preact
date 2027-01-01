@@ -20,8 +20,9 @@ describe('__routeId assignment', () => {
   it('serverRoute(r).loader still forwards opts', () => {
     const route = serverRoute('/things/:id');
     const fn = async () => ({ ok: true });
-    const ref = route.loader(fn, { cacheKeyParams: ['q'] });
-    expect(toInternalLoaderRef(ref).cacheKeyParams).toEqual(['q']);
+    const limit = timeout(1000);
+    const ref = route.loader(fn, { use: [limit] });
+    expect(toInternalLoaderRef(ref).use).toEqual([limit]);
     expect(toInternalLoaderRef(ref).__routeId).toBe('/things/:id');
   });
 

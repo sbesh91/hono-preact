@@ -43,22 +43,20 @@ describe('serverRoute().loader (path-keyed __moduleKey form)', () => {
   });
 });
 
+const HERE = { path: '/x', pathParams: {}, searchParams: {} };
+
 describe('LoaderRef methods', () => {
   it('attaches a cache to every loader by default', () => {
     const loader = serverRoute().loader(async () => ({ value: 1 }));
     expect(toInternalLoaderRef(loader).cache).toBeDefined();
-    expect(typeof toInternalLoaderRef(loader).cache.get).toBe('function');
-    expect(typeof toInternalLoaderRef(loader).cache.invalidate).toBe(
-      'function'
-    );
   });
 
   it('invalidate() clears the loader cache', () => {
     const loader = serverRoute().loader(async () => ({ value: 1 }));
-    toInternalLoaderRef(loader).cache.set({ value: 1 });
-    expect(toInternalLoaderRef(loader).cache.has()).toBe(true);
+    toInternalLoaderRef(loader).cache.put({ value: 1 }, HERE, '*');
+    expect(toInternalLoaderRef(loader).cache.find(HERE)).toBeDefined();
     loader.invalidate();
-    expect(toInternalLoaderRef(loader).cache.has()).toBe(false);
+    expect(toInternalLoaderRef(loader).cache.find(HERE)).toBeUndefined();
   });
 
   it('two serverRoute().loader calls with the same __moduleKey share a cache', () => {
@@ -68,18 +66,17 @@ describe('LoaderRef methods', () => {
     const b = makeLoaderRef(async () => ({ x: 1 }), {
       __moduleKey: 'shared-cache-test',
     });
-    a.cache.set({ x: 1 });
-    expect(b.cache.has()).toBe(true);
-    expect(b.cache.get()).toEqual({ x: 1 });
+    a.cache.put({ x: 1 }, HERE, '*');
+    expect(b.cache.find(HERE)?.value).toEqual({ x: 1 });
     b.invalidate();
-    expect(a.cache.has()).toBe(false);
+    expect(a.cache.find(HERE)).toBeUndefined();
   });
 
   it('unkeyed loaders get distinct caches', () => {
     const a = serverRoute().loader(async () => ({ x: 1 }));
     const b = serverRoute().loader(async () => ({ x: 1 }));
-    toInternalLoaderRef(a).cache.set({ x: 1 });
-    expect(toInternalLoaderRef(b).cache.has()).toBe(false);
+    toInternalLoaderRef(a).cache.put({ x: 1 }, HERE, '*');
+    expect(toInternalLoaderRef(b).cache.find(HERE)).toBeUndefined();
   });
 
   it('useData() returns a reactive signal of the discriminated LoaderState (review #1,#2)', () => {

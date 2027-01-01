@@ -11,6 +11,9 @@ import {
   dispatchServer,
   takeChannelSnapshot,
   CHANNEL_HEADER,
+  encodeSearchReads,
+  SEARCH_READS_HEADER,
+  SearchReadTracker,
   encodeSnapshot,
 } from '@hono-preact/iso/internal';
 import {
@@ -271,6 +274,17 @@ export function loadersHandler(
       );
     }
 
+    // From here on, everything that computes the response reads the query
+    // through the tracker, and the response says which params it read.
+    const reads = new SearchReadTracker();
+    validatedLocation.searchParams = reads.track(
+      validatedLocation.searchParams
+    );
+    const withReads = (res: Response): Response => {
+      res.headers.set(SEARCH_READS_HEADER, encodeSearchReads(reads.reads));
+      return res;
+    };
+
     const entry = loadersMap[`${module}::${loaderName}`];
     if (!entry) {
       return c.json(
@@ -407,9 +421,11 @@ export function loadersHandler(
       // stale client-side session hint (see channel-store.ts's
       // applyChannelSnapshot doc).
       if (isOutcome(err)) {
-        return withChannelHeader(translateOutcomeForLoader(c, err), channels);
+        return withReads(
+          withChannelHeader(translateOutcomeForLoader(c, err), channels)
+        );
       }
-      return withChannelHeader(loaderFailure(err), channels);
+      return withReads(withChannelHeader(loaderFailure(err), channels));
     }
 
     if (isAsyncGenerator(result)) {
@@ -419,6 +435,7 @@ export function loadersHandler(
         c,
         sseGeneratorResponse(result, {
           emitResult: false,
+          reads,
           dev,
           observers,
           observerCtx: ctx,
@@ -431,6 +448,7 @@ export function loadersHandler(
       return withPreparedHeaders(
         c,
         sseReadableStreamResponse(result, {
+          reads,
           dev,
           observers,
           observerCtx: ctx,
@@ -443,7 +461,7 @@ export function loadersHandler(
     // the loader's return): that is a loader-data fault, attributed like any
     // other loader throw rather than left to the default error handler.
     try {
-      return withChannelHeader(c.json(result), channels);
+      return withReads(withChannelHeader(c.json(result), channels));
     } catch (err) {
       return withChannelHeader(loaderFailure(err), channels);
     }

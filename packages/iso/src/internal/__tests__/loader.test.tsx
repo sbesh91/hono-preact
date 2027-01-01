@@ -21,6 +21,7 @@ vi.mock('../preload.js', () => ({
   hasStreamAnchor: () => false,
   getPreloadedDeny: vi.fn(() => ({ present: false })),
   deletePreloadedDeny: vi.fn(),
+  getPreloadedReads: vi.fn(() => '*'),
 }));
 
 const loc = {
@@ -374,9 +375,7 @@ describe('v3 <Loader> stability', () => {
       }: LoaderCtx<Record<string, string>, Record<string, string>>) =>
         Promise.resolve({ q: location.searchParams.q ?? '' })
     );
-    const ref = _defineRouteLoader<{ q: string }>('/search', fn, {
-      cacheKeyParams: ['q'],
-    });
+    const ref = _defineRouteLoader<{ q: string }>('/search', fn);
 
     function Child() {
       const s = ref.useData().value;

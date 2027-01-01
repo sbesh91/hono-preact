@@ -10,18 +10,8 @@ describe('serverRoute', () => {
     const ref = route.loader(fn);
     expect(typeof toInternalLoaderRef(ref).__id).toBe('symbol');
     expect(toInternalLoaderRef(ref).fn).toBe(fn);
-    expect(toInternalLoaderRef(ref).cacheKeyParams).toEqual([]);
     expect(toInternalLoaderRef(ref).__routeId).toBe('/things/:id');
     expect(typeof ref.invalidate).toBe('function');
-  });
-
-  it('forwards opts through to the loader ref', () => {
-    const route = serverRoute('/things/:id');
-    const ref = route.loader(async () => ({ ok: true }), {
-      cacheKeyParams: ['q'],
-    });
-    expect(toInternalLoaderRef(ref).cacheKeyParams).toEqual(['q']);
-    expect(toInternalLoaderRef(ref).__routeId).toBe('/things/:id');
   });
 
   it('loader() with a generator fn returns a streaming ref', () => {

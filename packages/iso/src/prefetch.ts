@@ -2,10 +2,9 @@ import type { RouteLocation } from './internal/router.js';
 import { exec } from './internal/router.js';
 import type { LoaderRef } from './define-loader.js';
 import { toInternalLoaderRef } from './internal/loader-ref.js';
-import { isBrowser } from './is-browser.js';
 import { runLoader } from './internal/loader-runner.js';
 import { STREAM } from './internal/stream-result.js';
-import { serializeLocationForCache } from './internal/cache-key.js';
+import type { SearchReads } from './internal/search-reads.js';
 import type { Serialize } from './internal/serialize.js';
 
 export interface PrefetchOptions<T> {
@@ -15,7 +14,8 @@ export interface PrefetchOptions<T> {
   /**
    * A value you already have for this location, in the shape `useData()` reads.
    * Stored in place of a request, replacing any cached value; the page renders
-   * it at once and refetches. `undefined` fetches as usual. Needs `url` or
+   * it at once and refetches. It is found only under this exact query string,
+   * whatever the loader reads. `undefined` fetches as usual. Needs `url` or
    * `location`. A streaming loader does not read it.
    */
   data?: Serialize<T>;
@@ -61,14 +61,6 @@ export async function prefetch<T>(
   const location =
     opts.location ?? buildLocation({ url: opts.url, route: opts.route });
   const { cache } = loaderRef;
-  // Compute the cache key the loader runtime would use, so a warm cache for
-  // THIS specific location short-circuits the fetch. Without this check, a
-  // hover handler that fires repeatedly (mouse over → off → back over the
-  // same link, an intersection observer re-entering visibility, an idle
-  // prefetch scheduled twice) would issue a redundant request every time.
-  // The docs already promise no-op-on-cache-hit behavior; this makes the
-  // code match.
-  const locKey = serializeLocationForCache(location, loaderRef.cacheKeyParams);
   if (opts.data !== undefined) {
     if (!opts.url && !opts.location) {
       throw new Error(
@@ -77,13 +69,18 @@ export async function prefetch<T>(
     }
     // The browser cache holds wire values typed as `T`, as a fetched result is.
     const data = opts.data as T;
-    if (isBrowser()) cache.set(data, locKey);
+    // Nothing says which search params it depends on, so it serves only this
+    // exact query.
+    cache.put(data, location, '*');
     return data;
   }
-  if (cache.has(locKey)) {
-    const cached = cache.get(locKey);
-    if (cached !== null) return cached;
-  }
+  // A warm cache short-circuits the fetch. Without this check, a hover handler
+  // that fires repeatedly (mouse over → off → back over the same link, an
+  // intersection observer re-entering visibility, an idle prefetch scheduled
+  // twice) would issue a redundant request every time.
+  const hit = cache.find(location);
+  if (hit) return hit.value;
+  let reads: SearchReads = '*';
 
   // A streaming loader's page always opens its own stream, so there is nothing
   // to warm: keep the first value for the caller and drop the connection.
@@ -94,6 +91,9 @@ export async function prefetch<T>(
       streams = true;
     },
     onChunk: () => {},
+    onReads: (r) => {
+      reads = r;
+    },
     onError: () => {},
     onEnd: () => {},
   });
@@ -107,8 +107,6 @@ export async function prefetch<T>(
     return result;
   }
 
-  // Key the final write on locKey so two prefetches for different URLs
-  // (hovering /movies/41 then /movies/42) each keep their own entry.
-  if (isBrowser()) cache.set(result, locKey);
+  cache.put(result, location, reads);
   return result;
 }

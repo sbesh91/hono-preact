@@ -62,30 +62,24 @@ describe('serverOnlyPlugin: serverLoaders Proxy stub', () => {
   });
 });
 
-describe('serverOnlyPlugin: params threading from .server.ts to client Proxy', () => {
-  const fixtureDir = path.join(__dirname, 'fixtures', 'params-server');
+describe('serverOnlyPlugin: metadata threading from .server.ts to client Proxy', () => {
+  const fixtureDir = path.join(__dirname, 'fixtures', 'route-bound-server');
   const fixtureRoot = path.join(fixtureDir, '..');
 
-  it('emits params meta for loaders that declare params in the .server.ts fixture', () => {
+  it('emits meta for the route-bound loaders in the .server.ts fixture', () => {
     const code = `import { serverLoaders } from './movies.server.ts';`;
     const importerId = path.join(fixtureDir, 'page.tsx');
     const result = transform(code, importerId, { root: fixtureRoot });
     expect(result?.code).toContain(`__$serverLoadersMeta_serverLoaders`);
-    expect(result?.code).toContain(`"summary"`);
-    expect(result?.code).toContain(`"genre"`);
-    expect(result?.code).toContain(`"cast"`);
-    expect(result?.code).toContain(`"*"`);
+    expect(result?.code).toContain(`"summary":{"routeBound":true}`);
   });
 
-  it('passes params and route-binding via the meta object into createLoaderStub', () => {
+  it('passes route-binding via the meta object into createLoaderStub', () => {
     const code = `import { serverLoaders } from './movies.server.ts';`;
     const importerId = path.join(fixtureDir, 'page.tsx');
     const result = transform(code, importerId, { root: fixtureRoot });
     // The Proxy get() reads meta[name] and forwards its fields, guarding for the
-    // no-entry (route-independent, default-params) case with `__meta &&`.
-    expect(result?.code).toContain(
-      `cacheKeyParams: __meta && __meta.cacheKeyParams`
-    );
+    // no-entry (route-independent) case with `__meta &&`.
     expect(result?.code).toContain(`__routeBound: __meta && __meta.routeBound`);
   });
 
@@ -98,11 +92,11 @@ describe('serverOnlyPlugin: params threading from .server.ts to client Proxy', (
     expect(result?.code).toContain(`{}`);
   });
 
-  it('default loader with no params declaration has no entry in meta', () => {
+  it('a loader with no route has no entry in meta', () => {
     const code = `import { serverLoaders } from './movies.server.ts';`;
     const importerId = path.join(fixtureDir, 'page.tsx');
     const result = transform(code, importerId, { root: fixtureRoot });
-    // "default" key should NOT appear in meta since it has no params
+    // "default" key should NOT appear in meta since it has no route
     const metaMatch = result?.code.match(
       /__\$serverLoadersMeta_serverLoaders\s*=\s*(\{[^}]*\})/
     );
@@ -113,17 +107,14 @@ describe('serverOnlyPlugin: params threading from .server.ts to client Proxy', (
   it('reads .server.ts from disk when source imports the TS-NodeNext .server.js path', () => {
     // TypeScript NodeNext convention: source code imports the `.js`-suffixed
     // form even though the file on disk is `.ts`. The plugin must fall back
-    // to the .ts extension when reading the server file for params extraction,
-    // or every loader silently loses its `params` declaration in the client
-    // stub — which means client-side navigation never refetches when search
-    // params change.
+    // to the .ts extension when reading the server file for metadata, or every loader silently loses its
+    // route-binding in the client stub.
     const code = `import { serverLoaders } from './movies.server.js';`;
     const importerId = path.join(fixtureDir, 'page.tsx');
     const result = transform(code, importerId, { root: fixtureRoot });
-    // Should still extract params from movies.server.ts even though the
+    // Should still extract metadata from movies.server.ts even though the
     // import source uses `.server.js`.
     expect(result?.code).toContain(`__$serverLoadersMeta_serverLoaders`);
-    expect(result?.code).toContain(`"summary"`);
-    expect(result?.code).toContain(`"genre"`);
+    expect(result?.code).toContain(`"summary":{"routeBound":true}`);
   });
 });

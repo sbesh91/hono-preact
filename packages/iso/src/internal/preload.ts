@@ -1,4 +1,5 @@
 import { isBrowser } from '../is-browser.js';
+import { decodeSearchReads, type SearchReads } from './search-reads.js';
 import type { SyncValue } from '../loader-state.js';
 
 /** Marks the JSON `<script>` that carries a loader's SSR payload. */
@@ -59,6 +60,11 @@ export function hasStreamAnchor(id: string): boolean {
   return document.getElementById(id)?.dataset.loader === 'stream';
 }
 
+/** What the server-rendered loader, or its deny, was computed from. */
+export function getPreloadedReads(id: string): SearchReads {
+  return decodeSearchReads(document.getElementById(id)?.dataset.loaderSearch);
+}
+
 export function deletePreloadedData(id: string) {
   const el = document.getElementById(id);
   if (!el) {
@@ -66,6 +72,7 @@ export function deletePreloadedData(id: string) {
   }
 
   delete el.dataset.loader;
+  delete el.dataset.loaderSearch;
   payloadScript(el)?.remove();
 }
 
@@ -114,4 +121,5 @@ export function deletePreloadedDeny(id: string): void {
   }
 
   delete el.dataset.loaderDeny;
+  delete el.dataset.loaderSearch;
 }

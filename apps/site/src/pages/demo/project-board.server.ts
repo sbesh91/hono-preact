@@ -82,9 +82,6 @@ export const serverLoaders = {
     {
       paramsSchema: ProjectRouteParamsSchema,
       searchSchema: BoardSearchSchema,
-      // The cache key must include the filter, or every ?priority= value
-      // shares one cache slot and navigation between filters serves stale data.
-      cacheKeyParams: ['priority'],
     }
   ),
 
@@ -127,7 +124,6 @@ export const serverLoaders = {
       use: [timeout(1_000), insightsTiming],
       paramsSchema: ProjectRouteParamsSchema,
       searchSchema: InsightsSearchSchema,
-      cacheKeyParams: ['insights'],
     }
   ),
 };

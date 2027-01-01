@@ -1,6 +1,11 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, beforeEach } from 'vitest';
-import { getPreloadedDeny, deletePreloadedDeny } from '../preload.js';
+import {
+  getPreloadedDeny,
+  getPreloadedReads,
+  deletePreloadedData,
+  deletePreloadedDeny,
+} from '../preload.js';
 
 beforeEach(() => {
   document.body.innerHTML = '';
@@ -51,4 +56,31 @@ describe('getPreloadedDeny', () => {
     deletePreloadedDeny('L4');
     expect('loaderDeny' in el.dataset).toBe(false);
   });
+});
+
+describe('getPreloadedReads', () => {
+  const seed = (search?: string) => {
+    const el = document.createElement('section');
+    el.id = 'L6';
+    if (search !== undefined) el.dataset.loaderSearch = search;
+    document.body.appendChild(el);
+    return el;
+  };
+
+  it('reads the names, and takes a missing list for every param', () => {
+    expect(getPreloadedReads('L6')).toBe('*');
+    const el = seed('page,sort');
+    expect(getPreloadedReads('L6')).toEqual(new Set(['page', 'sort']));
+    el.dataset.loaderSearch = '';
+    expect(getPreloadedReads('L6')).toEqual(new Set());
+  });
+
+  it.each([deletePreloadedData, deletePreloadedDeny])(
+    'is cleared with the payload it describes',
+    (clear) => {
+      const el = seed('page');
+      clear('L6');
+      expect(el.hasAttribute('data-loader-search')).toBe(false);
+    }
+  );
 });

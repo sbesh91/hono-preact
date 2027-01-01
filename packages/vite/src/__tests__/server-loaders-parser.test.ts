@@ -1,10 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { parse } from '@babel/parser';
 import type { Program } from '@babel/types';
-import {
-  parseServerLoaders,
-  readCacheKeyParamsOption,
-} from '../server-loaders-parser.js';
+import { parseServerLoaders } from '../server-loaders-parser.js';
 import { BABEL_PARSER_PLUGINS } from '../parser-options.js';
 
 function parseProgram(code: string): Program {
@@ -20,17 +17,14 @@ describe('parseServerLoaders', () => {
     const program = parseProgram(`
       export const serverLoaders = {
         summary: serverRoute().loader(async () => ({})),
-        cast: serverRoute().loader(async () => [], { cacheKeyParams: '*' }),
+        cast: serverRoute().loader(async () => [], { use: [] }),
       };
     `);
     const entries = parseServerLoaders(program);
     expect(entries).toHaveLength(2);
     expect(entries[0].name).toBe('summary');
     expect(entries[0].call.type).toBe('CallExpression');
-    expect(entries[0].optsArg).toBeNull();
     expect(entries[1].name).toBe('cast');
-    expect(entries[1].optsArg).not.toBeNull();
-    expect(entries[1].optsArg?.type).toBe('ObjectExpression');
   });
 
   it('returns [] when serverLoaders is absent', () => {
@@ -108,40 +102,18 @@ describe('parseServerLoaders', () => {
     expect(entries[0].name).toBe('valid');
   });
 
-  it('a loader with no opts has optsArg === null', () => {
-    const program = parseProgram(`
-      export const serverLoaders = {
-        x: serverRoute().loader(async () => ({})),
-      };
-    `);
-    const [entry] = parseServerLoaders(program);
-    expect(entry.optsArg).toBeNull();
-  });
-
-  it('a loader with non-ObjectExpression second arg has optsArg === null', () => {
-    const program = parseProgram(`
-      export const serverLoaders = {
-        x: serverRoute().loader(async () => ({}), someVar),
-      };
-    `);
-    const [entry] = parseServerLoaders(program);
-    expect(entry.optsArg).toBeNull();
-  });
-
   it('recognizes serverRoute().loader(...) factory calls', () => {
     const program = parseProgram(`
       const route = serverRoute('/things/:id');
       export const serverLoaders = {
         a: route.loader(async () => ({})),
-        b: route.loader(async () => ({}), { cacheKeyParams: ['q'] }),
+        b: route.loader(async () => ({}), { use: [] }),
       };
     `);
     const entries = parseServerLoaders(program);
     expect(entries).toHaveLength(2);
     expect(entries[0].name).toBe('a');
-    expect(entries[0].optsArg).toBeNull();
     expect(entries[1].name).toBe('b');
-    expect(entries[1].optsArg?.type).toBe('ObjectExpression');
   });
 
   // `routeBound` makes the client refuse a loader consumed with no location, so
@@ -172,40 +144,5 @@ describe('parseServerLoaders', () => {
     const entries = parseServerLoaders(program);
     expect(entries).toHaveLength(1);
     expect(entries[0].name).toBe('x');
-  });
-});
-
-describe('readCacheKeyParamsOption', () => {
-  function optsFrom(code: string) {
-    const program = parseProgram(`
-      export const serverLoaders = { x: serverRoute().loader(fn, ${code}) };
-    `);
-    const [entry] = parseServerLoaders(program);
-    return entry.optsArg!;
-  }
-
-  it('returns string[] for array of string literals', () => {
-    const opts = optsFrom(`{ cacheKeyParams: ['genre', 'id'] }`);
-    expect(readCacheKeyParamsOption(opts)).toEqual(['genre', 'id']);
-  });
-
-  it("returns '*' for the wildcard string literal", () => {
-    const opts = optsFrom(`{ cacheKeyParams: '*' }`);
-    expect(readCacheKeyParamsOption(opts)).toBe('*');
-  });
-
-  it('returns undefined when params is absent', () => {
-    const opts = optsFrom(`{ cache: true }`);
-    expect(readCacheKeyParamsOption(opts)).toBeUndefined();
-  });
-
-  it('returns undefined for an unsupported params shape (non-wildcard string)', () => {
-    const opts = optsFrom(`{ cacheKeyParams: 'something' }`);
-    expect(readCacheKeyParamsOption(opts)).toBeUndefined();
-  });
-
-  it('returns undefined for an empty array', () => {
-    const opts = optsFrom(`{ cacheKeyParams: [] }`);
-    expect(readCacheKeyParamsOption(opts)).toBeUndefined();
   });
 });

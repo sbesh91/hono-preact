@@ -93,10 +93,10 @@ type BoundLoaderCtx<
 type BoundLoaderOptions<T, O> = DefineLoaderOptions<T> &
   O & { [K in Exclude<keyof O, keyof DefineLoaderOptions<unknown>>]: never };
 
-/** Options for a routeless loader: there is no location to validate or key on. */
+/** Options for a routeless loader: there is no location to validate. */
 type RoutelessLoaderOptions<T> = Omit<
   DefineLoaderOptions<T>,
-  'paramsSchema' | 'searchSchema' | 'cacheKeyParams'
+  'paramsSchema' | 'searchSchema'
 >;
 
 /**

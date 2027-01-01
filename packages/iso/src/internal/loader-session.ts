@@ -1,4 +1,6 @@
 import type { SyncValue } from '../loader-state.js';
+import type { RouteLocation } from './router.js';
+import type { SearchReads } from './search-reads.js';
 import type { STREAM } from './stream-result.js';
 
 /**
@@ -69,18 +71,20 @@ export type LoaderSession<T> = {
 
   /**
    * The stable throwing reader (`wrapPromise`'s `{ read }`), rebuilt only when
-   * the location key or loader identity changes. Rebuilding it on every render
-   * would fire a duplicate request and throw a fresh promise into Suspense,
-   * unmounting the children.
+   * the loader, or a part of the location it read, changes. Rebuilding it on
+   * every render would fire a duplicate request and throw a fresh promise into
+   * Suspense, unmounting the children.
    */
   reader: { read: () => T | typeof STREAM } | null;
 
   /**
-   * The location key and loader id the current `reader` was built for. The
-   * location key includes search params, so `?genre=action` to `?genre=drama`
-   * rebuilds even though preact-iso does not remount on a querystring change.
+   * The location the current value was requested for, and what the loader read
+   * of it. A location that differs only in params it did not read keeps the
+   * value. `'*'` until the response says, so any change before then refetches.
    */
-  locKey: string;
+  at: RouteLocation;
+  reads: SearchReads;
+  /** The loader the current `reader` was built for. */
   loaderId: symbol | null;
 
   /**
@@ -106,7 +110,8 @@ export function createLoaderSession<T>(): LoaderSession<T> {
     revalidateOnCommit: false,
     abort: null,
     reader: null,
-    locKey: '',
+    at: { path: '', searchParams: {}, pathParams: {} },
+    reads: '*',
     loaderId: null,
     runReload: () => {},
   };

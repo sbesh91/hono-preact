@@ -110,7 +110,13 @@ describe('prefetch (direct-fn path)', () => {
     const data = { id: '42' };
     expect(await prefetch(ref, { url: '/movies/42', data })).toBe(data);
     expect(ran).toBe(false);
-    expect(ref.cache.has('/movies/42?')).toBe(false);
+    expect(
+      ref.cache.find({
+        path: '/movies/42',
+        pathParams: { id: '42' },
+        searchParams: {},
+      })
+    ).toBeUndefined();
   });
 
   it('rejects for a streaming loader, which only the browser can prefetch', async () => {

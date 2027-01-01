@@ -43,7 +43,7 @@ describe('prefetch (browser)', () => {
     expect(result).toEqual({ id: '42' });
   });
 
-  it('writes the RPC result into the loader cache keyed by the prefetched location', async () => {
+  it('writes the RPC result into the loader cache under the prefetched location', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue(
@@ -54,16 +54,19 @@ describe('prefetch (browser)', () => {
       )
     );
 
-    // No params declared — cache key includes path only (no searchParam
-    // dependency). The loader runtime will look up by the same key when
-    // navigation actually mounts the loader.
     const ref = _defineRouteLoader(
       '/search',
       async ({ location }) => ({ q: location.searchParams.q }),
       { __moduleKey: 'search-by-q' }
     );
     await prefetch(ref, { url: '/search?q=hi' });
-    expect(ref.cache?.get('/search?')).toEqual({ q: 'hi' });
+    const at = (q: string) => ({
+      path: '/search',
+      pathParams: {},
+      searchParams: { q },
+    });
+    expect(ref.cache?.find(at('hi'))?.value).toEqual({ q: 'hi' });
+    expect(ref.cache?.find(at('other'))).toBeUndefined();
   });
 
   it('is a no-op when the cache is already warm for this URL (hover repeats)', async () => {
@@ -151,6 +154,12 @@ describe('prefetch (browser)', () => {
   });
 });
 
+const at = (path: string, searchParams: Record<string, string> = {}) => ({
+  path,
+  pathParams: {},
+  searchParams,
+});
+
 describe('prefetch with data (browser)', () => {
   const movieLoader = (moduleKey: string) =>
     _defineRouteLoader(
@@ -158,10 +167,10 @@ describe('prefetch with data (browser)', () => {
       async ({ location }): Promise<{ id: string; title?: string }> => ({
         id: location.pathParams.id,
       }),
-      { __moduleKey: moduleKey, cacheKeyParams: ['lang'] }
+      { __moduleKey: moduleKey }
     );
 
-  it('stores the data under the location key without a request', async () => {
+  it('stores the data for that exact URL without a request', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
     const ref = movieLoader('prefetch-data');
@@ -169,9 +178,12 @@ describe('prefetch with data (browser)', () => {
 
     const pending = prefetch(ref, { url: '/movies/42/?lang=en&x=1', data });
     // Stored before the promise settles, so a handler can seed then navigate.
-    expect(ref.cache.get('/movies/42?lang=en')).toBe(data);
+    const query = { lang: 'en', x: '1' };
+    expect(ref.cache.find(at('/movies/42', query))?.value).toBe(data);
     expect(await pending).toBe(data);
-    expect(ref.cache.has('/movies/41?lang=en')).toBe(false);
+    expect(ref.cache.find(at('/movies/41', query))).toBeUndefined();
+    // Nothing says the loader ignores `x`.
+    expect(ref.cache.find(at('/movies/42', { lang: 'en' }))).toBeUndefined();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -179,7 +191,10 @@ describe('prefetch with data (browser)', () => {
     const ref = movieLoader('prefetch-data-replace');
     await prefetch(ref, { url: '/movies/42', data: { id: '42', title: 'a' } });
     await prefetch(ref, { url: '/movies/42', data: { id: '42', title: 'b' } });
-    expect(ref.cache.get('/movies/42?')).toEqual({ id: '42', title: 'b' });
+    expect(ref.cache.find(at('/movies/42'))?.value).toEqual({
+      id: '42',
+      title: 'b',
+    });
   });
 
   it('fetches when data is undefined, so a failed lookup still warms', async () => {

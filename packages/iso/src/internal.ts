@@ -84,6 +84,13 @@ export {
   takeChannelSnapshot,
   seedChannelSnapshot,
 } from './internal/channel-registry.js';
+export {
+  encodeSearchReads,
+  SEARCH_READS_EVENT,
+  SEARCH_READS_HEADER,
+} from './internal/search-reads.js';
+export { SearchReadTracker } from './internal/search-read-tracker.js';
+export { setDocumentSearchReads } from './internal/document-search-reads.js';
 export { CHANNEL_HEADER, encodeSnapshot } from './internal/channel-wire.js';
 export type { ChannelSnapshot } from './internal/channel-wire.js';
 

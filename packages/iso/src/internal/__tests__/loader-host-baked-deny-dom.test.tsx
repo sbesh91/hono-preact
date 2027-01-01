@@ -28,6 +28,7 @@ vi.mock('../preload.js', () => ({
   hasStreamAnchor: () => false,
   getPreloadedDeny: vi.fn(() => ({ present: false })),
   deletePreloadedDeny: vi.fn(),
+  getPreloadedReads: vi.fn(() => '*'),
 }));
 
 const originalEnv = env.current;

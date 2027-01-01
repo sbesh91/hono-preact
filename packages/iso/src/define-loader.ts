@@ -308,7 +308,6 @@ export interface InternalLoaderRef<
   readonly __routeBound: boolean;
   readonly fn: Loader<T>;
   readonly cache: LoaderCache<T>;
-  readonly cacheKeyParams: string[] | '*';
   /** Search-params schema, as authored on `serverRoute(r).loader(fn, { searchSchema })`. */
   readonly searchSchema?: StandardSchemaV1;
   /** Path-params schema, as authored on `serverRoute(r).loader(fn, { paramsSchema })`. */
@@ -365,20 +364,17 @@ export type SearchFromOptions<O> = O extends {
   : Record<string, string>;
 
 /**
- * The options a loader author can set. `paramsSchema`, `searchSchema` and
- * `cacheKeyParams` need a location, so a routeless loader does not take them.
+ * The options a loader author can set. `paramsSchema` and `searchSchema` need a
+ * location, so a routeless loader does not take them.
  */
 export type DefineLoaderOptions<T> = {
   /**
    * Per-loader middleware and (for streaming loaders) stream observers.
    */
   use?: LoaderUse<T, boolean>;
-  cacheKeyParams?: string[] | '*';
   /**
-   * Standard Schema validating + coercing `ctx.location.searchParams`. NOTE:
-   * distinct from `cacheKeyParams` above (that is the cache-key dependency
-   * list). On failure the loader RPC responds 400 and the error boundary
-   * catches it.
+   * Standard Schema validating + coercing `ctx.location.searchParams`. On
+   * failure the loader RPC responds 400 and the error boundary catches it.
    */
   searchSchema?: StandardSchemaV1;
   /**
@@ -417,17 +413,11 @@ export type InternalLoaderOptions<T> = DefineLoaderOptions<T> & {
 // this map in the process-wide Symbol registry, so the REGISTRY is shared
 // across every consumer of @hono-preact/iso in the same V8 isolate, including a
 // long-lived Node process serving multiple tenants from one realm. What the
-// registry holds is the cache INSTANCE per loader id, never a cached value: the
-// instance is a set of closures over its own key, and on the server it reads
-// and writes cached values through the per-request AsyncLocalStorage store (see
-// `createCache` in cache.ts). So two concurrent requests, hence two tenants,
-// each get their own per-request store and never observe each other's cached
-// data even though they hold the same cache instance. The shared identity is
-// intentional: in the browser it is what lets sibling routes (and duplicate
-// hoisted copies of iso) share one cache, so a cross-route `ref.invalidate()`
-// is seen everywhere; on the server the per-request ALS store supplies the
-// isolation. There is no cross-tenant data leak here, so the registry stays a
-// process-global by design rather than being threaded per request.
+// registry holds on the server is an EMPTY cache per loader id: `put` stores
+// nothing outside the browser (see `createCache` in cache.ts), so no request
+// can observe another's data. The shared identity is intentional: in the
+// browser it is what lets sibling routes (and duplicate hoisted copies of iso)
+// share one cache, so a cross-route `ref.invalidate()` is seen everywhere.
 const SHARED_CACHES_KEY = Symbol.for('@hono-preact/iso/loaderCaches');
 
 type SharedCacheMap = Map<symbol, LoaderCache<unknown>>;
@@ -663,7 +653,6 @@ export function makeLoaderRef(
     __routeId: opts?.__routeId,
     fn,
     cache,
-    cacheKeyParams: opts?.cacheKeyParams ?? [],
     searchSchema: opts?.searchSchema,
     paramsSchema: opts?.paramsSchema,
     // Route-bound iff created via `serverRoute().loader` (which threads a

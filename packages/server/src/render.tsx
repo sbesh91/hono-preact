@@ -30,6 +30,8 @@ import {
   takeServerDeny,
   takeChannelSnapshot,
   CHANNEL_HEADER,
+  SearchReadTracker,
+  setDocumentSearchReads,
   encodeSnapshot,
   dispatchServer,
   partitionUse,
@@ -148,9 +150,13 @@ export async function renderPage(
     rootResult = await runRequestScope(
       async (): Promise<RootOutcome | RootValue> => {
         const reqUrl = new URL(c.req.url);
+        const documentReads = new SearchReadTracker();
+        setDocumentSearchReads(documentReads);
         const location = {
           path: reqUrl.pathname,
-          searchParams: Object.fromEntries(reqUrl.searchParams),
+          searchParams: documentReads.track(
+            Object.fromEntries(reqUrl.searchParams)
+          ),
           // Path params are route-match output; the root layer runs before
           // route matching, so they're empty here. Page-layer middleware
           // (added in a follow-up) will have them populated.
@@ -192,7 +198,7 @@ export async function renderPage(
                   routes,
                   // The pathname as `LocationProvider` normalizes it.
                   path: reqUrl.pathname.replace(/\/+$/g, '') || '/',
-                  searchParams: location.searchParams,
+                  searchParams: Object.fromEntries(reqUrl.searchParams),
                   c,
                 });
               }

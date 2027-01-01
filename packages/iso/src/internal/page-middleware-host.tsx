@@ -21,6 +21,7 @@ import wrapPromise from './wrap-promise.js';
 import { hasClientNavigated } from './history-shim.js';
 import { HonoRequestContext } from './contexts.js';
 import { findPreResolvedGuard } from './pre-resolved.js';
+import { trackDocumentSearch } from './document-search-reads.js';
 
 type HostResult = { outcome: Outcome | undefined };
 
@@ -86,7 +87,10 @@ export function startChain(
       scope: 'page',
       c: honoCtx,
       signal: honoCtx.req?.raw?.signal ?? new AbortController().signal,
-      location,
+      location: {
+        ...location,
+        searchParams: trackDocumentSearch(location.searchParams ?? {}),
+      },
     },
     inner: async () => undefined,
   }).then((r) =>

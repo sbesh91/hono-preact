@@ -333,7 +333,6 @@ export const serverLoaders = {
     },
     {
       searchSchema: z.object({ page: z.coerce.number().min(1).default(1) }),
-      cacheKeyParams: ['page'],
     }
   ),
 };
@@ -361,7 +360,7 @@ The loader's `ctx.location.searchParams` and `ctx.location.pathParams` types nar
 
 **Note:** `useParams()` on the client always returns raw string params from the route match. The coerced types are a loader-side concern only.
 
-**Cache keys and search params:** `searchSchema` does not automatically add params to the client-side cache key. When the loader's data depends on a search param, declare that param in `cacheKeyParams` (as shown above for `page`). Without it, navigating `?page=1` to `?page=2` returns the cached page-1 result.
+**Refetching:** a loader runs again when a search param its `searchSchema` reads changes, so `?page=1` to `?page=2` refetches the list above and `?tab=done` does not. See [Search params and refetching](/docs/loaders#search-params-and-refetching).
 
 ## Validation timing and what middleware sees
 

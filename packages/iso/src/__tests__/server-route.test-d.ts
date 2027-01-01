@@ -103,11 +103,11 @@ function _probes() {
 
 function _loaderOptions() {
   const route = serverRoute('/board/:projectId');
-  route.loader(async () => 1, { cacheKeyParams: '*' });
+  route.loader(async () => 1, { use: [] });
   // @ts-expect-error an unknown option is an error on its own
-  route.loader(async () => 1, { cacheKeyParam: '*' });
+  route.loader(async () => 1, { uses: [] });
   // @ts-expect-error and beside a schema
-  route.loader(async () => 1, { searchSchema: PageSearch, cacheKeyParam: '*' });
+  route.loader(async () => 1, { searchSchema: PageSearch, uses: [] });
 }
 
 function _routeless() {
@@ -122,13 +122,11 @@ function _routeless() {
     yield 1;
   });
   expectTypeOf(stream).toEqualTypeOf<LoaderRef<number, true>>();
-  // There is no location to validate or key a cache on.
+  // There is no location to validate.
   // @ts-expect-error no path params without a route
   standalone.loader(async () => 1, { paramsSchema: PageSearch });
   // @ts-expect-error no search params without a route
   standalone.loader(async () => 1, { searchSchema: PageSearch });
-  // @ts-expect-error no location to key on
-  standalone.loader(async () => 1, { cacheKeyParams: '*' });
 
   expectTypeOf(
     standalone.action(async (_ctx, payload: { x: number }) => payload.x)
