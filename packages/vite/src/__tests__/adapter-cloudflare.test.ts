@@ -12,22 +12,59 @@ const ctx = {
   assetNames: [],
 };
 
+/** The config function the adapter hands Cloudflare's plugin. */
+function adapterConfig() {
+  cloudflareAdapter().vitePlugins(ctx);
+  const config = vi.mocked(cloudflare).mock.lastCall?.[0]?.config;
+  if (typeof config !== 'function') throw new Error('no config function');
+  return config;
+}
+
+type WranglerConfig = Parameters<ReturnType<typeof adapterConfig>>[0];
+
+const wrangler = (file: Partial<WranglerConfig> = {}) =>
+  ({ durable_objects: { bindings: [] }, ...file }) as unknown as WranglerConfig;
+
 describe('cloudflareAdapter', () => {
   it('is named "cloudflare"', () => {
     expect(cloudflareAdapter().name).toBe('cloudflare');
   });
 
   it('supplies the generated entry as `main` unless the wrangler file sets one', () => {
-    cloudflareAdapter().vitePlugins(ctx);
-    const config = vi.mocked(cloudflare).mock.lastCall?.[0]?.config;
-    if (typeof config !== 'function') throw new Error('no config function');
-    const fileConfig = (main?: string) =>
-      ({ main }) as Parameters<typeof config>[0];
-    expect(config(fileConfig())).toEqual({
+    const config = adapterConfig();
+    expect(config(wrangler())).toEqual({
       main: GENERATED_ENTRY_WRAPPER_RELATIVE,
     });
-    expect(config(fileConfig('/app/src/worker.ts'))).toEqual({
+    expect(config(wrangler({ main: '/app/src/worker.ts' }))).toEqual({
       main: '/app/src/worker.ts',
+    });
+  });
+
+  describe('Durable Object class names', () => {
+    const binding = (class_name: string, script_name?: string) => ({
+      durable_objects: {
+        bindings: [{ name: 'REALTIME', class_name, script_name }],
+      },
+    });
+
+    it.each([undefined, `/app/${GENERATED_ENTRY_WRAPPER_RELATIVE}`])(
+      'rejects a class the generated entry does not export (main: %s)',
+      (main) => {
+        expect(() =>
+          adapterConfig()(wrangler({ main, ...binding('MyDO') }))
+        ).toThrow(/"REALTIME".*"MyDO".*"HonoPreactRealtimeDO"/);
+      }
+    );
+
+    it.each([
+      ['the exported class', binding('HonoPreactRealtimeDO')],
+      ['a class in another worker', binding('MyDO', 'other-worker')],
+      [
+        "a class the app's own entry exports",
+        { main: '/app/src/worker.ts', ...binding('MyDO') },
+      ],
+    ])('accepts %s', (_, file) => {
+      expect(() => adapterConfig()(wrangler(file))).not.toThrow();
     });
   });
 
@@ -94,44 +131,10 @@ describe('cloudflareAdapter', () => {
     // `installRealtimeConnector(`), so this stays distinct after the regroup.
     expect(tail).toContain(`from 'hono-preact/internal/runtime';`);
     expect(tail).toContain('installRealtimeConnector,');
-    // The binding is read as a bracketed string access so any binding name is
-    // safe; the same name is passed through so the missing-binding error names
-    // the developer's actual env key.
     expect(tail).toContain(
-      'makeCfForwardConnector((c) => c.env?.["HONO_PREACT_REALTIME"], "HONO_PREACT_REALTIME")'
+      'makeCfForwardConnector((c) => c.env?.HONO_PREACT_REALTIME)'
     );
     expect(tail).toContain('installRealtimeConnector(');
-  });
-
-  it('wrapEntry honors custom realtimeBinding and realtimeClass names', () => {
-    const tail = cloudflareAdapter({
-      realtimeBinding: 'MY_REALTIME',
-      realtimeClass: 'MyRealtimeDO',
-    }).wrapEntry(ctx);
-    // Binding name flows into both the env access and the error-naming arg.
-    expect(tail).toContain(
-      'makeCfForwardConnector((c) => c.env?.["MY_REALTIME"], "MY_REALTIME")'
-    );
-    // Class name flows into the re-export declaration wrangler binds against.
-    expect(tail).toContain(
-      'export class MyRealtimeDO extends __HonoPreactRealtimeDO {}'
-    );
-    // The default names must NOT appear when overridden.
-    expect(tail).not.toContain('HONO_PREACT_REALTIME');
-    expect(tail).not.toContain(
-      'export class HonoPreactRealtimeDO extends __HonoPreactRealtimeDO'
-    );
-  });
-
-  it('rejects a realtimeClass that is not a valid JS identifier', () => {
-    // Emitted as a `class` declaration name, so a non-identifier would produce
-    // a syntactically broken entry; fail loud at config time instead.
-    expect(() => cloudflareAdapter({ realtimeClass: 'has space' })).toThrow(
-      /realtimeClass must be a valid JavaScript identifier/
-    );
-    expect(() => cloudflareAdapter({ realtimeClass: '1bad' })).toThrow(
-      /realtimeClass must be a valid JavaScript identifier/
-    );
   });
 
   it('wrapEntry installs the CF pub/sub backend off the captured runtime', () => {
@@ -146,9 +149,7 @@ describe('cloudflareAdapter', () => {
     // assert the call name and the contiguous inner call separately, matching
     // how the existing makeCfForwardConnector assertion is written.
     expect(tail).toContain('installPubSubBackend(');
-    expect(tail).toContain(
-      'makeCfPubSubBackend(getRealtimeRuntime, "HONO_PREACT_REALTIME")'
-    );
+    expect(tail).toContain('makeCfPubSubBackend(getRealtimeRuntime)');
   });
 
   it('wrapEntry runs each request inside its { env, ctx } via AsyncLocalStorage', () => {
@@ -159,15 +160,6 @@ describe('cloudflareAdapter', () => {
     expect(tail).toContain('coreApp.fetch(request, env, ctx)');
     // The bare `export default coreApp;` is replaced by the wrapper.
     expect(tail).not.toContain('export default coreApp;');
-  });
-
-  it('wrapEntry threads a custom binding into the pub/sub backend too', () => {
-    const tail = cloudflareAdapter({
-      realtimeBinding: 'MY_REALTIME',
-    }).wrapEntry(ctx);
-    expect(tail).toContain(
-      'makeCfPubSubBackend(getRealtimeRuntime, "MY_REALTIME")'
-    );
   });
 
   it('exposes a vitePlugins function', () => {
