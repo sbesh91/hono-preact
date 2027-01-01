@@ -33,6 +33,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   parseOtp,
+  findReleaseNotes,
   buildPublishArgs,
   otpFailureHint,
   sleepSync,
@@ -65,7 +66,6 @@ if (pkg.private) {
   process.exit(1);
 }
 
-const [major, minor] = version.split('.');
 
 console.log(`Releasing ${name}@${version}${dryRun ? ' (dry-run)' : ''}`);
 
@@ -147,23 +147,9 @@ if (dryRun) {
   }
 }
 
-const findReleaseNotes = () => {
-  const specsDir = join(ROOT, 'docs/superpowers/specs');
-  try {
-    // Anchored to ui's own notes shape: `<date>-ui-vX.Y-release-notes.md`.
-    // Mirrors the umbrella's matcher in release.mjs so neither script can grab
-    // the other's notes file (see the note there).
-    const notesRe = new RegExp(
-      `^\\d{4}-\\d{2}-\\d{2}-ui-v${major}\\.${minor}-release-notes\\.md$`,
-    );
-    const match = readdirSync(specsDir).find((f) => notesRe.test(f));
-    return match ? `docs/superpowers/specs/${match}` : null;
-  } catch {
-    return null;
-  }
-};
-
-const notes = findReleaseNotes();
+const SPECS = 'docs/superpowers/specs';
+const notesFile = findReleaseNotes(readdirSync(join(ROOT, SPECS)), version, 'ui-');
+const notes = notesFile && `${SPECS}/${notesFile}`;
 console.log('');
 console.log(`Released ${name}@${version}. Create the GitHub release:`);
 // --latest=false is REQUIRED, not optional: `gh release create` defaults to
@@ -173,5 +159,5 @@ if (notes) {
   console.log(`  gh release create '${tagName}' -F ${notes} --title '${name}@${version}' --latest=false`);
 } else {
   console.log(`  gh release create '${tagName}' -F <path-to-release-notes.md> --title '${name}@${version}' --latest=false`);
-  console.log(`  (no release notes file found in docs/superpowers/specs/ matching ui-v${major}.${minor})`);
+  console.log(`  (no release notes file for ui-v${version} in ${SPECS}/)`);
 }
