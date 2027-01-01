@@ -266,7 +266,7 @@ throw deny({ code: 'CONFLICT', data: { field: 'title' } });
 // Explicit status overrides the code's default
 throw deny({ status: 403, code: 'UNAUTHORIZED' });
 
-// Numeric status form still works exactly as before (no code attached)
+// Numeric status form, no code attached
 throw deny(404, 'Not found');
 ```
 
