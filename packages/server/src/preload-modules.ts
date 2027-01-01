@@ -7,7 +7,8 @@
 // Delivery is universal: the SSR document injects `<link rel="modulepreload">`
 // tags (assembled in document-shell.ts, which owns the escaping), and
 // `preloadLinkHeader` builds a `Link:` response header (honored before body
-// parse, and promotable to 103 Early Hints by the CDN/adapter).
+// parse). Cloudflare does not promote these entries to 103 Early Hints: it only
+// promotes `preload` and `preconnect`.
 
 import type { RoutePreloadMap } from './route-preload-match.js';
 import type { PreloadArtifact } from '@hono-preact/iso/internal/contract';
