@@ -10,19 +10,24 @@ positioning is not used.
 
 ## What's here
 
-The reference is grouped as the library grows:
-
 - **Overlays:** [Dialog](/docs/components/dialog), [Popover](/docs/components/popover), [Tooltip](/docs/components/tooltip), [Menu](/docs/components/menu), [Context Menu](/docs/components/context-menu), [Select](/docs/components/select), [Combobox](/docs/components/combobox), [Toast](/docs/components/toast).
 - **Building blocks:** [Listbox](/docs/components/listbox), the mid-level part set for command palettes and custom listboxes.
 - **Data display:** [Table](/docs/components/table), parts for a sortable data table built on TanStack Table, from the `hono-preact-ui/table` entry.
 - **Foundations:** the shared primitives the components build on: the render-prop
   and ref helpers ([renderElement](/docs/components/render-element),
   [mergeRefs](/docs/components/merge-refs)), controlled state
-  ([useControllableState](/docs/components/use-controllable-state)), and the
-  overlay building blocks for positioning, dismissal, and focus return
-  ([usePosition](/docs/components/use-position),
+  ([useControllableState](/docs/components/use-controllable-state)), list
+  keyboard and selection behavior
+  ([useListNavigation](/docs/components/use-list-navigation),
+  [useTypeahead](/docs/components/use-typeahead),
+  [useListboxSelection](/docs/components/use-listbox-selection)), and the
+  overlay building blocks for positioning, dismissal, focus return, hover
+  paths, and exit animations ([usePosition](/docs/components/use-position),
+  [usePositioner](/docs/components/use-positioner),
   [useDismiss](/docs/components/use-dismiss),
-  [useFocusReturn](/docs/components/use-focus-return)).
+  [useFocusReturn](/docs/components/use-focus-return),
+  [useSafeArea](/docs/components/use-safe-area),
+  [usePresence](/docs/components/use-presence)).
 
 ## Conventions
 

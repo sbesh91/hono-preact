@@ -13,6 +13,12 @@ pnpm add hono-preact hono preact
 pnpm add -D vite
 ```
 
+For Cloudflare Workers, also add the two packages its adapter uses:
+
+```bash
+pnpm add -D @cloudflare/vite-plugin wrangler
+```
+
 ## Quick start
 
 ```ts
@@ -39,9 +45,11 @@ Full walkthrough: https://framework.sbesh.com/docs/quick-start
 ## Subpaths
 
 - `hono-preact`: iso runtime exports (routes, pages, loaders, actions, forms, middleware, outcomes).
-- `hono-preact/page`: page-scope outcome kitchen sink (`redirect`, `deny`, `render`, predicates).
+- `hono-preact/page`: the outcomes a page guard can return (`redirect`, `deny`, `render`) and their predicates.
 - `hono-preact/server`: the public server barrel: `renderPage`, `setLink`, `HonoContext`, `useHonoContext`.
 - `hono-preact/vite`: `honoPreact()` plugin for Vite.
+- `hono-preact/adapter-cloudflare`: `cloudflareAdapter()` for Cloudflare Workers.
+- `hono-preact/adapter-node`: `nodeAdapter()` for Node.
 - `hono-preact/internal`: advanced exports for tooling authors. No stability guarantee.
 
 ## License

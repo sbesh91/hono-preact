@@ -8,9 +8,9 @@ A small full-stack framework. Hono on the edge, Preact in the browser, manifest 
 
 ## What it is
 
-`hono-preact` is a single-package framework that pairs Hono (the runtime that handles requests on Cloudflare Workers) with Preact (the renderer in the browser). Routes are declared in code, not inferred from a folder tree, and loaders, actions, guards, and forms are typed end-to-end.
+`hono-preact` is a single-package framework that pairs Hono (the server that handles requests on Cloudflare Workers or Node) with Preact (the renderer in the browser). Routes are declared in code, not inferred from a folder tree, and loaders, actions, guards, and forms are typed end-to-end.
 
-Four files. That's the whole project shape.
+Four files are the core of every project.
 
 ## Quick start
 
@@ -33,7 +33,7 @@ Full CLI reference: [Docs · CLI](https://framework.sbesh.com/docs/cli).
 
 ## What a project looks like
 
-These are the four files the scaffolder writes:
+The core of a scaffolded app is four files:
 
 ```ts
 // vite.config.ts
@@ -64,7 +64,8 @@ export default function Home() {
 ```tsx
 // src/Layout.tsx
 import { ClientScript, Head } from 'hono-preact';
-export default function Layout({ children }) {
+import type { ComponentChildren } from 'preact';
+export default function Layout({ children }: { children: ComponentChildren }) {
   return (
     <html>
       <Head defaultTitle="hono-preact" />
@@ -88,14 +89,16 @@ pnpm add hono-preact hono preact
 pnpm add -D vite
 ```
 
+For Cloudflare Workers, also add the two packages its adapter uses:
+
+```bash
+pnpm add -D @cloudflare/vite-plugin wrangler
+```
+
 ## Status
 
 `v0.15.0`. Pre-1.0; expect changes between minor versions.
 
-## Contributing
-
-See [CONTRIBUTING.md](./CONTRIBUTING.md).
-
 ## License
 
-[MIT](./LICENSE)
+MIT

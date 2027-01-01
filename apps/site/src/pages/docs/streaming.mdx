@@ -66,7 +66,7 @@ export default DashboardView;
 
 To keep a growing log or progressive result list instead, accumulate into an array: `{ initial: [], reduce: (acc, chunk) => [...acc, chunk] }`. Components re-render on each new chunk automatically.
 
-See `/demo/projects/:projectId/issues/:issueId` for a running example of multi-loader streaming: the issue detail page declares multiple loaders in `serverLoaders`, each with its own `.View()` component streaming independently.
+See a task page in the [demo](/demo) for a running example: the task and its activity load once, and the comments stream in one at a time.
 
 ## Multi-loader streaming
 
@@ -191,7 +191,7 @@ An action can be a streaming generator that yields progress chunks and returns a
 import { serverRoute } from 'hono-preact';
 
 export const serverActions = {
-  bulkImport: serverRoute('/dashboard').action(async function* (
+  bulkImport: serverRoute('/watched').action(async function* (
     ctx,
     payload: { count: number }
   ) {
@@ -248,10 +248,12 @@ const bulkImport = useAction(serverActions.bulkImport, {
 });
 
 <Form action={bulkImport}>
-  <input name="url" />
+  <input name="count" type="number" />
   <button type="submit">Import</button>
 </Form>;
 ```
+
+Form fields arrive as strings. Give the action an [`input` schema](/docs/validation) that turns `count` into a number.
 
 This form needs JavaScript. Without it the browser can't read a stream, and the server answers the plain form post with HTTP 405.
 
@@ -260,17 +262,21 @@ This form needs JavaScript. Without it the browser can't read a stream, and the 
 Streaming loaders and actions use a server-sent event (SSE) wire format. You can inspect the framing directly with curl:
 
 ```bash
-# Streaming loader endpoint
-curl -N 'http://localhost:5173/demo/projects/inf/tasks/t-1'
+# Streaming loader
+curl -N -X POST http://localhost:5173/__loaders \
+  -H 'Content-Type: application/json' \
+  -d '{"module":"src/pages/dashboard","loader":"default","location":{"path":"/dashboard","pathParams":{},"searchParams":{}}}'
 
-# Streaming action: must include Accept: text/event-stream (replace module key and action name)
-curl -N -X POST http://localhost:5173/movies \
+# Streaming action: post to the page, and include Accept: text/event-stream
+curl -N -X POST http://localhost:5173/watched \
   -H 'Content-Type: application/json' \
   -H 'Accept: text/event-stream' \
-  -d '{"module":"pages/movies.server","action":"bulkImport","payload":{"count":5}}'
+  -d '{"module":"src/pages/watched","action":"bulkImport","payload":{"count":5}}'
 ```
 
-Each chunk arrives as a `data:` line followed by a blank line (standard SSE framing). The final result for actions arrives as a `result:` line. Parsing is handled automatically by the framework on the client.
+`module` is the path of the `.server.ts` file from the project root, without its extension.
+
+Each chunk arrives as a `data:` line followed by a blank line (standard SSE framing). The final result of an action arrives as an `event: result` line with its own `data:` line. Parsing is handled automatically by the framework on the client.
 
 ## See also
 

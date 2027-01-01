@@ -39,7 +39,7 @@ function describeEvent(e: ActivityEvent): string {
 const SHELL =
   'demo-activity-bar fixed inset-x-3 bottom-3 z-40 sm:bottom-6 sm:left-auto sm:right-6 sm:w-[22rem] overflow-hidden rounded-xl border border-border bg-surface-subtle/95 shadow-lg backdrop-blur';
 
-// Suspense fallback (connecting state). The same markup the server renders for
+// The `connecting` state. The same markup the server renders for
 // the live loader and the client shows until the first chunk, so hydration
 // adopts it. Exported for the fallback render test.
 export function ConnectingBar() {
@@ -139,10 +139,10 @@ function Feed({
 }
 
 // Live-activity bar consumed via the framework's `.View` convention: an
-// accumulating stream folded into a capped feed. `.View` renders through
-// LoaderHost (Suspense + useId), so the bar hydrates cleanly inside the lazy
-// projects-shell layout (no orphan, no isBrowser guard). On SSR the loader
-// never runs and the fallback renders; the client connects and folds chunks.
+// accumulating stream folded into a capped feed. On SSR the generator never
+// runs and the `connecting` arm renders; the client hydrates that markup, then
+// connects and folds chunks.
+//
 // The `.View` render fn, pulled out as a named export so the SSR regression
 // guard (ActivityBar.ssr.test.tsx) can drive the REAL render fn + Feed through
 // a real (keyed) live loader, exactly as ActivityBar does.

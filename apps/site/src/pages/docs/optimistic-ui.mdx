@@ -54,7 +54,7 @@ There are two pieces:
 | `action`             | the value `useAction` returns | The submissions to follow. It can come from a parent, so a child can show changes its parent's form made. |
 | `base`               | `TBase`                       | The confirmed value, usually loader data.                                                                 |
 | `apply`              | `(current, payload) => TBase` | Returns `current` with one submission applied. `payload` is what the action's callbacks receive.          |
-| `options.transition` | `boolean`                     | Animates a failed change as it leaves, in a [view transition](#view-transitions).                         |
+| `options.transition` | `boolean`                     | Animates a failed change as it leaves, in a [view transition](/docs/view-transitions).                    |
 
 It returns a `ReadonlySignal<TBase>`: `base` with `apply` run once for each submission, oldest first. On the server it holds `base`.
 

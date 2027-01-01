@@ -14,7 +14,11 @@ npm install hono-preact-ui
 
 Requires `preact` (>=10.28.0 <11) as a peer dependency.
 
+The data table lives in its own entry, `hono-preact-ui/table`, and needs
+`@tanstack/preact-table`. See the
+[Table guide](https://framework.sbesh.com/docs/components/table).
+
 ## Documentation
 
 Component guides and the full API reference live at
-[framework.sbesh.com](https://framework.sbesh.com).
+[framework.sbesh.com/docs/components](https://framework.sbesh.com/docs/components).

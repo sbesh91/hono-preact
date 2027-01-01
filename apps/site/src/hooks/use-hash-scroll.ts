@@ -2,8 +2,8 @@ import { useEffect, useRef } from 'preact/hooks';
 import { useLocation } from 'hono-preact';
 import { useViewTransitionLifecycle } from 'hono-preact';
 
-// Scroll to the URL hash target after a soft (preact-iso) navigation, which does
-// not scroll on its own.
+// Scroll to the URL hash target after a soft navigation, which does not
+// scroll on its own.
 //
 // The subtlety is the framework's View Transitions: every in-app navigation
 // renders inside `startViewTransition`, and while that transition is animating,
@@ -18,19 +18,18 @@ import { useViewTransitionLifecycle } from 'hono-preact';
 //     at afterSwap (an unusually slow cold flush), the transition has finished by
 //     now, so a scroll is no longer a no-op.
 //
-// A MutationObserver (the previous approach) cannot hit either window reliably:
+// A MutationObserver cannot hit either window reliably:
 // it fires on its own microtask timing, which in practice lands mid-transition,
-// where scrollIntoView no-ops; it then disconnects, and the scroll is silently
-// lost. That was the cross-page flake.
+// where scrollIntoView no-ops, and the scroll is silently lost.
 //
 // A same-path hash link (`/docs/loaders#retries` clicked while already on
-// `/docs/loaders`) is a fourth case neither trigger above reaches: preact-iso's
+// `/docs/loaders`) is a fourth case neither trigger above reaches: the router's
 // click handler intercepts it, preventDefaults, and pushes the new URL, but its
 // pathname and search are unchanged, so the view-transition scheduler never
 // classifies the flush as a navigation. No transition runs and neither
 // `afterSwap` nor `afterTransition` fires. There is also no transition to race,
 // so nothing blocks scrolling as soon as the flush commits. We key an effect on
-// `useLocation().url`, which preact-iso updates (hash included) for an
+// `useLocation().url`, which the router updates (hash included) for an
 // intercepted click: when a `url` change lands on the same path as the previous
 // one, it can only be that fourth case, so we scroll directly. A path change
 // still defers to the `afterSwap`/`afterTransition` triggers above, since that

@@ -1,19 +1,19 @@
 import { defineChannel, serverRoute, liveStream, publish } from 'hono-preact';
 
 // In-process demo state. The Node adapter runs one process, so publish from the
-// action reaches the live loader's subscription (cross-isolate fan-out needs the
-// Durable-Object backend, a later release).
+// action reaches the live loader's subscription (several processes need a shared
+// backend).
 let count = 0;
 const counter = defineChannel('counter')();
 const route = serverRoute('/');
 
 export const serverLoaders = {
-  // Existing non-live greeting (unchanged behavior).
+  // A single value, rendered on the server.
   default: route.loader(async () => ({
     message: 'Hello from the Node adapter loader',
     renderedAt: new Date().toISOString(),
   })),
-  // New: a live loader that re-pushes the count on every publish.
+  // A live loader that re-pushes the count on every publish.
   count: route.loader(
     liveStream({
       topic: () => counter.key(),

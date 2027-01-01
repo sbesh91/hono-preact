@@ -15,13 +15,14 @@ const LAYERS = [
   { name: 'Task view', role: 'detail', seg: '102000' },
 ] as const;
 
-const SNIPPET = `defineRoutes([
-  { path: '/', layout: Shell, children: [
-    { path: 'projects/:id', layout: Project, children: [
-      { path: 'tasks/:taskId', view: Task },
-    ] },
-  ] },
-]);`;
+const SNIPPET = `defineRoutes([{
+  path: '/projects/:id',
+  layout: () => import('./Project.js'),
+  children: [{
+    path: 'tasks/:taskId',
+    view: () => import('./Task.js'),
+  }],
+}]);`;
 
 // The whole nested manifest is always on screen (no layers appear or collapse,
 // so nothing clips or jumps). `active` is the deepest node the URL has reached;

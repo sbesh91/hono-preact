@@ -116,8 +116,7 @@ export function ChapterStreaming(): VNode {
             <h2 class="hx-scene__title">Data that streams in.</h2>
             <p class="hx-scene__desc">
               A loader can be an async generator. Each value it yields streams
-              over SSE, or inlines during SSR, and folds into the live UI the
-              moment it lands.
+              over SSE and folds into the live UI the moment it lands.
             </p>
           </div>
 
@@ -134,7 +133,9 @@ export function ChapterStreaming(): VNode {
                     <li class="hx-stream__item">
                       Fold snapshots in order of arrival
                     </li>
-                    <li class="hx-stream__item">Reconnect on drop</li>
+                    <li class="hx-stream__item">
+                      Stop the stream on navigation
+                    </li>
                   </ul>
                 </Region>
                 <Region
@@ -162,7 +163,7 @@ export function ChapterStreaming(): VNode {
             </BrowserFrame>
 
             <Wire caption="network: SSE">
-              <Lane label="GET /feed" start={0} size={0.1} tone="grad" />
+              <Lane label="POST /__loaders" start={0} size={0.1} tone="grad" />
               <Lane label="list" start={0.12} size={0.25} />
               <Lane label="header" start={0.1} size={0.8} />
               <Lane label="chart" start={0.14} size={0.46} />

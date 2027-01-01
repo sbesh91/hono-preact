@@ -18,8 +18,8 @@ const WHY: { lead: string; body: string }[] = [
     body: 'Every submission is tracked on its own. When one fails, only its row goes away; the others stay put.',
   },
   {
-    lead: 'Revalidate by reference',
-    body: 'The action re-runs exactly the loaders it invalidates. No cache keys to name, nothing stale left on screen.',
+    lead: 'Revalidates itself',
+    body: 'When the action succeeds, the loaders on the page run again. No cache keys to name, nothing stale left on screen.',
   },
   {
     lead: 'Progressive',
@@ -91,16 +91,10 @@ export function ChapterMutations(): VNode {
             </BrowserFrame>
             <Wire caption="network: mutation + revalidate">
               <Lane
-                label="POST /projects"
+                label="POST /projects/acme"
                 start={0.05}
                 size={0.32}
                 tone="accent"
-              />
-              <Lane
-                label="POST (dup)"
-                start={0.16}
-                size={0.2}
-                cancelAt={0.34}
               />
               <Lane
                 label="POST /__loaders"

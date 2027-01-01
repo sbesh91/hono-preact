@@ -12,10 +12,8 @@ import { ArchivedProjectNotice } from '../components/demo/ArchivedProjectNotice.
 // loader and action scope deny instead: a client-side nav to an archived
 // project surfaces the message through the board View's errorFallback, a full
 // reload gets the swapped notice page, and a mutation addressed to the
-// archived project's URL is refused. A route-node guard now covers action
-// scope because a route-bound action
-// carries a route-authoritative location (#288); the task-detail actions are
-// already route-bound and the board actions are bound below.
+// archived project's URL is refused. The guard covers actions because a
+// route-bound action carries its route's location.
 export function archivedOutcomeFor(
   scope: 'page' | 'loader' | 'action',
   projectId: string | undefined
@@ -31,7 +29,7 @@ export function archivedOutcomeFor(
 
 // Declared as `use` on the /demo/projects/:projectId route node, so it runs for
 // the page render, every loader RPC, and every route-bound action under that
-// node. Every scope now carries a location (action optionally, for route-bound
+// node. Every scope carries a location (action optionally, for route-bound
 // actions), so the gate reads pathParams uniformly.
 export const archivedGateServer = defineServerMiddleware(async (ctx, next) => {
   const outcome = archivedOutcomeFor(

@@ -17,12 +17,10 @@ export default defineRoutes([
       {
         path: '',
         view: () => import('./pages/movies-list.js'),
-        server: () => import('./pages/movies-list.server.js'),
       },
       {
         path: ':id',
         view: () => import('./pages/movie.js'),
-        server: () => import('./pages/movie.server.js'),
       },
     ],
   },
@@ -122,13 +120,12 @@ The tree form types the whole binding surface from the tree structure: the path 
 
 ## Loaders per layout, per leaf
 
-A layout MAY declare its own `server` module. Its loaders are scoped to the layout's matched location, not the deepest active child route, and do not re-fire when navigating between children under the same layout. See [Layout-level loaders](/docs/loaders#layout-level-loaders) for the full pattern.
+A layout can have its own loaders, in a `.server.ts` file next to it. They are scoped to the layout's matched location, not the deepest active child route, and do not re-fire when navigating between children under the same layout. See [Layout-level loaders](/docs/loaders#layout-level-loaders) for the full pattern.
 
 ```ts
 {
   path: '/movies',
-  layout: () => import('./pages/movies-layout.js'),
-  server: () => import('./pages/movies-layout.server.js'),  // ok: layout-scoped loaders
+  layout: () => import('./pages/movies-layout.js'), // movies-layout.server.ts holds its loaders
   children: [...],
 }
 ```
@@ -142,8 +139,7 @@ If you want chrome plus a leaf loader at the same URL, structure it as a layout 
   children: [
     {
       path: '',
-      view: () => import('./pages/movies-list.js'),
-      server: () => import('./pages/movies-list.server.js'),  // loader for /movies
+      view: () => import('./pages/movies-list.js'), // movies-list.server.ts holds the loader for /movies
     },
     // ... other children
   ],
@@ -252,4 +248,4 @@ This pattern remounts the chrome on each navigation, so it's only appropriate wh
 
 - [The Route Table](/docs/routes): the `defineRoutes` factory and the manifest.
 - [Adding Pages](/docs/pages): view authoring.
-- [Server Loaders](/docs/loaders): what `server` imports provide.
+- [Server Loaders](/docs/loaders): what `.server.ts` modules provide.

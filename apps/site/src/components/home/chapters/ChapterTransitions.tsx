@@ -13,7 +13,7 @@ const IDEAS: { lead: string; body: string }[] = [
   },
   {
     lead: 'Direction-aware',
-    body: 'Forward navigations slide left, back slides right, keyed off nav types the framework adds for you.',
+    body: 'The framework marks every navigation as forward or back, so a few lines of CSS can slide each one its own way.',
   },
   {
     lead: 'Shared-element morph',

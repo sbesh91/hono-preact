@@ -29,9 +29,9 @@ export function ChapterSSR(): VNode {
             </p>
             <h2 class="hx-scene__title">SSR, no client waterfall.</h2>
             <p class="hx-scene__desc">
-              Loaders run in parallel on the server and one HTML document
-              streams down. The client never staircases through per-component
-              fetches.
+              Loaders run in parallel on the server and the page arrives as one
+              finished HTML document. The client never staircases through
+              per-component fetches.
             </p>
           </div>
 

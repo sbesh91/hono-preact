@@ -37,9 +37,9 @@ const DemoIndex: FunctionComponent = () => {
           </div>
           <h1 class="text-xl font-bold text-foreground">Tasks demo</h1>
           <p class="mt-1 text-sm text-muted">
-            Everything here is built with <code>hono-preact</code>, exercising
-            every feature the framework ships: loaders, actions, streaming,
-            guards, view transitions, and UI primitives.
+            Everything here is built with <code>hono-preact</code>, from
+            loaders, actions, and streaming to guards, rooms, view transitions,
+            and UI primitives.
           </p>
         </div>
         <p class="mb-4 text-sm text-muted">
