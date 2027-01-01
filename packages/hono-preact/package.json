@@ -84,7 +84,7 @@
     "dev": "tsc --watch",
     "prepack": "node --disable-warning=ExperimentalWarning ../../apps/site/scripts/generate-bundled-corpus.ts && node scripts/publish-manifest.mjs prepack",
     "postpack": "node scripts/publish-manifest.mjs postpack",
-    "prepublishOnly": "tsc && node scripts/consolidate.mjs",
+    "prepublishOnly": "pnpm --filter '@hono-preact/*' exec rm -rf dist && pnpm --filter '@hono-preact/*' build && rm -rf dist && tsc && node scripts/consolidate.mjs",
     "typecheck:tests": "tsc --noEmit -p tsconfig.test.json"
   },
   "dependencies": {
