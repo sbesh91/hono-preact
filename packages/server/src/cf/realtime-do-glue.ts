@@ -81,16 +81,12 @@ function stripForwardedHpHeaders(headers: Headers): void {
  * is rebuilt from `c.req.raw` with a cloned `Headers` (the spike-confirmed
  * shape) before the `x-hp-*` headers are stamped on.
  *
- * @param getNamespace reads the DO binding off the request context (the adapter
- *   passes `(c) => c.env[<realtimeBinding>]`, by default
- *   `(c) => c.env.HONO_PREACT_REALTIME`). Returns undefined when the binding is
- *   missing, which is a clear configuration error.
- * @param bindingName the configured binding name, used only to name the binding
- *   in the missing-binding error so it points at the developer's actual env key.
+ * @param getNamespace reads the HONO_PREACT_REALTIME binding off the request
+ *   context. Returns undefined when the binding is missing, which is a clear
+ *   configuration error.
  */
 export function makeCfForwardConnector(
-  getNamespace: (c: Context) => DurableObjectNamespace | undefined,
-  bindingName = 'HONO_PREACT_REALTIME'
+  getNamespace: (c: Context) => DurableObjectNamespace | undefined
 ): RealtimeConnector {
   return async (ctx) => {
     // Deny / key-fail: close the handshake WS_DENY_CODE without contacting the
@@ -112,7 +108,7 @@ export function makeCfForwardConnector(
       const ns = getNamespace(c);
       if (!ns) {
         throw new Error(
-          `hono-preact: sockets on Cloudflare require the ${bindingName} ` +
+          `hono-preact: sockets on Cloudflare require the HONO_PREACT_REALTIME ` +
             'Durable Object binding. Add it to wrangler.jsonc (see the WebSockets docs).'
         );
       }
@@ -153,7 +149,7 @@ export function makeCfForwardConnector(
     const ns = getNamespace(c);
     if (!ns) {
       throw new Error(
-        `hono-preact: rooms on Cloudflare require the ${bindingName} ` +
+        `hono-preact: rooms on Cloudflare require the HONO_PREACT_REALTIME ` +
           'Durable Object binding. Add it to wrangler.jsonc (see the rooms docs).'
       );
     }

@@ -72,21 +72,22 @@ const SUBSCRIBE_URL = 'https://do/__hp_sub';
  *    Held with ctx.waitUntil so it survives the action response returning.
  *
  * A missing runtime or binding throws the same setup error the room connector
- * uses, naming the configured binding.
+ * uses.
  */
 export function makeCfPubSubBackend(
-  getRuntime: () => RealtimeRuntime | undefined,
-  realtimeBinding = 'HONO_PREACT_REALTIME'
+  getRuntime: () => RealtimeRuntime | undefined
 ): PubSubBackend {
   function resolveNamespace(
     rt: RealtimeRuntime | undefined
   ): DurableObjectNamespace {
     // Sanctioned env-binding read: bindings live on the untyped worker env, the
-    // same boundary makeCfForwardConnector reads (c.env[binding]).
-    const ns = rt?.env[realtimeBinding] as DurableObjectNamespace | undefined;
+    // same boundary makeCfForwardConnector reads (c.env).
+    const ns = rt?.env.HONO_PREACT_REALTIME as
+      | DurableObjectNamespace
+      | undefined;
     if (!ns) {
       throw new Error(
-        `hono-preact: live data and rooms on Cloudflare require the ${realtimeBinding} ` +
+        `hono-preact: live data and rooms on Cloudflare require the HONO_PREACT_REALTIME ` +
           'Durable Object binding. Add it to wrangler.jsonc (see the rooms docs).'
       );
     }

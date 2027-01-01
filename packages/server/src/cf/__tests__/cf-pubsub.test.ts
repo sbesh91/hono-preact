@@ -120,16 +120,6 @@ describe('makeCfPubSubBackend', () => {
     );
   });
 
-  it('honors a custom binding name', () => {
-    const { ns } = fakeNamespace();
-    const rt = {
-      env: { MY_RT: ns },
-      ctx: { waitUntil: vi.fn() },
-    } as unknown as RealtimeRuntime;
-    const backend = makeCfPubSubBackend(() => rt, 'MY_RT');
-    expect(() => backend.publish('counter', {})).not.toThrow();
-  });
-
   it('unsub before the upgrade resolves closes the DO socket (no leak)', async () => {
     const { ns, wsByTopic } = fakeNamespace();
     const backend = makeCfPubSubBackend(() => runtimeWith(ns));

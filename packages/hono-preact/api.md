@@ -1714,35 +1714,18 @@ export declare function honoPreact(options: HonoPreactOptions): Plugin[];
 
 ## hono-preact/adapter-cloudflare
 
-### CloudflareAdapterOptions
-
-```ts
-export interface CloudflareAdapterOptions {
-    realtimeBinding?: string;
-    realtimeClass?: string;
-}
-```
-
 ### cloudflareAdapter
 
 ```ts
-export declare function cloudflareAdapter(options?: CloudflareAdapterOptions): HonoPreactAdapter;
+export declare function cloudflareAdapter(): HonoPreactAdapter;
 ```
 
 ## hono-preact/adapter-node
 
-### NodeAdapterOptions
-
-```ts
-export interface NodeAdapterOptions {
-    devSsrInclude?: NodeDevServerOptions['devSsrInclude'];
-}
-```
-
 ### nodeAdapter
 
 ```ts
-export declare function nodeAdapter(options?: NodeAdapterOptions): HonoPreactAdapter;
+export declare function nodeAdapter(): HonoPreactAdapter;
 ```
 
 ## Reachable, not exported
@@ -2191,14 +2174,6 @@ export interface LocationHook {
     url: string;
     path: string;
     searchParams: Params;
-}
-```
-
-### NodeDevServerOptions
-
-```ts
-export interface NodeDevServerOptions {
-    devSsrInclude?: readonly (string | RegExp)[];
 }
 ```
 

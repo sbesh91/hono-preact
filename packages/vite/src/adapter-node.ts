@@ -5,35 +5,13 @@
 // `hono-preact/adapter-node` loads this file.
 import type { HonoPreactAdapter, HonoPreactAdapterContext } from './adapter.js';
 import { PRELOAD_MANIFEST_FILE } from '@hono-preact/iso/internal/contract';
-import {
-  nodeBuildPlugin,
-  nodeDevServerPlugin,
-  type NodeDevServerOptions,
-} from './node-dev-server.js';
+import { nodeBuildPlugin, nodeDevServerPlugin } from './node-dev-server.js';
 
-export interface NodeAdapterOptions {
-  /**
-   * Paths that must reach SSR in dev even though they collide with the Vite
-   * dev server's internal `/@` and `/node_modules/` prefixes. A string matches
-   * by prefix, a RegExp by `.test()`. Vite's own endpoints (its HMR client,
-   * `/@id/`, `/@fs/`, `/@react-refresh`) always reach Vite regardless of any
-   * pattern given here, so this option can't break HMR or module loading.
-   *
-   * @example nodeAdapter({ devSsrInclude: [/^\/@(?!vite\/|id\/|fs\/)[^/]+$/] })
-   */
-  devSsrInclude?: NodeDevServerOptions['devSsrInclude'];
-}
-
-export function nodeAdapter(
-  options: NodeAdapterOptions = {}
-): HonoPreactAdapter {
+export function nodeAdapter(): HonoPreactAdapter {
   return {
     name: 'node',
     vitePlugins(ctx: HonoPreactAdapterContext) {
-      return [
-        nodeBuildPlugin(ctx),
-        nodeDevServerPlugin(ctx, { devSsrInclude: options.devSsrInclude }),
-      ];
+      return [nodeBuildPlugin(ctx), nodeDevServerPlugin(ctx)];
     },
     wrapEntry(ctx) {
       // Declared client assets (honoPreact({ assets })) land in the client
@@ -47,9 +25,7 @@ export function nodeAdapter(
       //
       // Names are emitted with JSON.stringify, never interpolated raw, so a
       // quote or backslash in a file name cannot break out of the string
-      // literal. That is also why no identifier validation is needed here,
-      // unlike adapter-cloudflare's realtimeClass, which is emitted verbatim
-      // as a class declaration name.
+      // literal.
       const assetNames = ctx.assetNames;
       const assetMount =
         assetNames.length === 0

@@ -169,6 +169,11 @@ describe.each(TARGETS)(
       ).toBeLessThan(400);
     });
 
+    it('serves a `/@handle` URL from the app, not from Vite', async () => {
+      const res = await fetch(`http://localhost:${port}/@alice`);
+      expect(res.headers.get('content-type')).toMatch(/text\/html/);
+    });
+
     it.skipIf(!assetProbe)(
       'serves a declared asset from the real dev middleware stack, not the SSR page',
       async () => {
