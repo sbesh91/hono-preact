@@ -1,4 +1,4 @@
-import type { Context, MiddlewareHandler } from 'hono';
+import type { MiddlewareHandler } from 'hono';
 import {
   isOutcome,
   type AppConfig,
@@ -30,6 +30,7 @@ import {
   sseGeneratorResponse,
   sseReadableStreamResponse,
   isAsyncGenerator,
+  withPreparedHeaders,
 } from './sse.js';
 
 type GlobModule = {
@@ -466,15 +467,6 @@ export function loadersHandler(
       return withChannelHeader(loaderFailure(err), channels);
     }
   };
-}
-
-/**
- * Hono keeps headers set with `ctx.c.header()` aside until it builds a
- * response, so one built by hand has to be rebuilt through the context to
- * carry them.
- */
-function withPreparedHeaders(c: Context, res: Response): Response {
-  return c.newResponse(res.body, { headers: res.headers });
 }
 
 /**

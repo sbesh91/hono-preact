@@ -104,8 +104,16 @@ export async function decodeActionResponse(
   } catch {
     return { kind: 'malformed', httpStatus: res.status };
   }
+  return decodeActionEnvelope(raw, res.status);
+}
+
+/** Decode an envelope that arrived with `httpStatus`. */
+export function decodeActionEnvelope(
+  raw: unknown,
+  httpStatus: number
+): DecodedEnvelope {
   if (raw === null || typeof raw !== 'object') {
-    return { kind: 'malformed', httpStatus: res.status };
+    return { kind: 'malformed', httpStatus };
   }
   // Parsing untrusted JSON is the sanctioned cast boundary; this is the one
   // place the wire shape is asserted, so the consumers never cast.
@@ -125,7 +133,7 @@ export async function decodeActionResponse(
       if (typeof env.to === 'string') return { kind: 'redirect', to: env.to };
       break;
     case 'deny': {
-      const status = typeof env.status === 'number' ? env.status : res.status;
+      const status = typeof env.status === 'number' ? env.status : httpStatus;
       const code = isDenyCode(env.code) ? env.code : undefined;
       return {
         kind: 'deny',

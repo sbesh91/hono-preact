@@ -53,4 +53,34 @@ describe('loader payload: server render to hydration', () => {
     expect(container.querySelector('script')).toBeNull();
     expect('__pwned' in window).toBe(false);
   });
+
+  it('adopts undefined as undefined, without calling the loader again', async () => {
+    const fn = vi.fn(async (): Promise<string | undefined> => undefined);
+    const ref = serverRoute().loader(fn);
+    const View = ref.View(({ data, status }) => (
+      <p class="msg">{`${status}:${String(data)}`}</p>
+    ));
+    const App = () => (
+      <LocationProvider>
+        <View />
+      </LocationProvider>
+    );
+
+    env.current = 'server';
+    const html = await renderToStringAsync(<App />);
+    expect(html).toContain('success:undefined');
+
+    const container = document.createElement('div');
+    container.innerHTML = html;
+    document.body.appendChild(container);
+    env.current = 'browser';
+    await act(async () => {
+      hydrate(<App />, container);
+    });
+
+    expect(fn).toHaveBeenCalledTimes(1);
+    expect(container.querySelector('.msg')?.textContent).toBe(
+      'success:undefined'
+    );
+  });
 });

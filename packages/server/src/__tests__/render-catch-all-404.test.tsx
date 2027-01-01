@@ -4,6 +4,7 @@ import { LocationProvider } from '@hono-preact/iso/internal/router';
 import {
   defineRoutes,
   defineServerMiddleware,
+  redirect,
   Routes,
   type LayoutProps,
   type RoutesManifest,
@@ -137,5 +138,69 @@ describe('a catch-all `*` view responds 404 (#444)', () => {
     );
     expect(res.status).toBe(200);
     expect(res.body).toContain('DOCS HOME');
+  });
+});
+
+describe('a URL no route matches responds 404', () => {
+  const layout = async () => ({
+    default: ({ children }: LayoutProps) => <main>{children}</main>,
+  });
+  const table = defineRoutes([
+    { path: '/about', view: page('ABOUT') },
+    { path: '/inbox', layout, children: [{ path: ':id', view: page('MAIL') }] },
+    {
+      path: '/team/:team',
+      layout,
+      children: [
+        { path: '', view: page('TEAM') },
+        { path: 'in', layout, children: [{ path: 'one', view: page('ONE') }] },
+      ],
+    },
+    { path: '/docs', children: [{ path: 'intro', view: page('INTRO') }] },
+  ]);
+
+  it.each(['/', '/nope', '/about/nope', '/docs', '/docs/nope'])(
+    'at the top level: %s',
+    async (path) => {
+      const res = await get(path, table);
+      expect(res.status).toBe(404);
+      expect(res.body).toContain('<!doctype html>');
+    }
+  );
+
+  it.each(['/inbox/1/nope', '/team/a/nope', '/team/a/in/nope'])(
+    'inside a layout, which still renders: %s',
+    async (path) => {
+      const res = await get(path, table);
+      expect(res.status).toBe(404);
+      expect(res.body).toContain('<main>');
+    }
+  );
+
+  // A layout with no index child is a page of its own at its own URL.
+  it.each(['/inbox', '/inbox/', '/inbox/1', '/team/a', '/team/a/in'])(
+    'and a matched one stays 200: %s',
+    async (path) => {
+      expect((await get(path, table)).status).toBe(200);
+    }
+  );
+
+  it('lets a layout guard answer first', async () => {
+    const res = await get(
+      '/admin/nope',
+      defineRoutes([
+        {
+          path: '/admin',
+          layout,
+          use: [
+            defineServerMiddleware(async () => {
+              throw redirect('/login');
+            }),
+          ],
+          children: [{ path: 'one', view: page('ONE') }],
+        },
+      ])
+    );
+    expect(res.status).toBe(302);
   });
 });

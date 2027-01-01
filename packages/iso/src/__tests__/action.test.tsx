@@ -48,7 +48,7 @@ import {
 } from '@testing-library/preact';
 import { afterEach, vi } from 'vitest';
 import { useEffect } from 'preact/hooks';
-import { useAction } from '../action.js';
+import { TimeoutError, useAction } from '../action.js';
 import { ReloadContext } from '../reload-context.js';
 import { ActiveLoaderIdContext } from '../internal/contexts.js';
 import type { ActionRef, MutateResult, UseActionOptions } from '../action.js';
@@ -1777,5 +1777,80 @@ describe('the deny arm keeps the validation envelope out of the typed data chann
     expect(getValidationIssues(recorded)).toEqual([
       { path: ['title'], message: 'Required' },
     ]);
+  });
+});
+
+describe('useAction: an outcome thrown inside a streaming action', () => {
+  const streamingStub = {
+    __module: 'x',
+    __action: 'go',
+  } as unknown as ActionRef<unknown, unknown, number | undefined>;
+
+  async function run(
+    envelope: object,
+    options: UseActionOptions<unknown, unknown, number | undefined> = {}
+  ) {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          new Response(
+            `data: 1\n\ndata: \n\nevent: error\ndata: ${JSON.stringify(envelope)}\n\n`,
+            { headers: { 'Content-Type': 'text/event-stream' } }
+          )
+        )
+    );
+    const hook = renderHook(() => useAction(streamingStub, options));
+    let result!: MutateResult<unknown>;
+    await act(async () => {
+      result = await hook.result.current.mutate({});
+    });
+    return { result, hook };
+  }
+
+  it('resolves a deny to the deny arm, after the chunks', async () => {
+    const chunks: unknown[] = [];
+    const { result, hook } = await run(
+      {
+        __outcome: 'deny',
+        status: 409,
+        message: 'Seat taken',
+        data: { seat: 4 },
+        code: 'CONFLICT',
+      },
+      { onChunk: (c) => chunks.push(c) }
+    );
+    expect(chunks).toEqual([1, undefined]);
+    expect(denyArm(result)).toEqual({
+      status: 409,
+      message: 'Seat taken',
+      data: { seat: 4 },
+      code: 'CONFLICT',
+    });
+    expect(hook.result.current.error?.message).toBe('Seat taken');
+    expect(getLastActionResult({ __module: 'x', __action: 'go' })?.kind).toBe(
+      'deny'
+    );
+  });
+
+  it('navigates on a redirect', async () => {
+    const assign = vi.fn();
+    Object.defineProperty(window.location, 'assign', {
+      configurable: true,
+      value: assign,
+    });
+    const { result } = await run({
+      __outcome: 'redirect',
+      to: '/login',
+      status: 302,
+    });
+    expect(assign).toHaveBeenCalledWith('/login');
+    expect(isNavigatedArm(result)).toBe(true);
+  });
+
+  it('reports a timeout as a TimeoutError', async () => {
+    const { result } = await run({ __outcome: 'timeout', timeoutMs: 50 });
+    expect(errorArm(result)).toBeInstanceOf(TimeoutError);
   });
 });

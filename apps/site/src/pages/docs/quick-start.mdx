@@ -63,12 +63,14 @@ export default Movies;
 
 Add it to the `routeTree` array in `src/routes.ts` (the scaffolded file
 declares the tree `as const` and registers it, so `useParams` and
-`buildPath` stay typed as the table grows):
+`buildPath` stay typed as the table grows). Routes match in source order, so
+put it above the `*` not-found route:
 
 ```ts
 const routeTree = [
   // ... existing routes
   { path: '/movies', view: () => import('./pages/movies.js') },
+  { path: '*', view: () => import('./pages/not-found.js') },
 ] as const;
 ```
 

@@ -1154,3 +1154,43 @@ describe('root-layout bound loader chain (real manifest)', () => {
     expect(calls).toEqual(['gate', 'inner']);
   });
 });
+
+describe('loadersHandler: undefined and returned outcomes', () => {
+  const body = async (loader: unknown) => {
+    const app = makeApp({
+      './pages/x.server.ts': {
+        __moduleKey: 'x',
+        serverLoaders: { default: loader },
+      },
+    });
+    const res = await post(app, {
+      module: 'x',
+      loader: 'default',
+      location: loc,
+    });
+    expect(res.status).toBe(200);
+    return res.text();
+  };
+
+  // The client reads an empty body, or an empty frame, as `undefined`.
+  it('sends undefined as an empty body', async () => {
+    expect(await body(async () => undefined)).toBe('');
+  });
+
+  it('sends an undefined chunk as an empty frame', async () => {
+    expect(
+      await body(async function* () {
+        yield undefined;
+      })
+    ).toBe('data: \n\n');
+  });
+
+  it('treats a deny the generator returns as one it throws', async () => {
+    const text = await body(async function* () {
+      yield 1;
+      return deny(403, 'No more');
+    });
+    expect(text).toContain('event: error');
+    expect(text).toContain('"__outcome":"deny"');
+  });
+});

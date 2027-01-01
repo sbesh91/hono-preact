@@ -500,6 +500,14 @@ function withNotFoundStatus(
   return wrapping(NotFound, component);
 }
 
+// What a Router renders when none of its routes match: nothing, as a 404.
+const Unmatched = withNotFoundStatus(() => null);
+
+// The same inside a layout, where no path left over means the URL is the
+// layout's own. A layout with no index child is a page by itself there.
+const UnmatchedInLayout: ComponentType<RouteLocation> = (location) =>
+  /[^/]/.test(location.path) ? h(Unmatched, location) : null;
+
 /**
  * Memoize `lazy(view)` per view-thunk identity. When the same `view` thunk is
  * referenced by multiple route registrations (e.g. `/docs` and `/docs/*`),
@@ -628,7 +636,11 @@ function makeLayoutGroupComponent(
               onLoadStart: loadTracker.onLoadStart,
               onLoadEnd: loadTracker.onLoadEnd,
             },
-            ...inner
+            ...inner,
+            h(Route, {
+              default: true,
+              component: asRouteComponent(UnmatchedInLayout),
+            })
           )
         );
         const withLocations = wrapWithRouteLocations(
@@ -923,7 +935,8 @@ const RouteTree: ComponentType<RoutesProps> = ({ routes }) => {
           path: r.path,
           component: asRouteComponent(r.component),
         })
-      )
+      ),
+      h(Route, { default: true, component: asRouteComponent(Unmatched) })
     )
   );
 };

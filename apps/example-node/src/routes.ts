@@ -24,4 +24,5 @@ export default defineRoutes([
       },
     ],
   },
+  { path: '*', view: () => import('./pages/not-found.js') },
 ]);

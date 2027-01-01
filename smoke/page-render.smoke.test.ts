@@ -49,6 +49,8 @@ type SmokeTarget = {
   root: string;
   /** Paths that must render. Keep these to real pages, not API routes. */
   routes: string[];
+  /** A module the server runs for `/`, relative to `root`. */
+  serverModule: string;
   /**
    * A `honoPreact({ assets })` output name declared by this app, if any. Fetched
    * against the real dev middleware stack and asserted to be non-HTML, proving
@@ -84,6 +86,7 @@ const TARGETS: SmokeTarget[] = [
     name: 'Node adapter (apps/example-node)',
     root: resolve(repoRoot, 'apps/example-node'),
     routes: ['/', '/about'],
+    serverModule: 'src/pages/home.server.ts',
   },
   {
     name: 'Cloudflare adapter (apps/site)',
@@ -102,6 +105,7 @@ const TARGETS: SmokeTarget[] = [
       '/docs',
       '/llms.txt',
     ],
+    serverModule: 'src/routes.ts',
     assetProbe: '/llms.txt',
     actionProbe: {
       signIn: {
@@ -122,7 +126,7 @@ const TARGETS: SmokeTarget[] = [
 
 describe.each(TARGETS)(
   'page render smoke: $name',
-  ({ root, routes, assetProbe, actionProbe }) => {
+  ({ root, routes, serverModule, assetProbe, actionProbe }) => {
     let server: ViteDevServer;
     let originalCwd: string;
     let port: number;
@@ -167,6 +171,12 @@ describe.each(TARGETS)(
         res.status,
         `${path} -> ${res.status}\n${body.slice(0, 800)}`
       ).toBeLessThan(400);
+    });
+
+    it('answers 404 for a URL no route matches', async () => {
+      const res = await fetch(`http://localhost:${port}/no-such-page`);
+      expect(res.status).toBe(404);
+      expect(res.headers.get('content-type')).toMatch(/text\/html/);
     });
 
     it('serves a `/@handle` URL from the app, not from Vite', async () => {
@@ -247,5 +257,25 @@ describe.each(TARGETS)(
         ).toBe(200);
       }
     );
+
+    // An edit makes the dev server evaluate the app's modules again, next to
+    // the Preact it already loaded. Anything that patches Preact and is part of
+    // that second pass patches it twice: `Cycle detected` on every page until a
+    // restart. The watcher event stands in for the edit, so no file changes.
+    it('still renders after a server module is edited', async () => {
+      const page = async () => {
+        const res = await fetch(`http://localhost:${port}/`);
+        return { status: res.status, body: await res.text() };
+      };
+      expect((await page()).status).toBe(200);
+      for (let edit = 1; edit <= 2; edit++) {
+        server.watcher.emit('change', resolve(root, serverModule));
+        await new Promise((r) => setTimeout(r, 1_000));
+        const { status, body } = await page();
+        expect(status, `edit ${edit} -> ${status}\n${body.slice(0, 800)}`).toBe(
+          200
+        );
+      }
+    });
   }
 );
