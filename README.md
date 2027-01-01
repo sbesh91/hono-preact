@@ -101,4 +101,4 @@ pnpm add -D @cloudflare/vite-plugin wrangler
 
 ## License
 
-MIT
+[MIT](./LICENSE)
