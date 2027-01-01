@@ -29,6 +29,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   parseOtp,
+  findReleaseNotes,
   buildPublishArgs,
   otpFailureHint,
   sleepSync,
@@ -58,7 +59,6 @@ const cli = readPkg('packages/create-hono-preact/package.json');
 const ui = readPkg('packages/ui/package.json');
 
 const version = framework.version;
-const [major, minor] = version.split('.');
 
 const errors = [];
 if (cli.version !== version) {
@@ -167,30 +167,14 @@ if (dryRun) {
   }
 }
 
-const findReleaseNotes = () => {
-  const specsDir = join(ROOT, 'docs/superpowers/specs');
-  try {
-    // Match only the umbrella's own notes: `<date>-vX.Y-release-notes.md`.
-    // Anchoring the version right after the date keeps this from grabbing a
-    // scoped package's file (e.g. `<date>-ui-vX.Y-release-notes.md`), which a
-    // bare `endsWith('vX.Y-release-notes.md')` would falsely match if the
-    // framework and that package ever shared a major.minor.
-    const notesRe = new RegExp(
-      `^\\d{4}-\\d{2}-\\d{2}-v${major}\\.${minor}-release-notes\\.md$`,
-    );
-    const match = readdirSync(specsDir).find((f) => notesRe.test(f));
-    return match ? `docs/superpowers/specs/${match}` : null;
-  } catch {
-    return null;
-  }
-};
-
-const notes = findReleaseNotes();
+const SPECS = 'docs/superpowers/specs';
+const notesFile = findReleaseNotes(readdirSync(join(ROOT, SPECS)), version);
+const notes = notesFile && `${SPECS}/${notesFile}`;
 console.log('');
 console.log(`Released v${version}. Create the GitHub release:`);
 if (notes) {
   console.log(`  gh release create ${tagName} -F ${notes} --latest`);
 } else {
   console.log(`  gh release create ${tagName} -F <path-to-release-notes.md> --latest`);
-  console.log(`  (no release notes file found in docs/superpowers/specs/ matching v${major}.${minor})`);
+  console.log(`  (no release notes file for v${version} in ${SPECS}/)`);
 }

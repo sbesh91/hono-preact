@@ -220,3 +220,18 @@ export function unconfirmedAfterPublishMessage(name, version) {
     'npm rather than pnpm.',
   ].join('\n');
 }
+
+/**
+ * The release's own notes among `files`: `<date>-vX.Y-release-notes.md` for a
+ * minor, `<date>-vX.Y.Z-release-notes.md` for a patch. Everything after the date
+ * must match, so the framework never picks up the ui's (`scope` `ui-`) file.
+ *
+ * @param {string[]} files
+ * @param {string} version
+ * @param {string} [scope]
+ * @returns {string | undefined}
+ */
+export function findReleaseNotes(files, version, scope = '') {
+  const name = `-${scope}v${version.replace(/\.0$/, '')}-release-notes.md`;
+  return files.find((f) => f.slice('YYYY-MM-DD'.length) === name);
+}

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   parseOtp,
+  findReleaseNotes,
   buildPublishArgs,
   otpFailureHint,
   classifyViewResult,
@@ -267,5 +268,24 @@ describe('unconfirmedAfterPublishMessage', () => {
     expect(msg).toMatch(/npm view hono-preact version/);
     // The absent-case remedy would be actively wrong here.
     expect(msg).not.toMatch(/cd packages/);
+  });
+});
+
+describe('findReleaseNotes', () => {
+  const ui = '2026-12-28-ui-v0.16.1-release-notes.md';
+  const uiMinor = '2026-12-28-ui-v0.16-release-notes.md';
+  const minor = '2026-12-28-v0.16-release-notes.md';
+  const patch = '2026-12-31-v0.16.1-release-notes.md';
+  const files = [ui, uiMinor, minor, patch];
+
+  it("finds a minor's and a patch's own notes, per package", () => {
+    expect(findReleaseNotes(files, '0.16.0')).toBe(minor);
+    expect(findReleaseNotes(files, '0.16.1')).toBe(patch);
+    expect(findReleaseNotes(files, '0.16.0', 'ui-')).toBe(uiMinor);
+    expect(findReleaseNotes(files, '0.16.1', 'ui-')).toBe(ui);
+  });
+
+  it('finds nothing rather than another release', () => {
+    expect(findReleaseNotes(files, '0.16.2')).toBeUndefined();
   });
 });

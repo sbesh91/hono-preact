@@ -118,8 +118,7 @@ for a browser confirmation during each publish. The scripts verify each version
 on the registry before tagging and push the tags themselves.
 
 Tell the user to ignore the `gh release create` line each script prints: the
-agent creates the releases, and the ui script suggests the wrong notes file for
-a patch.
+agent creates the releases.
 
 ## 6. GitHub releases
 
