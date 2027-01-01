@@ -8,6 +8,7 @@
     "start": "node dist/server/server-entry.js"
   },
   "dependencies": {
+    "@preact/signals": "^2.11.0",
     "hono": "^4.12.14",
     "hono-preact": "workspace:*",
     "preact": "^10.29.1"

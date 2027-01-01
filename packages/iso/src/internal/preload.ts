@@ -1,5 +1,6 @@
 import { isBrowser } from '../is-browser.js';
 import { decodeSearchReads, type SearchReads } from './search-reads.js';
+import { decodeWireValue } from './wire-value.js';
 import type { SyncValue } from '../loader-state.js';
 
 /** Marks the JSON `<script>` that carries a loader's SSR payload. */
@@ -20,7 +21,7 @@ function payloadScript(el: HTMLElement): Element | null {
  * a stale payload.
  *
  * Returns a present/absent discriminant rather than `T | null`: a baked value of
- * `null` (a loader that legitimately SSR'd `null`/`undefined`) is `{ present:
+ * `null` (a loader that legitimately SSR'd `null`) is `{ present:
  * true, value: null }`, distinct from the absent case `{ present: false }`. The
  * old `T | null` return collapsed the two, so a baked `null` was mistaken for
  * "no preload" and the client refetched (skeleton flash on hydration).
@@ -41,15 +42,13 @@ export function getPreloadedData<T>(id: string): SyncValue<T> {
     return { present: false };
   }
 
+  // An empty attribute means the payload is in the script child.
+  const payload = el.dataset.loader || payloadScript(el)?.textContent;
+  if (payload == null) return { present: false };
+
   try {
     // Untrusted SSR payload: parsing JSON is the sanctioned cast boundary.
-    return {
-      present: true,
-      // An empty attribute means the payload is in the script child.
-      value: JSON.parse(
-        el.dataset.loader || (payloadScript(el)?.textContent ?? '')
-      ) as T,
-    };
+    return { present: true, value: decodeWireValue(payload) as T };
   } catch {
     return { present: false };
   }

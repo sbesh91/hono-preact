@@ -2,6 +2,7 @@ import type { Context, MiddlewareHandler } from 'hono';
 import {
   isOutcome,
   type AppConfig,
+  type Outcome,
   type ServerActionCtx,
 } from '@hono-preact/iso';
 import {
@@ -30,6 +31,7 @@ import {
   sseGeneratorResponse,
   sseReadableStreamResponse,
   isAsyncGenerator,
+  withPreparedHeaders,
 } from './sse.js';
 import type { ActionEntry } from './page-action-resolvers.js';
 import { pickAccept, acceptsEventStream } from './accept.js';
@@ -453,15 +455,23 @@ export function pageActionsHandler(
         // Must ride the SSE Response's init: it cannot be added after the
         // stream starts flushing chunks.
         channelHeader: channels ? encodeSnapshot(channels) : undefined,
+        outcomeBody: (outcome: Outcome) =>
+          serializeActionOutcome({ kind: 'outcome', outcome }).body,
       };
       if (isAsyncGenerator(streamingResult)) {
-        return sseGeneratorResponse(streamingResult, {
-          ...sseOpts,
-          emitResult: true,
-        });
+        return withPreparedHeaders(
+          c,
+          sseGeneratorResponse(streamingResult, {
+            ...sseOpts,
+            emitResult: true,
+          })
+        );
       }
       if (streamingResult instanceof ReadableStream) {
-        return sseReadableStreamResponse(streamingResult, sseOpts);
+        return withPreparedHeaders(
+          c,
+          sseReadableStreamResponse(streamingResult, sseOpts)
+        );
       }
     }
 

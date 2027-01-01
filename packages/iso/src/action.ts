@@ -20,6 +20,8 @@ import {
 import {
   decodeActionResponse,
   toDenyRecord,
+  decodeActionEnvelope,
+  type DecodedEnvelope,
 } from './internal/action-envelope.js';
 import type { DenyRecord } from './internal/deny-record.js';
 import { applyDecodedOutcome } from './internal/decoded-outcome.js';
@@ -28,6 +30,7 @@ import type { Serialize } from './internal/serialize.js';
 import type { ServerCaller } from './server-caller.js';
 import { FORM_MODULE_FIELD, FORM_ACTION_FIELD } from './internal/contract.js';
 import { toError } from './internal/to-error.js';
+import { decodeWireValue } from './internal/wire-value.js';
 import { applyChannelHeaders } from './internal/channel-sink.js';
 
 declare const ACTION_TYPES: unique symbol;
@@ -353,20 +356,22 @@ function toFormData(payload: unknown): FormData {
 
 /**
  * The terminal outcome of consuming a streaming action response: at most one
- * `result` value and at most one `error`. The caller checks `error` first (a
+ * `result` value, one `error` and one `outcome` (a `deny`, `redirect` or
+ * timeout the action threw while streaming). The caller checks `error` first (a
  * terminal `error` event, or a malformed `result`, supersedes any
- * value), then surfaces `result` when present, then falls back to
- * `data: undefined` for a stream that closed without a `result` event.
+ * value), then `outcome`, then surfaces `result` when present, then falls back
+ * to `data: undefined` for a stream that closed without a `result` event.
  */
 type DecodedActionStream<TResult> = {
   result: Serialize<TResult> | undefined;
   error: Error | null;
+  outcome: DecodedEnvelope | null;
 };
 
 /**
  * Drain the SSE body of a streaming action to its terminal outcome. `message`
  * events are forwarded to `onChunk` as they arrive; `result` and
- * `error` events resolve into the returned `{ result, error }`. Keeping this off
+ * `error` events resolve into the returned object. Keeping this off
  * `useAction`'s mutate callback lets that callback read as request-build →
  * dispatch → record without the event-decode loop inlined. The `sse-decoder`
  * import stays dynamic here so it is only pulled in when a streaming response
@@ -379,10 +384,11 @@ async function decodeActionStream<TResult, TChunk>(
   const { readSSE } = await import('./internal/sse-decoder.js');
   let result: Serialize<TResult> | undefined;
   let error: Error | null = null;
+  let outcome: DecodedEnvelope | null = null;
   for await (const ev of readSSE(body)) {
     if (ev.event === 'message') {
       try {
-        onChunk?.(JSON.parse(ev.data) as Serialize<TChunk>);
+        onChunk?.(decodeWireValue(ev.data) as Serialize<TChunk>);
       } catch {
         // malformed JSON in stream: skip
       }
@@ -397,9 +403,14 @@ async function decodeActionStream<TResult, TChunk>(
     } else if (ev.event === 'error') {
       try {
         const parsed = JSON.parse(ev.data) as {
+          __outcome?: string;
           message?: string;
           name?: string;
         };
+        if (parsed.__outcome !== undefined) {
+          outcome = decodeActionEnvelope(parsed, 500);
+          continue;
+        }
         error = new Error(parsed.message ?? 'Streamed error');
         if (parsed.name) error.name = parsed.name;
       } catch (e) {
@@ -409,7 +420,7 @@ async function decodeActionStream<TResult, TChunk>(
       }
     }
   }
-  return { result, error };
+  return { result, error, outcome };
 }
 
 /** With `schema`, callbacks and `useOptimistic` receive what it produces. */
@@ -651,18 +662,25 @@ export function useAction<TPayload, TResult, TChunk, TDenyData, TParsed>(
       applyChannelHeaders(response.headers);
 
       const contentType = response.headers.get('Content-Type') ?? '';
+      let decoded: DecodedEnvelope | null;
       if (contentType.includes('text/event-stream') && response.body) {
-        const { result: resultValue, error: streamError } =
-          await decodeActionStream<TResult, TChunk>(
-            response.body,
-            currentOptions?.onChunk
-          );
+        const {
+          result: resultValue,
+          error: streamError,
+          outcome,
+        } = await decodeActionStream<TResult, TChunk>(
+          response.body,
+          currentOptions?.onChunk
+        );
+        decoded = outcome;
 
         if (streamError) {
           recorder.error(streamError.message);
           throw streamError;
         }
-        if (resultValue !== undefined) {
+        if (decoded) {
+          // Handled below, like the same outcome in a JSON response.
+        } else if (resultValue !== undefined) {
           succeed(resultValue);
         } else {
           // Streaming action closed without emitting a `result` event;
@@ -675,13 +693,17 @@ export function useAction<TPayload, TResult, TChunk, TDenyData, TParsed>(
           setError(null);
         }
       } else {
+        decoded = await decodeActionResponse(response);
+      }
+
+      if (decoded) {
         // Uniform envelope path. All non-streaming responses carry a JSON
-        // body shaped as { __outcome, ... } regardless of HTTP status.
+        // body shaped as { __outcome, ... } regardless of HTTP status, and a
+        // stream's terminal frame carries the same shape for a thrown outcome.
         // Failures throw to the surrounding catch (which sets `error`/`data`
         // and returns `{ ok: false }`); success falls through to
         // `applyInvalidate` below; a same-origin redirect returns the
         // navigated arm without invalidating.
-        const decoded = await decodeActionResponse(response);
         const navigated = applyDecodedOutcome(decoded, {
           success: (data) => succeed(data as Serialize<TResult>),
           navigated: () => endSubmission('settled'),

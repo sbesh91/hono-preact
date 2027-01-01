@@ -34,7 +34,7 @@ describe('<Envelope> data-loader serialization', () => {
     expect(el.querySelector('script')).toBeNull();
   });
 
-  it('anchor kind="data" with undefined value serializes as null', () => {
+  it('anchor kind="data" with undefined value writes an empty payload', () => {
     const { container } = render(
       <LoaderIdContext.Provider value="loader-2">
         <Envelope anchor={{ kind: 'data', value: undefined }}>
@@ -44,7 +44,8 @@ describe('<Envelope> data-loader serialization', () => {
     );
     const el = container.querySelector('[data-loader]')!;
     expect(el.getAttribute('data-loader')).toBe('');
-    expect(el.lastElementChild?.textContent).toBe('null');
+    expect(el.lastElementChild?.hasAttribute('data-loader-payload')).toBe(true);
+    expect(el.lastElementChild?.textContent).toBe('');
   });
 
   it('anchor kind="data" serializes regular data as JSON', () => {

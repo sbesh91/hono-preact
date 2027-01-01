@@ -627,6 +627,113 @@ describe('pageActionsHandler', () => {
     expect(devBody).toContain('"message":"secret detail"');
   });
 
+  describe('streaming response', () => {
+    const stream = async (fn: (ctx: never) => unknown, extra = {}) =>
+      new Hono()
+        .post('*', buildHandler({ stream: { fn: fn as never, ...extra } }))
+        .request('/foo', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json, text/event-stream;q=0.9',
+          },
+          body: JSON.stringify({
+            module: 'pages/test.server',
+            action: 'stream',
+            payload: {},
+          }),
+        });
+
+    it.each([
+      [
+        'generator',
+        async function* () {
+          yield 1;
+        },
+      ],
+      [
+        'ReadableStream',
+        () =>
+          new ReadableStream({
+            start(controller) {
+              controller.enqueue(1);
+              controller.close();
+            },
+          }),
+      ],
+    ])(
+      'carries headers and cookies set on the context (%s)',
+      async (_, source) => {
+        const res = await stream(async () => source(), {
+          use: [
+            defineServerMiddleware<'action'>(async (ctx, next) => {
+              ctx.c.header('X-Trace', 'abc');
+              ctx.c.header('Set-Cookie', 'a=1', { append: true });
+              ctx.c.header('Set-Cookie', 'b=2', { append: true });
+              await next();
+            }),
+          ],
+        });
+        expect(res.headers.get('Content-Type')).toContain('text/event-stream');
+        expect(res.headers.get('X-Trace')).toBe('abc');
+        expect(res.headers.getSetCookie()).toEqual(['a=1', 'b=2']);
+        expect(await res.text()).toBe('data: 1\n\n');
+      }
+    );
+
+    it.each([
+      [
+        'a thrown deny',
+        () => deny(409, 'Seat taken', { data: { seat: 4 } }),
+        {
+          __outcome: 'deny',
+          status: 409,
+          message: 'Seat taken',
+          data: { seat: 4 },
+        },
+      ],
+      [
+        'a thrown redirect',
+        () => redirect('/login'),
+        {
+          __outcome: 'redirect',
+          to: '/login',
+          status: 302,
+        },
+      ],
+      [
+        'a thrown timeout',
+        () => ({ __outcome: 'timeout', timeoutMs: 50 }),
+        {
+          __outcome: 'timeout',
+          timeoutMs: 50,
+        },
+      ],
+    ])(
+      'sends %s as the envelope a JSON response carries',
+      async (_, outcome, envelope) => {
+        const res = await stream(async function* () {
+          yield 1;
+          throw outcome();
+        });
+        const frames = (await res.text()).trim().split('\n\n');
+        expect(frames[1]).toMatch(/^event: error\n/);
+        expect(JSON.parse(frames[1].split('data: ')[1])).toEqual(envelope);
+      }
+    );
+
+    it('treats a deny the generator returns as one it throws', async () => {
+      const res = await stream(async function* () {
+        yield 1;
+        return deny(403, 'No more');
+      });
+      const text = await res.text();
+      expect(text).toContain('event: error');
+      expect(text).not.toContain('event: result');
+      expect(text).toContain('"__outcome":"deny"');
+    });
+  });
+
   describe('error masking and the dev deny() hint', () => {
     const postSubmit = (handler: ReturnType<typeof pageActionsHandler>) =>
       new Hono().post('*', handler).request('/foo', {

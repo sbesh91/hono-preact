@@ -5,6 +5,7 @@ import { isBrowser } from '../is-browser.js';
 import { LoaderIdContext } from './contexts.js';
 import { PAYLOAD_ATTR } from './preload.js';
 import { encodeSearchReads, type SearchReads } from './search-reads.js';
+import { encodeWireValue } from './wire-value.js';
 
 /** What the envelope hands to hydration. Discriminated + extensible. */
 export type HydrationAnchor =
@@ -51,18 +52,14 @@ export const Envelope: FunctionComponent<EnvelopeProps> = ({
   // A data payload rides a JSON <script> as the envelope's last child, and
   // `data-loader` is left empty to say so. In an attribute every `"` becomes
   // `&quot;`; in a script only `<` needs escaping (it covers `</script` and
-  // `<!--`). Coerce undefined -> null so JSON.stringify(undefined) never
-  // reaches the wire.
+  // `<!--`).
   const payload =
     anchor.kind === 'data'
       ? h('script', {
           type: 'application/json',
           [PAYLOAD_ATTR]: '',
           dangerouslySetInnerHTML: {
-            __html: JSON.stringify(anchor.value ?? null).replace(
-              /</g,
-              '\\u003c'
-            ),
+            __html: encodeWireValue(anchor.value).replace(/</g, '\\u003c'),
           },
         })
       : undefined;

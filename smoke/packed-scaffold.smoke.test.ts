@@ -62,6 +62,8 @@ async function expectRoutesRender(port: number): Promise<void> {
       200
     );
   }
+  const missing = await fetch(`http://localhost:${port}/no-such-page`);
+  expect(missing.status).toBe(404);
 }
 
 async function expectBootGraphLoads(port: number, floor: number) {
@@ -229,6 +231,13 @@ describe.each(CELLS)('packed-package smoke: $adapter app, $pm', (cell) => {
 
     it('boots a client module graph that loads', async () => {
       await expectBootGraphLoads(port, 2);
+    });
+
+    it('still renders after a server module is edited', async () => {
+      const file = join(app, 'src/pages/home.server.ts');
+      writeFileSync(file, `${readFileSync(file, 'utf8')}\n// edited\n`);
+      await new Promise((r) => setTimeout(r, 1_000));
+      await expectRoutesRender(port);
     });
 
     // The manifest is a build output; reading it in dev can only fail.

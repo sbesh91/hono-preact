@@ -1,3 +1,4 @@
+import type { Context } from 'hono';
 import {
   isOutcome,
   type Outcome,
@@ -12,6 +13,7 @@ import {
   fanAbort,
   CHANNEL_HEADER,
   encodeSearchReads,
+  encodeWireValue,
   SEARCH_READS_EVENT,
   SEARCH_READS_HEADER,
   type SearchReadTracker,
@@ -162,6 +164,8 @@ function buildSseResponse(
         const step = await source.next();
         yield* newReads();
         if (step.done) {
+          // `return deny(...)` means what `throw deny(...)` does.
+          if (outcomeBody && isOutcome(step.value)) throw step.value;
           if (emitResult && step.value !== undefined) {
             yield { event: 'result', data: JSON.stringify(step.value) };
           }
@@ -171,7 +175,7 @@ function buildSseResponse(
           finished = true;
           return;
         }
-        yield { data: JSON.stringify(step.value) };
+        yield { data: encodeWireValue(step.value) };
         if (started && observerCtx) {
           fanChunk(obs, observerCtx, step.value, chunks);
         }
@@ -254,6 +258,15 @@ export function sseReadableStreamResponse(
     ...options,
     emitResult: false,
   });
+}
+
+/**
+ * Hono keeps headers set with `ctx.c.header()` aside until it builds a
+ * response, so one built by hand has to be rebuilt through the context to
+ * carry them.
+ */
+export function withPreparedHeaders(c: Context, res: Response): Response {
+  return c.newResponse(res.body, { headers: res.headers });
 }
 
 // Re-exported (not redefined) so `loaders-handler` / `page-actions-handler`

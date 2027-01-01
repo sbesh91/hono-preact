@@ -8,6 +8,9 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
   resolve: {
+    // These make the framework's source part of this app, so the app has to list
+    // `@preact/signals` itself: Vite hands a package to Node only when it finds
+    // it from here, and signals must load the way Preact does.
     alias: [
       { find: 'hono-preact/internal/runtime', replacement: resolve(__dirname, '../../packages/hono-preact/src/internal-runtime.ts') },
       { find: 'hono-preact/internal', replacement: resolve(__dirname, '../../packages/hono-preact/src/internal.ts') },

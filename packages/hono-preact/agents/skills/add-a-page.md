@@ -31,8 +31,9 @@
    ```
 
 2. Register the route in `src/routes.ts` by adding an entry to the `routeTree` array
-   (the scaffold declares it `as const` so route params and paths stay typed). The
-   import specifier ends in `.js`, not `.tsx`:
+   (the scaffold declares it `as const` so route params and paths stay typed). Routes
+   match in source order, so put it above the `*` not-found route. The import specifier
+   ends in `.js`, not `.tsx`:
 
    ```ts file=src/routes.ts
    import { defineRoutes } from 'hono-preact';
@@ -40,6 +41,7 @@
    const routeTree = [
      { path: '/', view: () => import('./pages/home.js') },
      { path: '/about', view: () => import('./pages/about.js') },
+     { path: '*', view: () => import('./pages/not-found.js') },
    ] as const;
 
    export default defineRoutes(routeTree);

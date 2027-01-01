@@ -333,3 +333,39 @@ describe('fetchLoaderData: outcomes over a stream', () => {
     expect(onEnd).not.toHaveBeenCalled();
   });
 });
+
+describe('fetchLoaderData: a loader that returned undefined', () => {
+  it('resolves with undefined for an empty JSON response', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(null, { headers: { 'Content-Type': 'application/json' } })
+    );
+    await expect(
+      fetchLoaderData('m', 'default', loc, new AbortController().signal).first
+    ).resolves.toBeUndefined();
+  });
+
+  it('delivers an undefined chunk from a stream', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response('data: \n\ndata: 1\n\ndata: \n\n', {
+        headers: { 'Content-Type': 'text/event-stream' },
+      })
+    );
+    const handle = fetchLoaderData(
+      'm',
+      'default',
+      loc,
+      new AbortController().signal
+    );
+    const later: unknown[] = [];
+    const ended = new Promise<void>((resolve, reject) =>
+      handle.subscribe({
+        onChunk: (chunk) => later.push(chunk),
+        onError: reject,
+        onEnd: resolve,
+      })
+    );
+    await expect(handle.first).resolves.toBeUndefined();
+    await ended;
+    expect(later).toEqual([1, undefined]);
+  });
+});

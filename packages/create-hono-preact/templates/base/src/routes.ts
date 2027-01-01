@@ -9,6 +9,8 @@ import { defineRoutes } from 'hono-preact';
 const routeTree = [
   { path: '/', view: () => import('./pages/home.js') },
   { path: '/about', view: () => import('./pages/about.js') },
+  // Answers every URL no route above matches, with a 404 status. Keep it last.
+  { path: '*', view: () => import('./pages/not-found.js') },
 ] as const;
 
 export default defineRoutes(routeTree);

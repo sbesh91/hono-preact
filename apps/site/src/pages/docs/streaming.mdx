@@ -236,7 +236,7 @@ const { mutate } = useAction(serverActions.bulkImport, {
 });
 ```
 
-Chunks and the final result are delivered in order. If the generator throws, the stream closes and `onError` is called; `onSuccess` does not fire.
+Chunks and the final result are delivered in order. If the generator throws, the stream closes and `onError` is called; `onSuccess` does not fire. A `deny` or `redirect` thrown after the first chunk behaves as it does in any other action: `mutate` resolves to the [`deny` arm](/docs/actions#the-deny-arm), or the browser navigates. Headers and cookies set on `ctx.c` have to be set before the action returns its generator, in middleware or in plain code around it, because the response starts with the first chunk.
 
 ## Forms and streaming actions
 

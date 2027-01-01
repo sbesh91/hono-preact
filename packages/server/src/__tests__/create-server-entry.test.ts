@@ -260,7 +260,8 @@ describe('createServerEntry', () => {
 
     it('prod: pages still render', async () => {
       const res = await buildApp(false).request('/some-other-page');
-      expect(res.status).toBe(200);
+      // The table has no page here, so a render that worked is a 404.
+      expect(res.status).toBe(404);
     });
 
     it.each([true, false])(

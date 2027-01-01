@@ -1,3 +1,4 @@
+import { decodeWireValue } from './wire-value.js';
 import {
   decodeSearchReads,
   SEARCH_READS_EVENT,
@@ -193,7 +194,7 @@ function isRedirectOutcome(json: unknown): json is { to: string } {
  * and is passed to `location.assign`; treat your own server as trusted.
  */
 async function readJsonResult<T>(res: Response): Promise<T> {
-  const json = (await res.json()) as unknown;
+  const json = decodeWireValue(await res.text());
   if (isRedirectOutcome(json)) return leavePage(json.to);
   return json as T;
 }
@@ -221,7 +222,7 @@ type LoaderStreamEvent<T> =
 function classifyLoaderEvent<T>(ev: SSEMessage): LoaderStreamEvent<T> {
   if (ev.event === 'message') {
     try {
-      return { kind: 'chunk', value: JSON.parse(ev.data) as T };
+      return { kind: 'chunk', value: decodeWireValue(ev.data) as T };
     } catch (cause) {
       return { kind: 'malformed', which: 'chunk', cause };
     }
