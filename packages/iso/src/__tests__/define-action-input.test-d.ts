@@ -10,7 +10,7 @@ declare const NewTask: StandardSchemaV1<
 >;
 
 function _probes() {
-  // With `input`: handler payload is InferOutput; stub TPayload is InferOutput.
+  // With `input`: the handler receives InferOutput; callers send InferInput.
   const create = serverRoute().action(
     async (_ctx, payload) => {
       expectTypeOf(payload).toEqualTypeOf<{ title: string; count: number }>();
@@ -19,7 +19,13 @@ function _probes() {
     { input: NewTask }
   );
   expectTypeOf(create).toEqualTypeOf<
-    ActionRef<{ title: string; count: number }, { id: number }, never>
+    ActionRef<
+      { title: string; count: string },
+      { id: number },
+      never,
+      unknown,
+      { title: string; count: number }
+    >
   >();
 
   // Without `input`: payload generic still inferred from usage (existing).

@@ -50,11 +50,12 @@ const asActive = <TPayload>(
  * whose result is never read is degenerate, but it is not a free change.
  */
 export function useOptimistic<TPayload, TResult, TDenyData, TBase>(
-  action: UseActionResult<TPayload, TResult, TDenyData>,
+  // `never`: nothing here calls `mutate`, so any sent type fits.
+  action: UseActionResult<never, TResult, TDenyData, TPayload>,
   base: TBase,
   apply: (current: TBase, payload: TPayload) => TBase
 ): ReadonlySignal<TBase> {
-  const submissions = getActionInternals(action.mutate);
+  const submissions = getActionInternals(action);
   // A projection that mounts mid-flight starts with what is already running.
   const queue = useSignal<Entry<TPayload>[]>(
     submissions.inFlight().map(asActive)

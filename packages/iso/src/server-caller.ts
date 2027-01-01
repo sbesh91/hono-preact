@@ -62,8 +62,8 @@ export interface ServerCaller {
     loader: LoaderRef<T, false>,
     opts?: CallLoaderOptions
   ): Promise<CallResult<T>>;
-  call<TPayload, TResult>(
-    action: ActionRef<TPayload, TResult, never>,
+  call<TPayload, TResult, TParsed>(
+    action: ActionRef<TPayload, TResult, never, unknown, TParsed>,
     payload: TPayload
   ): Promise<CallResult<TResult>>;
   /**
@@ -71,8 +71,8 @@ export interface ServerCaller {
    * the generator's return value (the final `next()`'s `value` when `done`)
    * is the action's `TResult`.
    */
-  call<TPayload, TResult, TChunk>(
-    action: ActionRef<TPayload, TResult, TChunk>,
+  call<TPayload, TResult, TChunk, TParsed>(
+    action: ActionRef<TPayload, TResult, TChunk, unknown, TParsed>,
     payload: TPayload
   ): Promise<CallResult<AsyncGenerator<TChunk, TResult, unknown>>>;
 }

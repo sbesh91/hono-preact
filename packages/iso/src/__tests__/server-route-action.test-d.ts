@@ -16,7 +16,7 @@ declare const NewComment: StandardSchemaV1<
 function _probes() {
   const route = serverRoute('/things/:id');
 
-  // With `input`: handler payload is InferOutput; ref TPayload is InferOutput.
+  // With `input`: the handler receives InferOutput; callers send InferInput.
   const create = route.action(
     async (_ctx, payload) => {
       expectTypeOf(payload).toEqualTypeOf<{ body: string; count: number }>();
@@ -25,7 +25,13 @@ function _probes() {
     { input: NewComment }
   );
   expectTypeOf(create).toEqualTypeOf<
-    ActionRef<{ body: string; count: number }, { id: number }, never>
+    ActionRef<
+      { body: string; count: string },
+      { id: number },
+      never,
+      unknown,
+      { body: string; count: number }
+    >
   >();
 
   // Without `input`: payload generic is inferred from usage.
@@ -48,10 +54,11 @@ function _denyData() {
     binder.action(async () => 1, { use: [quota], input: NewComment })
   ).toEqualTypeOf<
     ActionRef<
-      { body: string; count: number },
+      { body: string; count: string },
       number,
       never,
-      { reason: string }
+      { reason: string },
+      { body: string; count: number }
     >
   >();
 }

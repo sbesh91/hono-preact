@@ -41,7 +41,26 @@ export const serverActions = {
 };
 ```
 
-The handler's `payload` type is inferred from the schema's output. No explicit type annotation is needed.
+The schema types both ends, with no annotation. The handler's `payload` is what the schema produces. What you pass to `mutate` is what it accepts.
+
+The two differ whenever a schema converts:
+
+```ts
+const Reminder = z.object({
+  due: z.iso.date().transform((day) => new Date(day)),
+  repeat: z.number().default(1),
+});
+```
+
+| Where                                                       | `due`    | `repeat`              |
+| ----------------------------------------------------------- | -------- | --------------------- |
+| `mutate(payload)`, `call(action, payload)`                  | `string` | `number \| undefined` |
+| `submittedPayload` from `useActionResult`                   | `string` | `number \| undefined` |
+| The handler's `payload`                                     | `Date`   | `number`              |
+| `useAction` callbacks and `useOptimistic`, with `schema`    | `Date`   | `number`              |
+| `useAction` callbacks and `useOptimistic`, without `schema` | `string` | `number \| undefined` |
+
+In Zod 4, `z.coerce.number()` accepts `unknown`, so `mutate` takes any value for that field. Name the types you send to have them checked: `z.coerce.number<number | string>()`.
 
 ### Reading issues client-side
 
@@ -136,7 +155,9 @@ const CreateTaskForm = () => {
 
 Spreading `useFieldErrorProps('title')` onto the input associates it with its `<FieldError>` for assistive technology: when the field has an error the hook returns `aria-invalid` and an `aria-describedby` pointing at the error element's id (and nothing when the field is valid). Wire it on every field so screen-reader users hear the error tied to the control, not just an isolated alert.
 
-The `schema` option is typed as `StandardSchemaV1<unknown, TPayload>` where `TPayload` is the action's inferred payload type. Passing a schema that produces the wrong shape is a compile error, so the action and the browser check cannot drift.
+Import the schema the action uses; do not write a second one. A schema that produces another shape is a compile error, but the compiler cannot see rules: a copy with the same fields and a shorter `max()` compiles, and rejects input the server would take.
+
+Naming the schema here is what ships it, and its library, to the browser. Leave it out and the server alone validates.
 
 ### Rendering field errors
 
@@ -371,9 +392,9 @@ A future option to configure validation position in the middleware chain is trac
 
 ### `useAction(stub, { schema })`
 
-| Option   | Type                                  | Description                                                                                                                                                                                                                                                           |
-| -------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `schema` | `StandardSchemaV1<unknown, TPayload>` | Client-side pre-validation, for `mutate` and for a `<Form>` given the hook's value. Must live in a shared (non-`.server`) module. Typed to the action's payload; mismatches are compile errors. Fails open: a throwing schema lets the request through to the server. |
+| Option   | Type                                 | Description                                                                                                                                                                                                                                                                                       |
+| -------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `schema` | `StandardSchemaV1<unknown, TParsed>` | Client-side pre-validation, for `mutate` and for a `<Form>` given the hook's value. Must live in a shared (non-`.server`) module. Must produce the type the handler receives (`TParsed`); another shape is a compile error. Fails open: a throwing schema lets the request through to the server. |
 
 ### `getValidationIssues(result)`
 

@@ -24,8 +24,12 @@ const PENDING: FormStatus = Object.freeze({ pending: true });
 // Reactive read: the `useComputed` below tracks `pendingSignal`, so a binding
 // that reads `.value.pending` updates on a begin/end submit without the host
 // component re-rendering -- and only when THIS stub's own pending state flips.
-export function useFormStatus<TPayload = unknown, TResult = unknown>(
-  stub?: ActionRef<TPayload, TResult, never>
+export function useFormStatus<
+  TPayload = unknown,
+  TResult = unknown,
+  TParsed = TPayload,
+>(
+  stub?: ActionRef<TPayload, TResult, never, unknown, TParsed>
 ): ReadonlySignal<FormStatus> {
   const stubKey = useStubKey(stub);
 

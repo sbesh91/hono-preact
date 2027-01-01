@@ -40,19 +40,28 @@ import { createFieldErrorStore } from './internal/field-error-signal.js';
  * read its chunks. A streaming action goes through `useAction`, which takes
  * `onChunk`.
  */
-type FormActionInput<TPayload, TResult, TDenyData> =
-  | ActionRef<TPayload, TResult, never>
-  | UseActionResult<TPayload, TResult, TDenyData>;
+type FormActionInput<TPayload, TResult, TDenyData, TParsed> =
+  | ActionRef<TPayload, TResult, never, unknown, TParsed>
+  | ActionValue<TPayload, TResult, TDenyData>;
+
+// A form sends and never reads the parsed payload, so any parsed type fits.
+type ActionValue<TPayload, TResult, TDenyData> = UseActionResult<
+  TPayload,
+  TResult,
+  TDenyData,
+  unknown
+>;
 
 export type FormProps<
   TPayload,
   TResult,
   TDenyData = unknown,
+  TParsed = TPayload,
 > = DistributiveOmit<
   JSX.IntrinsicElements['form'],
   'action' | 'method' | 'onSubmit' | 'enctype'
 > & {
-  action: FormActionInput<TPayload, TResult, TDenyData>;
+  action: FormActionInput<TPayload, TResult, TDenyData, TParsed>;
   children?: ComponentChildren;
   /**
    * What to clear after a successful submission: `true` for the whole form, or
@@ -64,12 +73,12 @@ export type FormProps<
 type ActionValueFormProps<TPayload, TResult, TDenyData> = Omit<
   FormProps<TPayload, TResult, TDenyData>,
   'action'
-> & { action: UseActionResult<TPayload, TResult, TDenyData> };
+> & { action: ActionValue<TPayload, TResult, TDenyData> };
 
-type StubFormProps<TPayload, TResult, TDenyData> = Omit<
+type StubFormProps<TPayload, TResult, TDenyData, TParsed> = Omit<
   FormProps<TPayload, TResult, TDenyData>,
   'action'
-> & { action: ActionRef<TPayload, TResult, never> };
+> & { action: ActionRef<TPayload, TResult, never, unknown, TParsed> };
 
 const NO_ERRORS: FieldErrorsMap = {};
 
@@ -99,16 +108,18 @@ function resetFormFields(
   }
 }
 
-function isActionValue<TPayload, TResult, TDenyData>(
-  action: FormActionInput<TPayload, TResult, TDenyData>
-): action is UseActionResult<TPayload, TResult, TDenyData> {
+function isActionValue<TPayload, TResult, TDenyData, TParsed>(
+  action: FormActionInput<TPayload, TResult, TDenyData, TParsed>
+): action is ActionValue<TPayload, TResult, TDenyData> {
   return 'mutate' in action;
 }
 
-export function Form<TPayload, TResult, TDenyData = unknown>({
-  action,
-  ...rest
-}: FormProps<TPayload, TResult, TDenyData>) {
+export function Form<
+  TPayload,
+  TResult,
+  TDenyData = unknown,
+  TParsed = TPayload,
+>({ action, ...rest }: FormProps<TPayload, TResult, TDenyData, TParsed>) {
   return isActionValue(action) ? (
     <ActionValueForm {...rest} action={action} />
   ) : (
@@ -117,10 +128,10 @@ export function Form<TPayload, TResult, TDenyData = unknown>({
 }
 
 /** A form that owns its submissions: they are cancelled when it unmounts. */
-function StubForm<TPayload, TResult, TDenyData>({
+function StubForm<TPayload, TResult, TDenyData, TParsed>({
   action: stub,
   ...rest
-}: StubFormProps<TPayload, TResult, TDenyData>) {
+}: StubFormProps<TPayload, TResult, TDenyData, TParsed>) {
   return <ActionValueForm {...rest} action={useAction(stub)} />;
 }
 
@@ -131,7 +142,7 @@ function ActionValueForm<TPayload, TResult, TDenyData>({
   onInput: consumerOnInput,
   ...rest
 }: ActionValueFormProps<TPayload, TResult, TDenyData>) {
-  const internals = getActionInternals(action.mutate);
+  const internals = getActionInternals(action);
   const internalsRef = useRef(internals);
   internalsRef.current = internals;
   const { module: moduleKey, action: actionName } = internals;
