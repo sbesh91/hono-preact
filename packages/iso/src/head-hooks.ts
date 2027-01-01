@@ -5,6 +5,7 @@ import {
   metaAttrs,
   metaField,
 } from './internal/head-collector.js';
+import { NO_ROUTES, RouteManifestContext } from './internal/route-manifest.js';
 
 export interface MetaOptions {
   name?: string;
@@ -72,9 +73,18 @@ const MARK = 'data-hp-head';
 const mounted = new Map<string, Map<number, string>>();
 let renders = 0;
 
+/** What `src/Layout.tsx` set on the server, where alone it renders. */
+function layoutValue(field: string): string | undefined {
+  const json = document.head.querySelector(`script[${MARK}]`)?.textContent;
+  const values: Record<string, string> = json ? JSON.parse(json) : {};
+  return values[field];
+}
+
 function winner(field: string): string | undefined {
   const values = mounted.get(field);
-  return values?.size ? values.get(Math.max(...values.keys())) : undefined;
+  return values?.size
+    ? values.get(Math.max(...values.keys()))
+    : layoutValue(field);
 }
 
 function writeTitle(): void {
@@ -118,8 +128,13 @@ function write(field: string): void {
   else if (field === 'title' || winner('title') != null) writeTitle();
 }
 
+/** False in `src/Layout.tsx`: the browser hydrates `Routes` and nothing else. */
+const useHydrates = (): boolean =>
+  useContext(RouteManifestContext) !== NO_ROUTES;
+
 function useHeadField(field: string, value: string): void {
-  useContext(HeadCollectorContext)?.set(field, value);
+  const hydrates = useHydrates();
+  useContext(HeadCollectorContext)?.set(field, value, hydrates);
   const order = useRef(0);
   order.current ||= ++renders;
   useLayoutEffect(() => {
@@ -165,7 +180,12 @@ const claimedLinks = new WeakSet<Element>();
 
 export function useLink(options: LinkOptions): void {
   const attrs = Object.entries(options).filter(([, value]) => value != null);
-  useContext(HeadCollectorContext)?.link(Object.fromEntries(attrs));
+  // Unmarked, a Layout's tag is never adopted, and so never removed, by a page.
+  const mark = useHydrates() ? '' : undefined;
+  useContext(HeadCollectorContext)?.link({
+    ...Object.fromEntries(attrs),
+    [MARK]: mark,
+  });
   const link = useRef<Element | null>(null);
   useLayoutEffect(() => {
     let tag = link.current;

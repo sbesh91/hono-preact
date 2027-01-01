@@ -9,14 +9,17 @@ export type HeadStatic = {
   lang?: string;
   metas?: HeadAttrs[];
   links?: HeadAttrs[];
+  /** The values `src/Layout.tsx` set, which the browser cannot compute. */
+  layout?: Record<string, string>;
 };
 
 /**
  * One server render's head values. A field is `title`, `template`, `lang` or a
- * meta field (`metaField`).
+ * meta field (`metaField`). `hydrates` is false for a call in `src/Layout.tsx`,
+ * which renders on the server only and ranks below every call that hydrates.
  */
 export type HeadCollector = {
-  set(field: string, value: string): void;
+  set(field: string, value: string, hydrates: boolean): void;
   link(attrs: HeadAttrs): void;
   collect(): HeadStatic;
 };
@@ -47,14 +50,17 @@ export const applyTitleTemplate = (
 
 export function createHeadCollector(): HeadCollector {
   // A parent renders before its child, so the last value set is the innermost.
-  const fields = new Map<string, string>();
+  const layout = new Map<string, string>();
+  const hydrated = new Map<string, string>();
   // Keyed by content: a component that suspends renders again from scratch, and
   // must not emit its link twice.
   const links = new Map<string, HeadAttrs>();
   return {
-    set: (field, value) => void fields.set(field, value),
+    set: (field, value, hydrates) =>
+      void (hydrates ? hydrated : layout).set(field, value),
     link: (attrs) => void links.set(JSON.stringify(attrs), attrs),
     collect() {
+      const fields = new Map([...layout, ...hydrated]);
       const title = fields.get('title');
       return {
         title:
@@ -66,6 +72,7 @@ export function createHeadCollector(): HeadCollector {
           .filter(([field]) => field.includes(':'))
           .map(([field, content]) => metaAttrs(field, content)),
         links: [...links.values()],
+        layout: layout.size ? Object.fromEntries(layout) : undefined,
       };
     },
   };
