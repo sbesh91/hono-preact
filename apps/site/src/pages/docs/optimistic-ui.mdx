@@ -47,14 +47,13 @@ There are two pieces:
 - `useAction` owns the submissions. Start one with `<Form action={addMovie}>` or with `addMovie.mutate(payload)`; both show up in the list.
 - `useOptimistic` follows them. You say what the data looks like with one submission applied, and it does the rest.
 
-## `useOptimistic(action, base, apply, options?)`
+## `useOptimistic(action, base, apply)`
 
-| Argument             | Type                          | Description                                                                                               |
-| -------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `action`             | the value `useAction` returns | The submissions to follow. It can come from a parent, so a child can show changes its parent's form made. |
-| `base`               | `TBase`                       | The confirmed value, usually loader data.                                                                 |
-| `apply`              | `(current, payload) => TBase` | Returns `current` with one submission applied. `payload` is what the action's callbacks receive.          |
-| `options.transition` | `boolean`                     | Animates a failed change as it leaves, in a [view transition](/docs/view-transitions).                    |
+| Argument | Type                          | Description                                                                                               |
+| -------- | ----------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `action` | the value `useAction` returns | The submissions to follow. It can come from a parent, so a child can show changes its parent's form made. |
+| `base`   | `TBase`                       | The confirmed value, usually loader data.                                                                 |
+| `apply`  | `(current, payload) => TBase` | Returns `current` with one submission applied. `payload` is what the action's callbacks receive.          |
 
 It returns a `ReadonlySignal<TBase>`: `base` with `apply` run once for each submission, oldest first. On the server it holds `base`.
 
