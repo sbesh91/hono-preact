@@ -47,7 +47,7 @@
     "build": "tsc",
     "dev": "tsc --watch",
     "typecheck:tests": "tsc --noEmit -p tsconfig.test.json",
-    "prepublishOnly": "tsc"
+    "prepublishOnly": "rm -rf dist && tsc"
   },
   "peerDependencies": {
     "@tanstack/preact-table": ">=9.3.1 <10",
