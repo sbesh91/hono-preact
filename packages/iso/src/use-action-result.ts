@@ -87,8 +87,12 @@ function projectActionResult<TPayload, TResult>(
  * actions (`mode === 'create' ? createTodo : updateTodo`) must not keep
  * reporting the previous action's result.
  */
-export function useActionResult<TPayload = unknown, TResult = unknown>(
-  stub?: ActionRef<TPayload, TResult, never>
+export function useActionResult<
+  TPayload = unknown,
+  TResult = unknown,
+  TParsed = TPayload,
+>(
+  stub?: ActionRef<TPayload, TResult, never, unknown, TParsed>
 ): ReadonlySignal<ActionResult<TPayload, TResult>> {
   // Only the server render provides this, once for the whole page, so a plain
   // capture cannot go stale.

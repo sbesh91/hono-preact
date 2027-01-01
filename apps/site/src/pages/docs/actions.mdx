@@ -377,14 +377,14 @@ const Movies = () => {
 
 ### Options
 
-| Option       | Type                                  | Description                                                                                                                                                                                                                                                                         |
-| ------------ | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `invalidate` | `InvalidateInput`                     | `{ refetchActive: true }` re-runs the current page's `serverLoader` (via the `/__loaders` RPC in the browser). `{ clear: [...] }` invalidates each [`LoaderRef`](/docs/loaders)'s cache; pass loaders imported from other pages to refresh data across the app. Omit to do nothing. |
-| `schema`     | `StandardSchemaV1<unknown, TPayload>` | Checks the payload in the browser before the request, for `mutate` and for a `<Form>` given this value. See [Validation](/docs/validation#client-pre-validation).                                                                                                                   |
-| `onMutate`   | `(payload) => void`                   | Called once per submission, after `schema` passes and before the request.                                                                                                                                                                                                           |
-| `onSuccess`  | `(data, payload) => void`             | Called with the action's return value and the payload that produced it.                                                                                                                                                                                                             |
-| `onError`    | `(failure, payload) => void`          | Called with the failing arm that [`mutate` resolves to](#handling-all-five-arms): `deny`, `error` or `aborted`.                                                                                                                                                                     |
-| `onChunk`    | `(chunk) => void`                     | Called for each chunk when the action streams. See [Streaming responses](#streaming-responses).                                                                                                                                                                                     |
+| Option       | Type                                 | Description                                                                                                                                                                                                                                                                         |
+| ------------ | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `invalidate` | `InvalidateInput`                    | `{ refetchActive: true }` re-runs the current page's `serverLoader` (via the `/__loaders` RPC in the browser). `{ clear: [...] }` invalidates each [`LoaderRef`](/docs/loaders)'s cache; pass loaders imported from other pages to refresh data across the app. Omit to do nothing. |
+| `schema`     | `StandardSchemaV1<unknown, TParsed>` | Checks the payload in the browser before the request, for `mutate` and for a `<Form>` given this value. See [Validation](/docs/validation#client-pre-validation).                                                                                                                   |
+| `onMutate`   | `(payload) => void`                  | Called once per submission, after `schema` passes and before the request.                                                                                                                                                                                                           |
+| `onSuccess`  | `(data, payload) => void`            | Called with the action's return value and the payload that produced it.                                                                                                                                                                                                             |
+| `onError`    | `(failure, payload) => void`         | Called with the failing arm that [`mutate` resolves to](#handling-all-five-arms): `deny`, `error` or `aborted`.                                                                                                                                                                     |
+| `onChunk`    | `(chunk) => void`                    | Called for each chunk when the action streams. See [Streaming responses](#streaming-responses).                                                                                                                                                                                     |
 
 `onError` gets the reason, not just a message:
 
@@ -788,7 +788,7 @@ import type { serverActions } from './movies.server.js';
 
 type AddMovie = typeof serverActions.addMovie;
 
-// The payload type declared on the action
+// What a caller sends
 type Payload = InferActionPayload<AddMovie>;
 // { title: string }
 
@@ -807,11 +807,11 @@ type Chunk = InferActionChunk<AddMovie>;
 
 ### API reference
 
-| Helper                  | Resolves to                                                               |
-| ----------------------- | ------------------------------------------------------------------------- |
-| `InferActionPayload<A>` | The action's payload type (`TPayload`)                                    |
-| `InferActionResult<A>`  | The action's result type (`TResult`, server-side)                         |
-| `InferActionChunk<A>`   | The streaming chunk type (`TChunk`), or `never` for non-streaming actions |
+| Helper                  | Resolves to                                                                   |
+| ----------------------- | ----------------------------------------------------------------------------- |
+| `InferActionPayload<A>` | What a caller sends (`TPayload`): with an `input` schema, the type it accepts |
+| `InferActionResult<A>`  | The action's result type (`TResult`, server-side)                             |
+| `InferActionChunk<A>`   | The streaming chunk type (`TChunk`), or `never` for non-streaming actions     |
 
 ## How it works
 

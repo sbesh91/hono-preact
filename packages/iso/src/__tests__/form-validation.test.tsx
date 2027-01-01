@@ -90,13 +90,13 @@ const serverDenyAction = makeActionRef(async () => ({ ok: true }), {
 });
 
 // A form whose action validates in the browser before it submits.
-function SchemaForm<TPayload, TResult>({
+function SchemaForm<TPayload, TResult, TParsed>({
   action,
   schema,
   ...rest
 }: Omit<FormProps<TPayload, TResult>, 'action'> & {
-  action: ActionRef<TPayload, TResult>;
-  schema: StandardSchemaV1<unknown, TPayload>;
+  action: ActionRef<TPayload, TResult, never, unknown, TParsed>;
+  schema: StandardSchemaV1<unknown, TParsed>;
 }) {
   return <Form {...rest} action={useAction(action, { schema })} />;
 }

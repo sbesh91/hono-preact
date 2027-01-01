@@ -398,7 +398,7 @@ describe('<Form> submission', () => {
     let identity!: { module: string; action: string };
     function Page() {
       const action = useAction(stub);
-      const { module, action: name } = getActionInternals(action.mutate);
+      const { module, action: name } = getActionInternals(action);
       identity = { module, action: name };
       return (
         <ActionResultContext.Provider

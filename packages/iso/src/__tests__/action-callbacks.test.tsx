@@ -254,7 +254,7 @@ describe('a submission that outlives a render', () => {
         }),
       { initialProps: { editing: false } }
     );
-    const submittedTo = getActionInternals(result.current.mutate).action;
+    const submittedTo = getActionInternals(result.current).action;
     void result.current.mutate({ title: 'a' });
     rerender({ editing: true });
     release();

@@ -31,18 +31,41 @@ import { toError } from './internal/to-error.js';
 import { applyChannelHeaders } from './internal/channel-sink.js';
 
 declare const ACTION_TYPES: unique symbol;
+declare const PARSED_PAYLOAD: unique symbol;
 
+/**
+ * A server action, as the client holds it. `TPayload` is what a caller sends.
+ * `TParsed` is what the action's `input` schema turns it into, and is the same
+ * type when there is no schema or the schema does not convert.
+ */
 export type ActionRef<
   TPayload,
   TResult,
   TChunk = never,
   TDenyData = unknown,
+  TParsed = TPayload,
 > = {
   /** Type-only, never set. The `Infer*` helpers read it. */
   readonly [ACTION_TYPES]?: readonly [TPayload, TResult, TChunk];
+  // The same overloads as `useAction` below.
   useAction(
-    options?: UseActionOptions<TPayload, TResult, TChunk, TDenyData>
+    options: UseActionOptions<TParsed, TResult, TChunk, TDenyData> & {
+      schema: StandardSchemaV1<unknown, TParsed>;
+    }
+  ): UseActionResult<TPayload, TResult, TDenyData, TParsed>;
+  useAction(
+    options?: UseActionOptions<TPayload, TResult, TChunk, TDenyData> & {
+      schema?: undefined;
+    }
   ): UseActionResult<TPayload, TResult, TDenyData>;
+  useAction(
+    options?: UseActionOptions<
+      TPayload | TParsed,
+      TResult,
+      TChunk,
+      TDenyData
+    > & { schema?: StandardSchemaV1<unknown, TParsed> }
+  ): UseActionResult<TPayload, TResult, TDenyData, TPayload | TParsed>;
 };
 
 /** The `[TPayload, TResult, TChunk]` an action ref was authored with. */
@@ -80,8 +103,8 @@ export type DefineActionOptions<
   use?: U & ActionUse<TChunk, TResult, boolean>;
   /**
    * Standard Schema validating the action payload. When provided, the handler
-   * receives the schema's validated output (`InferOutput`) and the client-facing
-   * stub's payload type is the same `InferOutput`. The server enforces it before
+   * receives what the schema produces (`InferOutput`), and callers send what it
+   * accepts (`InferInput`). The server enforces it before
    * the handler runs; a failure becomes `deny(422)` with issues. The framework
    * does not coerce, the schema does (e.g. `z.coerce.number()`).
    */
@@ -134,7 +157,13 @@ export function makeActionRef<
 >(
   fn: ActionFn<StandardSchemaV1.InferOutput<TInput>, TResult, TChunk>,
   opts: InternalActionOptions<TChunk, TResult, U> & { input: TInput }
-): ActionRef<StandardSchemaV1.InferOutput<TInput>, TResult, TChunk, DenyOf<U>>;
+): ActionRef<
+  StandardSchemaV1.InferInput<TInput>,
+  TResult,
+  TChunk,
+  DenyOf<U>,
+  StandardSchemaV1.InferOutput<TInput>
+>;
 export function makeActionRef<
   TPayload,
   TResult,
@@ -211,8 +240,10 @@ export type UseActionOptions<
    * Opt-in client-side Standard Schema pre-validation, for `mutate` and for a
    * `<Form>` given this action. Pass the SAME Standard Schema the action declares as its
    * `input` (author it in a shared, non-`.server` module so the browser can
-   * import it); it is typed to the action's payload, so a mismatched schema is a
-   * compile error. When set, the payload is validated before the request
+   * import it). It must produce the type the action receives, so a schema of
+   * another shape is a compile error. When set, the callbacks and
+   * `useOptimistic` receive what it produces; without it they receive the
+   * payload as sent. The payload is validated before the request
    * and, on failure, rejected locally as the same `deny(422)` the server would
    * produce (no round-trip). Fails open: if the schema's validate throws, the
    * request proceeds and the server validates authoritatively. The client never
@@ -276,7 +307,18 @@ export type MutateResult<TResult, TDenyData = unknown> =
   | { ok: false; kind: 'aborted'; error: Error }
   | { ok: false; kind: 'error'; error: Error };
 
-export type UseActionResult<TPayload, TResult, TDenyData = unknown> = {
+/**
+ * What `useAction` returns. `mutate` takes `TPayload`; `TParsed` is the payload
+ * `useOptimistic` projects.
+ */
+export type UseActionResult<
+  TPayload,
+  TResult,
+  TDenyData = unknown,
+  TParsed = TPayload,
+> = {
+  /** Type-only, never set. `useOptimistic` reads it. */
+  readonly [PARSED_PAYLOAD]?: TParsed;
   mutate: (
     payload: TPayload,
     opts?: { signal?: AbortSignal }
@@ -370,15 +412,51 @@ async function decodeActionStream<TResult, TChunk>(
   return { result, error };
 }
 
+/** With `schema`, callbacks and `useOptimistic` receive what it produces. */
 export function useAction<
   TPayload,
   TResult,
   TChunk = never,
   TDenyData = unknown,
+  TParsed = TPayload,
 >(
-  stub: ActionRef<TPayload, TResult, TChunk, TDenyData>,
-  options?: UseActionOptions<TPayload, TResult, TChunk, TDenyData>
-): UseActionResult<TPayload, TResult, TDenyData> {
+  stub: ActionRef<TPayload, TResult, TChunk, TDenyData, TParsed>,
+  options: UseActionOptions<TParsed, TResult, TChunk, TDenyData> & {
+    schema: StandardSchemaV1<unknown, TParsed>;
+  }
+): UseActionResult<TPayload, TResult, TDenyData, TParsed>;
+/** Without `schema`, callbacks and `useOptimistic` receive the payload as sent. */
+export function useAction<
+  TPayload,
+  TResult,
+  TChunk = never,
+  TDenyData = unknown,
+  TParsed = TPayload,
+>(
+  stub: ActionRef<TPayload, TResult, TChunk, TDenyData, TParsed>,
+  options?: UseActionOptions<TPayload, TResult, TChunk, TDenyData> & {
+    schema?: undefined;
+  }
+): UseActionResult<TPayload, TResult, TDenyData>;
+/** When `schema` may be missing, as in a hook that forwards its options, they receive either. */
+export function useAction<
+  TPayload,
+  TResult,
+  TChunk = never,
+  TDenyData = unknown,
+  TParsed = TPayload,
+>(
+  stub: ActionRef<TPayload, TResult, TChunk, TDenyData, TParsed>,
+  options?: UseActionOptions<TPayload | TParsed, TResult, TChunk, TDenyData> & {
+    schema?: StandardSchemaV1<unknown, TParsed>;
+  }
+): UseActionResult<TPayload, TResult, TDenyData, TPayload | TParsed>;
+export function useAction<TPayload, TResult, TChunk, TDenyData, TParsed>(
+  stub: ActionRef<TPayload, TResult, TChunk, TDenyData, TParsed>,
+  options?: UseActionOptions<TPayload | TParsed, TResult, TChunk, TDenyData> & {
+    schema?: StandardSchemaV1<unknown, TParsed>;
+  }
+): UseActionResult<TPayload, TResult, TDenyData, TPayload | TParsed> {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   // The hook surfaces the wire value (`Serialize<TResult>`), not the
@@ -408,12 +486,12 @@ export function useAction<
     []
   );
 
-  const channelRef = useRef<SubmissionChannel<TPayload> | null>(null);
-  channelRef.current ??= createSubmissionChannel<TPayload>();
+  const channelRef = useRef<SubmissionChannel<TPayload | TParsed> | null>(null);
+  channelRef.current ??= createSubmissionChannel<TPayload | TParsed>();
   const channel = channelRef.current;
 
   const submit = useCallback<
-    ActionInternals<TPayload, TResult, TDenyData>['submit']
+    ActionInternals<TPayload, TResult, TDenyData, TPayload | TParsed>['submit']
   >(async (payload, opts) => {
     // One submission keeps the action and options it started with, even when a
     // render changes them while it runs.
@@ -436,7 +514,7 @@ export function useAction<
 
     // What callbacks and projections receive. The request carries the raw
     // `payload`, which the server validates itself.
-    let typedPayload = payload;
+    let typedPayload: TPayload | TParsed = payload;
 
     // Client pre-validation gate: see `internal/action-schema-gate.ts`.
     // The `!aborted` guard is load-bearing: a signal that was already
@@ -673,7 +751,8 @@ export function useAction<
   const internalsRef = useRef<ActionInternals<
     TPayload,
     TResult,
-    TDenyData
+    TDenyData,
+    TPayload | TParsed
   > | null>(null);
   if (!internalsRef.current) {
     internalsRef.current = {

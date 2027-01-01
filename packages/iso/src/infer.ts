@@ -19,6 +19,7 @@ import type { LoaderRef } from './define-loader.js';
  * carries the three type params in one purely-covariant site, where inference
  * is reliable.
  */
+/** What a caller sends: for an action with `input`, what the schema accepts. */
 export type InferActionPayload<A> = ActionTypes<A>[0];
 
 export type InferActionResult<A> = ActionTypes<A>[1];

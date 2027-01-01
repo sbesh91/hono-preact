@@ -152,10 +152,10 @@ Returns `Promise<CallResult<T>>` for a single-value loader, `Promise<CallResult<
 
 ### `ctx.call(action, payload)`
 
-| Argument  | Type                                   | Description                                                                                                           |
-| --------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `action`  | `ActionRef<TPayload, TResult, TChunk>` | The action to call. A single-value action resolves to its result; a streaming action resolves to its async generator. |
-| `payload` | `TPayload`                             | The action payload. Validated against the action's `input` schema when one is present.                                |
+| Argument  | Type                                   | Description                                                                                                                  |
+| --------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `action`  | `ActionRef<TPayload, TResult, TChunk>` | The action to call. A single-value action resolves to its result; a streaming action resolves to its async generator.        |
+| `payload` | `TPayload`                             | The action payload. With an `input` schema, this is the type the schema accepts, and it is validated before the action runs. |
 
 Returns `Promise<CallResult<TResult>>` for a single-value action, `Promise<CallResult<AsyncGenerator<TChunk, TResult, unknown>>>` for a streaming action (an async generator handler with a chunk type).
 

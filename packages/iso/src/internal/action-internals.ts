@@ -49,13 +49,15 @@ export function createSubmissionChannel<
 }
 
 /** What `<Form>` and `useOptimistic` need from a `useAction` call. */
-export type ActionInternals<TPayload, TResult, TDenyData = unknown> = Pick<
-  SubmissionChannel<TPayload>,
-  'inFlight' | 'subscribe'
-> & {
+export type ActionInternals<
+  TPayload,
+  TResult,
+  TDenyData = unknown,
+  TParsed = TPayload,
+> = Pick<SubmissionChannel<TParsed>, 'inFlight' | 'subscribe'> & {
   readonly module: string;
   readonly action: string;
-  readonly schema: StandardSchemaV1<unknown, TPayload> | undefined;
+  readonly schema: StandardSchemaV1<unknown, TParsed> | undefined;
   /** `mutate`, plus what a form needs. */
   submit(
     payload: TPayload,
@@ -73,24 +75,24 @@ export type ActionInternals<TPayload, TResult, TDenyData = unknown> = Pick<
 // value itself is rebuilt every render and may be spread or destructured.
 const registry = new WeakMap<object, unknown>();
 
-export function registerActionInternals<TPayload, TResult, TDenyData>(
+export function registerActionInternals<TPayload, TResult, TDenyData, TParsed>(
   mutate: UseActionResult<TPayload, TResult, TDenyData>['mutate'],
-  internals: ActionInternals<TPayload, TResult, TDenyData>
+  internals: ActionInternals<TPayload, TResult, TDenyData, TParsed>
 ): void {
   registry.set(mutate, internals);
 }
 
-export function getActionInternals<TPayload, TResult, TDenyData>(
-  mutate: UseActionResult<TPayload, TResult, TDenyData>['mutate']
-): ActionInternals<TPayload, TResult, TDenyData> {
-  const internals = registry.get(mutate);
+export function getActionInternals<TPayload, TResult, TDenyData, TParsed>(
+  action: UseActionResult<TPayload, TResult, TDenyData, TParsed>
+): ActionInternals<TPayload, TResult, TDenyData, TParsed> {
+  const internals = registry.get(action.mutate);
   if (!internals) {
     throw new Error(
       'hono-preact: expected the value useAction() returned, but its `mutate` ' +
         'was not created by useAction().'
     );
   }
-  // `registerActionInternals` is the only writer, and it ties the entry's type
-  // parameters to those of the `mutate` it is stored under.
-  return internals as ActionInternals<TPayload, TResult, TDenyData>;
+  // `useAction` is the only writer, and it gives the entry and the value it
+  // returns the same type parameters.
+  return internals as ActionInternals<TPayload, TResult, TDenyData, TParsed>;
 }

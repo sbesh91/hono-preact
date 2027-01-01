@@ -45,8 +45,8 @@ export type StubKey = {
  * mirrored values are two primitive strings and a boolean, so a fresh stub
  * object literal per render is a no-op write.
  */
-export function useStubKey<TPayload, TResult>(
-  given: ActionRef<TPayload, TResult, never> | undefined
+export function useStubKey<TPayload, TResult, TParsed>(
+  given: ActionRef<TPayload, TResult, never, unknown, TParsed> | undefined
 ): ReadonlySignal<StubKey> {
   // Typed as possibly missing: see `StubKey`.
   const stub: { __module?: string; __action?: string } | undefined =

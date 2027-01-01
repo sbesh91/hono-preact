@@ -16,8 +16,8 @@ import type { ActionOutcomeRecorder } from './action-outcome-recorder.js';
  * A union rather than a nullable so the aborted and denied cases stay distinct
  * -- they settle to different `kind`s and only one of them sets error state.
  */
-export type SchemaGateDecision<TPayload> =
-  | { kind: 'proceed'; payload: TPayload }
+export type SchemaGateDecision<TPayload, TParsed> =
+  | { kind: 'proceed'; payload: TPayload | TParsed }
   | { kind: 'aborted' }
   | { kind: 'denied'; message: string; issues: ValidationIssue[] };
 
@@ -42,15 +42,15 @@ export type SchemaGateDecision<TPayload> =
  * through the normal in-flight machinery. This handles only an abort that
  * lands *during* validation.
  */
-export async function runSchemaGate<TPayload>(options: {
-  schema: StandardSchemaV1<unknown, TPayload>;
+export async function runSchemaGate<TPayload, TParsed>(options: {
+  schema: StandardSchemaV1<unknown, TParsed>;
   payload: TPayload;
   signal: AbortSignal | undefined;
   recorder: ActionOutcomeRecorder;
-}): Promise<SchemaGateDecision<TPayload>> {
+}): Promise<SchemaGateDecision<TPayload, TParsed>> {
   const { schema, payload, signal, recorder } = options;
 
-  let validated: ValidationResult<TPayload> | undefined;
+  let validated: ValidationResult<TParsed> | undefined;
   try {
     // Only a schema-using mutate needs validate.js; import it lazily to
     // keep it out of the base useAction chunk (mirrors the sse-decoder

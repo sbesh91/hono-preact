@@ -34,7 +34,7 @@ function mount(
 ) {
   const stub = uniqueStub<Payload>();
   const hook = renderHook(() => useAction(stub, options));
-  const internals = getActionInternals(hook.result.current.mutate);
+  const internals = getActionInternals(hook.result.current);
   const log: string[] = [];
   internals.subscribe({
     begin: (s: Submission<Payload>) => log.push(`begin ${s.payload.title}`),
@@ -152,7 +152,12 @@ describe('action internals', () => {
 
   it('rejects a mutate that useAction did not create', () => {
     expect(() =>
-      getActionInternals(async () => ({ ok: true, kind: 'navigated' }))
+      getActionInternals({
+        mutate: async () => ({ ok: true, kind: 'navigated' }),
+        pending: false,
+        error: null,
+        data: null,
+      })
     ).toThrow(/useAction/);
   });
 });

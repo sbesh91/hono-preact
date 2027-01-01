@@ -6,16 +6,17 @@ export type InternalActionRef<
   TResult,
   TChunk = never,
   TDenyData = unknown,
-> = ActionRef<TPayload, TResult, TChunk, TDenyData> & {
+  TParsed = TPayload,
+> = ActionRef<TPayload, TResult, TChunk, TDenyData, TParsed> & {
   readonly __module: string;
   readonly __action: string;
 };
 
 // On the server a ref is the authored function. In the browser it is the stub
 // object `packages/vite/src/stub-templates.ts` emits.
-function isInternalActionRef<TPayload, TResult, TChunk, TDenyData>(
-  value: ActionRef<TPayload, TResult, TChunk, TDenyData>
-): value is InternalActionRef<TPayload, TResult, TChunk, TDenyData> {
+function isInternalActionRef<TPayload, TResult, TChunk, TDenyData, TParsed>(
+  value: ActionRef<TPayload, TResult, TChunk, TDenyData, TParsed>
+): value is InternalActionRef<TPayload, TResult, TChunk, TDenyData, TParsed> {
   return (
     typeof value === 'function' ||
     (typeof value === 'object' &&
@@ -26,9 +27,15 @@ function isInternalActionRef<TPayload, TResult, TChunk, TDenyData>(
 }
 
 /** The framework's view of a public ref. Call it once, where the ref enters. */
-export function toInternalActionRef<TPayload, TResult, TChunk, TDenyData>(
-  ref: ActionRef<TPayload, TResult, TChunk, TDenyData>
-): InternalActionRef<TPayload, TResult, TChunk, TDenyData> {
+export function toInternalActionRef<
+  TPayload,
+  TResult,
+  TChunk,
+  TDenyData,
+  TParsed,
+>(
+  ref: ActionRef<TPayload, TResult, TChunk, TDenyData, TParsed>
+): InternalActionRef<TPayload, TResult, TChunk, TDenyData, TParsed> {
   if (!isInternalActionRef(ref)) {
     throw new Error(
       'hono-preact: expected an action created by ' +

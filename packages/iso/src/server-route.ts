@@ -143,10 +143,11 @@ export interface RoutelessBinder {
     fn: ActionFn<StandardSchemaV1.InferOutput<TInput>, TResult, TChunk>,
     opts: DefineActionOptions<TChunk, TResult, U> & { input: TInput }
   ): ActionRef<
-    StandardSchemaV1.InferOutput<TInput>,
+    StandardSchemaV1.InferInput<TInput>,
     TResult,
     TChunk,
-    DenyOf<U>
+    DenyOf<U>,
+    StandardSchemaV1.InferOutput<TInput>
   >;
   action<
     TPayload,
