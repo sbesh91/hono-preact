@@ -24,8 +24,7 @@ type EnvelopeProps = {
   // Intrinsic elements only. A custom-component wrapper cannot forward the ref
   // the de-orphan effect below needs to identify its own DOM node, so the
   // effect would silently no-op; restricting `as` to an intrinsic keeps that
-  // effect always correct. (Page's `Wrapper` prop is the public custom-wrapper
-  // knob; `Envelope` is loader-internal.)
+  // effect always correct.
   as?: keyof JSX.IntrinsicElements;
   anchor: HydrationAnchor;
   children: ComponentChildren;
