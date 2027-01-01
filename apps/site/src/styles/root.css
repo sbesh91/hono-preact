@@ -3007,6 +3007,7 @@ html:active-view-transition-type(nav-up)::view-transition-new(root) {
 }
 
 .mdx-content code {
+  overflow-wrap: anywhere;
   font-family: ui-monospace, monospace;
   font-size: 0.875em;
   background: var(--surface-subtle);

@@ -8,12 +8,12 @@ Each layer attaches its `use` array through a different surface:
 
 | Layer | Where you declare it                                           | What it wraps                                                                       |
 | ----- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| App   | `defineApp({ use })` default-exported from `src/app-config.ts` | Every page render, every loader, every action.                                      |
+| App   | `defineApp({ use })` default-exported from `src/app-config.ts` | Every page render, loader, action, socket and room.                                 |
 | Page  | `use` on a route node in `src/routes.ts`                       | The matched node and its descendants: renders, loaders, actions, sockets and rooms. |
-| Unit  | `use` in the options of a loader or action                     | Just that one loader or action call.                                                |
+| Unit  | `use` in the options of a loader, action, socket or room       | Just that one unit.                                                                 |
 
 ```ts
-// apps/site/src/app-config.ts (optional file)
+// src/app-config.ts (optional file)
 import { defineApp, defineServerMiddleware } from 'hono-preact';
 
 const requestId = defineServerMiddleware(async (ctx, next) => {
@@ -71,12 +71,10 @@ export default defineRoutes([
       {
         path: '',
         view: () => import('./pages/admin/index.js'),
-        server: () => import('./pages/admin/index.server.js'),
       },
       {
         path: 'users',
         view: () => import('./pages/admin/users.js'),
-        server: () => import('./pages/admin/users.server.js'),
       },
     ],
   },
@@ -152,7 +150,6 @@ A grouping node that declares `use` and `children` but no `view` or `layout` has
 // src/routes.ts
 import { defineRoutes } from 'hono-preact';
 import { adminGate } from './auth/admin.js';
-import { auditLog } from './audit.js';
 
 export default defineRoutes([
   {
@@ -162,7 +159,6 @@ export default defineRoutes([
       {
         path: 'users/:id',
         view: () => import('./admin/users.js'),
-        server: () => import('./admin/users.server.js'), // no redundant guard needed
       },
     ],
   },
@@ -170,25 +166,25 @@ export default defineRoutes([
 ]);
 ```
 
-A page request (SSR GET) to `/admin/users/42` runs:
+If a loader on that page declares `use: [auditLog]`, the request a client navigation makes for its data runs:
 
 ```
 root:before                     // appConfig.use
   admin:before                  // /admin node use: adminGate
-    audit:before                // /admin/users/:id loader unit use: auditLog
-      unit:before               // the loader's own use
-        inner
-      unit:after
+    audit:before                // the loader's own use: auditLog
+      inner                     // the loader
     audit:after
   admin:after
 root:after
 ```
 
+On a first page load, the app and route middleware guard the page once, and the loaders start after they all pass. Each loader then runs inside its own `use`.
+
 When multiple ancestors each carry `use`, they compose outer-to-inner in tree order (outermost ancestor first, then each child toward the matched leaf, then the leaf's own `use`).
 
 ## Server vs client middleware
 
-`defineServerMiddleware` runs on the server side: during SSR, during the page-tsx pre-render, and during loader/action RPC calls. It receives the Hono `Context`, so cookies, headers, and signed-cookie helpers work as you'd expect.
+`defineServerMiddleware` runs on the server: when it renders a page, and on loader and action requests. It receives the Hono `Context`, so cookies, headers, and signed-cookie helpers work as you'd expect.
 
 The context's shape follows the scope: page and loader scope carry a `location`
 (path and search params), and action scope does too when the action has a route.
@@ -222,7 +218,7 @@ import {
   defineClientMiddleware,
   redirect,
 } from 'hono-preact';
-import { currentUser } from './session.js';
+import { currentUser } from './current-user.js';
 
 // Server check (SSR + RPC): validates the signed cookie via Hono helpers.
 const requireSessionServer = defineServerMiddleware(async (ctx, next) => {
@@ -251,11 +247,11 @@ export const requireSession = [requireSessionServer, requireSessionClient];
 
 A middleware short-circuits by throwing one of three outcomes:
 
-| Outcome                 | Where it makes sense | Result                                                                                                         |
-| ----------------------- | -------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `redirect(to)`          | any scope            | HTTP redirect on SSR; `route(to)` on the client; `{ __outcome: 'redirect', to }` envelope on loader/action RPC |
-| `deny(status, message)` | any scope            | HTTP response at `status` with `message`; on RPC paths the client surfaces `message` as the thrown `Error`     |
-| `render(Component)`     | page scope only      | Renders `<Component />` in place of the matched page                                                           |
+| Outcome                 | Where it makes sense | Result                                                                                                                                                                                                                               |
+| ----------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `redirect(to)`          | any scope            | An HTTP redirect on a page load; a client navigation otherwise.                                                                                                                                                                      |
+| `deny(status, message)` | any scope            | A page load responds at `status` with `message`. A denied action gets the `deny` arm of [`mutate`](/docs/actions#the-deny-arm); a denied loader's `errorFallback` gets a [`LoaderDenyError`](/docs/loaders#reading-a-denied-loader). |
+| `render(Component)`     | page scope only      | Renders `<Component />` in place of the matched page                                                                                                                                                                                 |
 
 ```ts
 import { redirect, deny, render } from 'hono-preact/page';
@@ -416,13 +412,13 @@ Every entry has to be one of those two. The framework checks each one as it buil
 ### Auth gate with server + client legs
 
 ```ts
-// auth/session.ts
+// src/auth/session.ts
 import {
   defineServerMiddleware,
   defineClientMiddleware,
   redirect,
 } from 'hono-preact';
-import { currentUser } from './session.js';
+import { currentUser } from './current-user.js';
 
 const server = defineServerMiddleware(async (ctx, next) => {
   if (!(await currentUser(ctx.c))) throw redirect('/login');
@@ -502,13 +498,13 @@ export const auditChunks = defineStreamObserver({
 import { defineServerMiddleware, deny } from 'hono-preact';
 import { render } from 'hono-preact/page';
 import { LoginModal } from './LoginModal.js';
-import { currentUser } from './session.js';
+import { currentUser } from './current-user.js';
 
 export const showLoginModal = defineServerMiddleware(async (ctx, next) => {
   if (!(await currentUser(ctx.c))) {
     // `render` is page-scope only, and a route node's `use` is dispatched at
     // loader and action scope too, so narrow first. On the RPC paths the
-    // client surfaces the deny as a thrown Error rather than a modal.
+    // client gets the deny instead of a modal.
     if (ctx.scope === 'page') {
       // Render an alternative component in place of the matched page.
       // The page tree is replaced; the user keeps the current URL.

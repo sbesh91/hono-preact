@@ -7,38 +7,53 @@ browser, manifest driven routes, typed RPC, streaming everywhere.
 
 - [Quick start](/docs/quick-start): five-minute walkthrough from `pnpm install` to a deployed page.
 - [Project structure](/docs/structure): what each file in a hono-preact project does.
+- [CLI](/docs/cli): scaffolding an app with `create-hono-preact`.
+- [Components](/docs/components): the headless, accessible UI primitives in `hono-preact-ui`.
 
 ## Routing and layouts
 
 - [Routes](/docs/routes): `defineRoutes()` and the route table.
 - [Pages](/docs/pages): view components and content pages.
 - [Layouts](/docs/layouts): nested layouts that survive navigation.
-- [Vite config](/docs/vite-config): the `honoPreact()` Vite plugin and its options.
+- [Head management](/docs/head): titles, meta tags, and resource hints.
 - [Active links](/docs/active-links): marking the current route in navigation.
 - [View transitions](/docs/view-transitions): animated route changes with the View Transition API.
 
 ## Data
 
 - [Loaders](/docs/loaders): server-rendered data with `serverRoute(path).loader()`.
+- [Signals](/docs/signals): updating only the part of the page that shows a value.
 - [Actions](/docs/actions): mutations via `<Form>` and typed RPC.
+- [Validation](/docs/validation): schemas for action input, params, and search.
 - [Optimistic UI](/docs/optimistic-ui): show a change before the server confirms it.
 - [Loading states](/docs/loading-states): switching on the `LoaderState` status to show skeletons and spinners.
-- [Streaming](/docs/streaming): generator loaders, streaming forms, SSE.
+- [Streaming](/docs/streaming): loaders and actions that send values as they are ready.
+- [Reloading](/docs/reloading): refetching loaders after mutations.
+- [Prefetch](/docs/prefetch): loading a route's data on hover or focus.
+- [Server caller](/docs/server-caller): running loaders and actions in-process.
+
+## Realtime
+
+- [Live loaders](/docs/live-loaders): loaders that push a new value when data changes.
+- [Realtime channels](/docs/realtime): typed topics for publishing those changes.
+- [WebSockets](/docs/websockets): typed two-way connections with `serverRoute(path).socket()`.
+- [Rooms and presence](/docs/rooms): shared state and presence for everyone on a page.
 
 ## Auth and access
 
 - [Middleware](/docs/middleware): the unified `use` primitive for auth gates, redirects, request-scoped setup, and stream observers.
-- [CSRF protection](/docs/csrf): built-in CSRF token validation for forms and mutations.
+- [CSRF protection](/docs/csrf): an `Origin` check for cookie-authenticated form posts.
+- [Session channels](/docs/session-channels): sharing a session decision with browser guards.
 - [Composing Hono middleware](/docs/hono-middleware): wiring Hono-native middleware and custom routes alongside the framework.
 
 ## Operations
 
-- [Prefetch](/docs/prefetch): preloading routes on hover or focus.
+- [Vite config](/docs/vite-config): the `honoPreact()` Vite plugin and its options.
+- [Styling](/docs/styling): global CSS, per-page CSS, and fonts.
+- [Testing](/docs/testing): unit tests for loaders, actions, and components.
 - [Link prefetch](/docs/link-prefetch): browser-level speculation rules for near-instant navigation.
-- [Reloading](/docs/reloading): invalidating loaders after mutations.
 - [`renderPage`](/docs/render-page): the SSR entry point.
 - [Deployment](/docs/deployment): shipping to Cloudflare Workers or Node.js.
-- [WebSockets](/docs/websockets): full-duplex connections via Hono's WebSocket helper.
 
 ## For LLMs and AI tools
 

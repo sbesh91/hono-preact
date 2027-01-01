@@ -158,9 +158,8 @@ export type InsightsProbe = {
  * component does not re-render and the leaves below update independently.
  *
  * Reading `state.value.status` directly here instead would re-render the whole
- * strip on every reload and make the per-leaf projections pointless. That is
- * the mistake the signals migration exists to let you avoid, so the demo had
- * better not make it.
+ * strip on every reload and make the per-leaf projections pointless. Signals
+ * exist to let you avoid that.
  *
  * Exported so a DOM test can drive it with a plain signal, no loader mounted.
  */

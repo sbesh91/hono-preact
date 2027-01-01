@@ -958,6 +958,29 @@ describe('pageActionsHandler', () => {
     expect(res.status).toBe(403);
   });
 
+  it("runs a subtree-bound action, and its guards, from the subtree's index page", async () => {
+    const handler = buildHandler(
+      {
+        submit: {
+          fn: async () => ({ ok: true }),
+          routeId: '/projects/:projectId/*',
+        },
+      },
+      {
+        byPattern: async () => [
+          defineServerMiddleware<'action'>(async (ctx, next) => {
+            if (ctx.location?.pathParams.projectId === 'legacy')
+              throw deny(410, 'archived');
+            await next();
+          }),
+        ],
+      }
+    );
+    expect((await postAction(handler, '/projects/p1')).status).toBe(200);
+    expect((await postAction(handler, '/projects/legacy')).status).toBe(410);
+    expect((await postAction(handler, '/projects')).status).toBe(403);
+  });
+
   it('lets a route-node guard gate a route-bound action by its route params', async () => {
     const archivedGuard = defineServerMiddleware<'action'>(
       async (ctx, next) => {

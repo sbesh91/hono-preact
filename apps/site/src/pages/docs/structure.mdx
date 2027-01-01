@@ -3,30 +3,25 @@
 A hono-preact app is organized around a few key files: a route table, a layout shell, and paired view and server modules. This page maps the directory layout and explains the role of each entry point.
 
 ```
-hono-preact/                    # monorepo root
-├── apps/
-│   └── site/                    # the deployed application
-│       ├── src/
-│       │   ├── api.ts          # Optional: custom Hono routes mounted before SSR
-│       │   ├── app-config.ts   # Optional: app-wide middleware (defineApp)
-│       │   ├── Layout.tsx      # HTML shell with <Head>, <ClientScript />
-│       │   ├── routes.ts       # The route table (defineRoutes manifest)
-│       │   ├── pages/          # View components, paired .server.ts files, MDX content
-│       │   ├── components/     # Shared UI components (incl. MdxArticle for MDX)
-│       │   └── styles/         # Global CSS
-│       ├── vite.config.ts      # Two build configs: client bundle + Worker bundle
-│       └── wrangler.jsonc      # Cloudflare Workers deployment config
-└── packages/
-    ├── iso/                    # hono-preact: routing primitives + isomorphic data
-    ├── server/                 # hono-preact/server: render + handler wiring
-    └── vite/                   # hono-preact/vite: framework Vite plugin
+my-app/
+├── src/
+│   ├── Layout.tsx       # HTML shell with <Head> and <ClientScript />
+│   ├── routes.ts        # The route table (defineRoutes manifest)
+│   ├── pages/           # Views and their .server.ts siblings
+│   ├── components/      # Shared UI components
+│   ├── styles/          # CSS
+│   ├── api.ts           # Optional: custom Hono routes mounted before SSR
+│   ├── app-config.ts    # Optional: app-wide middleware (defineApp)
+│   └── server/          # Optional: loaders and actions that belong to no page
+├── vite.config.ts       # honoPreact() and your adapter
+└── wrangler.jsonc       # Cloudflare Workers only
 ```
 
 ## Key files
 
-### `apps/site/src/routes.ts`
+### `src/routes.ts`
 
-The single source of truth for URL routing. Exports a `defineRoutes(...)` manifest naming every page in the app, paired with an optional `server` import for any route that needs a loader or actions. See [The Route Table](/docs/routes).
+The single source of truth for URL routing. Exports a `defineRoutes(...)` manifest naming every page in the app. A page's loaders and actions live in a `.server.ts` file next to its view, which the framework finds on its own. See [The Route Table](/docs/routes).
 
 ```ts
 import { defineRoutes } from 'hono-preact';
@@ -66,23 +61,27 @@ The server loads `routes.ts` too, so keep browser code inside the `import.meta.e
 
 To hold hydration until something is ready, `await` it at the top level of the module, inside the check. Never `await` an `import()` there: in a built app the imported file can depend on the script that is waiting for it, and the page never hydrates.
 
-### `apps/site/src/Layout.tsx`
+### `src/Layout.tsx`
 
 Renders the HTML shell. Uses `<Head>` and `<ClientScript />` from `hono-preact` to declare the document title/meta and inject the client bundle script tag. Default-exports a component the framework's generated server entry renders for the catch-all route; the framework emits the `<!doctype html>` prefix and writes the tags collected from the head hooks into the user's `</head>`. View Transitions fire automatically on every client-side route change in browsers that support `document.startViewTransition`; style them via `::view-transition-old(root)` / `::view-transition-new(root)` CSS.
 
 Only the element with `id="app"` hydrates. Anything `Layout.tsx` renders outside it is static HTML after the first response: event handlers do not attach, and a `NavLink` there keeps the active state it was rendered with. Put interactive, persistent chrome (a header, a nav bar) in a root [layout group](/docs/layouts), which renders inside `#app` and stays mounted across navigations.
 
-### `apps/site/src/pages/`
+### `src/pages/`
 
-View components and their paired server modules. Files in this folder are referenced by entries in `routes.ts`; nothing is auto-discovered. Naming and folder structure are the user's choice (the demo uses kebab-case `movies-list.tsx` + `movies-list.server.ts` siblings).
+View components and their paired server modules. A view becomes a page when an entry in `routes.ts` points at it. A `.server.ts` file with the same name next to the view (`movies.tsx` and `movies.server.ts`) is picked up automatically. Name and arrange the files however you like.
 
 `layout.server.ts` is also valid alongside any `layout.tsx`. A loader declared there is auto-scoped to the layout's matched location, not the deepest active child route. The auto-scoping is structural: the framework infers scope from which route entry owns the `.server.*` file, with no opt-in flag required.
 
-MDX content (`pages/docs/**/*.mdx`) is mounted by `contentRoutes(import.meta.glob('./pages/docs/**/*.mdx'))` in `routes.ts`, which turns each file into a route node under the `/docs` layout group.
+To mount a folder of MDX files, pass it to `contentRoutes(import.meta.glob('./pages/docs/**/*.mdx'))` in `routes.ts`; each file becomes a route.
 
-### `hono-preact` (workspace package)
+### `src/server/`
 
-Isomorphic primitives shared between server and client (`packages/iso/`):
+Loaders, actions, sockets, and rooms that belong to no page, defined with `serverRoute()`. See [the `src/server` registry](/docs/routes#the-srcserver-registry).
+
+### `hono-preact`
+
+Isomorphic primitives shared between server and client:
 
 - **Routing**: `defineRoutes`, `Routes`, `RouteDef`, `LayoutProps`, `RouteLocation`, `RoutesManifest`, `FlatRoute`, `ServerRoute`. The route-table primitive and runtime mounter.
 - **Error screens**: `<ErrorBoundary errorFallback>` around a page, a layout's `children`, or one widget.
@@ -98,7 +97,7 @@ Isomorphic primitives shared between server and client (`packages/iso/`):
 ### App-level config (optional)
 
 ```ts
-// apps/site/src/app-config.ts
+// src/app-config.ts
 import { defineApp, defineServerMiddleware } from 'hono-preact';
 
 const withRequestId = defineServerMiddleware(async (ctx, next) => {
@@ -109,21 +108,21 @@ const withRequestId = defineServerMiddleware(async (ctx, next) => {
 export default defineApp({ use: [withRequestId] });
 ```
 
-The framework's generated server entry imports the default export from `src/app-config.ts` (configurable via the `appConfig` option to `honoPreact()`). If the file doesn't exist, the framework treats it as `defineApp({})`. Creating or deleting `src/app-config.ts` while the dev server is running restarts it automatically, so the change takes effect without a manual restart. The `appConfig.use` array is the outermost layer of the middleware chain: it wraps every loader, action, and page render. See [Middleware: The three layers](/docs/middleware#the-three-layers).
+The framework's generated server entry imports the default export from `src/app-config.ts`. If the file doesn't exist, the framework treats it as `defineApp({})`. Creating or deleting `src/app-config.ts` while the dev server is running restarts it automatically, so the change takes effect without a manual restart. The `appConfig.use` array is the outermost layer of the middleware chain: it wraps every loader, action, and page render. See [Middleware: The three layers](/docs/middleware#the-three-layers).
 
-### `hono-preact/server` (workspace package)
+### `hono-preact/server`
 
-Server-only utilities (`packages/server/`):
+Server-only utilities:
 
 - **`renderPage`**: SSR entry that prerenders to HTML, injects head tags, and turns middleware-thrown redirect / deny / render outcomes into the appropriate HTTP response.
 - **`setLink`**: adds a link to the `Link` response header. See [Head Management](/docs/head#links-in-the-response-header).
 - **`HonoContext`** / **`useHonoContext`**: access the Hono `Context` from Preact components during SSR.
 
-### `hono-preact/vite` (workspace package)
+### `hono-preact/vite`
 
-The framework's Vite plugin (`packages/vite/`). `honoPreact()` holds all framework Vite configuration. See [Vite Configuration](/docs/vite-config) for usage. It:
+The framework's Vite plugin. `honoPreact()` holds all framework Vite configuration. See [Vite Configuration](/docs/vite-config) for usage. It:
 
-- Configures resolve deduplication, SSR bundling, client/server build outputs, and the client-shim auto-injection. Deployment target plugins (the worker or dev-server toolchain) come from the required `adapter` option, currently `cloudflareAdapter()` from `hono-preact/adapter-cloudflare` or `nodeAdapter()` from `hono-preact/adapter-node`.
+- Configures resolve deduplication, SSR bundling, client/server build outputs, and the client-shim auto-injection. Deployment target plugins (the worker or dev-server toolchain) come from the required `adapter` option: `cloudflareAdapter()` from `hono-preact/adapter-cloudflare` or `nodeAdapter()` from `hono-preact/adapter-node`.
 - Rewrites `*.server.*` imports during the client bundle build, replacing static imports with no-op stubs and dynamic `import('./*.server.*')` calls with `Promise.resolve({})` so server code never reaches the browser.
 - Fails the build if a `.server.*` file has named exports other than `serverLoaders`, `serverActions`, `serverRooms`, or `serverSockets`.
 - Gives each `.server.*` file a key derived from its path, which the loader and action handlers use to dispatch RPC requests.

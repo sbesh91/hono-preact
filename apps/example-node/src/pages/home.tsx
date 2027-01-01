@@ -86,7 +86,7 @@ const ChatDemo: FunctionComponent = () => {
   return (
     <div>
       <h2>Chat socket ({sock.status})</h2>
-      <p>Server tick: {tickN ?? '—'}</p>
+      <p>Server tick: {tickN ?? 'waiting'}</p>
       <div>
         <input
           type="text"

@@ -43,16 +43,25 @@ function Listbox({ open }: { open: boolean }) {
     mode: 'activedescendant',
   });
   return (
-    <button
-      role="combobox"
-      aria-expanded={open}
-      aria-activedescendant={open ? (activeId ?? undefined) : undefined}
-      onKeyDown={nav.onKeyDown}
-    >
-      <div ref={listRef} role="listbox">
-        {/* role="option" rows */}
+    <>
+      <button
+        role="combobox"
+        aria-label="Fruit"
+        aria-controls="fruit-list"
+        aria-expanded={open}
+        aria-activedescendant={open ? (activeId ?? undefined) : undefined}
+        onKeyDown={nav.onKeyDown}
+      />
+      <div
+        ref={listRef}
+        id="fruit-list"
+        role="listbox"
+        aria-label="Fruit"
+        hidden={!open}
+      >
+        {/* role="option" rows, each with an id */}
       </div>
-    </button>
+    </>
   );
 }
 ```

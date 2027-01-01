@@ -140,11 +140,11 @@ and `publish()` after you write it.
 
 Choose the layout based on the scope you want:
 
-| Scope           | Route table entry                                 | What persists         |
-| --------------- | ------------------------------------------------- | --------------------- |
-| App-wide        | Root route with `layout` and `path: '*'` children | Across the whole app  |
-| Section         | Prefix route group (e.g. `path: '/projects'`)     | Within `/projects/**` |
-| Single sub-tree | Any nested layout group                           | Within that sub-tree  |
+| Scope           | Route table entry                             | What persists         |
+| --------------- | --------------------------------------------- | --------------------- |
+| App-wide        | Root route with `layout` and `path: ''`       | Across the whole app  |
+| Section         | Prefix route group (e.g. `path: '/projects'`) | Within `/projects/**` |
+| Single sub-tree | Any nested layout group                       | Within that sub-tree  |
 
 The stream is tied to the layout's lifecycle. It connects when the layout mounts and is aborted (via `ctx.signal`) when the layout unmounts, which happens when the user navigates outside the layout's scope.
 
@@ -174,7 +174,7 @@ A live loader takes the same options as any other loader. See [Server Loaders](/
 
 ### `loader.View(render, { initial, reduce })` (accumulating form)
 
-Passing `initial` and `reduce` selects the accumulating form of `.View`. The render function receives a `StreamState<Acc>` discriminated union as its first argument and the component's own props as its second; switch on `status` (`connecting | open | closed | error`). The `connecting` arm carries no data; the other arms carry the folded accumulator as `data`.
+Passing `initial` and `reduce` selects the accumulating form of `.View`. The render function receives a `StreamState<Acc>` discriminated union as its first argument and the component's own props as its second; switch on `status`. The `connecting` arm carries no data; the other arms carry the folded accumulator as `data`.
 
 ```ts
 loader.View<Acc, P>(
@@ -193,7 +193,7 @@ loader.View<Acc, P>(
 
 | Option          | Type                                                       | Description                                                                                                                                                                                                                                                                    |
 | --------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `initial`       | `Acc`                                                      | Seed value; also the value passed to the render function on SSR and before the first chunk arrives.                                                                                                                                                                            |
+| `initial`       | `Acc`                                                      | The value the first chunk folds into. It is not rendered: `connecting` carries no data.                                                                                                                                                                                        |
 | `reduce`        | `(acc: Acc, chunk: Serialize<T>) => Acc`                   | Folds each incoming chunk (the JSON wire shape) into the accumulated value. Called for every chunk in order.                                                                                                                                                                   |
 | `errorFallback` | `ComponentChildren` or `(err, reset) => ComponentChildren` | Rendered if the render subtree throws (or, during SSR, a throw while the document renders). It does **not** catch stream connect failures: a cold-connect error surfaces in-view as `status === 'error'` instead. The function form receives the error and a `reset` to retry. |
 
@@ -206,19 +206,21 @@ The render function receives a `StreamState<Acc>` discriminated union. Match on 
 | `'closed'`     | `data: Acc`                  | The stream ended cleanly after at least one chunk; `data` is the last accumulator.                                                                |
 | `'error'`      | `error: Error`, `data?: Acc` | The stream errored (on the initial connect, or after a chunk). `data` is the last accumulator if a chunk had arrived, otherwise absent: guard it. |
 
+`StreamState` has one more status, `'reconnecting'`, which carries `data`. Only [`useData(initial, reduce)`](#loaderusedatainitial-reduce-and-loaderboundary) reports it; a `.View` goes back to `'connecting'` on `reload()`.
+
 The `connecting` arm declares `data?: never`, so `data` is readable on the un-narrowed union as `Acc | undefined` (`undefined` while `connecting`, or on a pre-chunk `error`) without narrowing on `status` first. The imperative `reload()` (resubscribe: abort the current stream, reset `data` to `initial`, reconnect, and fold afresh) is read from `useReload()`, not passed as a render arg.
 
 `StreamStatus` values:
 
-| Value            | Meaning                                                                                                                     |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `'connecting'`   | SSR or pre-hydration; the first chunk has not arrived yet.                                                                  |
-| `'open'`         | At least one chunk has arrived; the stream is active.                                                                       |
-| `'reconnecting'` | A `reload()` resubscribe is in flight and the previous fold is STILL PRESENT. `data` is the last good value, not `initial`. |
-| `'closed'`       | The generator returned normally; no more chunks are expected.                                                               |
-| `'error'`        | The stream errored. `error` holds the cause.                                                                                |
+| Value            | Meaning                                                                                                                                                       |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `'connecting'`   | SSR or pre-hydration; the first chunk has not arrived yet.                                                                                                    |
+| `'open'`         | At least one chunk has arrived; the stream is active.                                                                                                         |
+| `'reconnecting'` | Under `useData(initial, reduce)`, a `reload()` resubscribe is in flight and the previous fold is STILL PRESENT. `data` is the last good value, not `initial`. |
+| `'closed'`       | The generator returned normally; no more chunks are expected.                                                                                                 |
+| `'error'`        | The stream errored. `error` holds the cause.                                                                                                                  |
 
-`reconnecting` is the arm that keeps a reload from blanking the screen: it carries `data`, so a view that was showing a fold keeps showing it while the resubscribe is in flight. That means a two-way test is wrong:
+Under `useData(initial, reduce)`, `reconnecting` is the arm that keeps a reload from blanking the screen: it carries `data`, so a view that was showing a fold keeps showing it while the resubscribe is in flight. That means a two-way test is wrong:
 
 ```diff
 -{s.value.status === 'open' ? <Feed data={s.value.data} /> : <Spinner />}
@@ -270,7 +272,7 @@ Fold the raw numbers instead, and apply the changing part where you render:
 
 ```tsx
 const qty = ticker.useData(0, (acc, tick) => acc + tick.qty); // pure
-return <p>{qty.value.data * rate}</p>; // rate applied here
+return <p>{(qty.value.data ?? 0) * rate}</p>; // rate applied here
 ```
 
 Nothing warns you about the first version, which is why it is worth knowing. We keep the fold pinned on purpose: honouring a new reducer means re-folding every chunk received so far, and since an inline arrow is a new function on every render that re-fold would happen on every render too. On a long stream that is quadratic work for a value that was already correct.
@@ -300,4 +302,4 @@ import type { StreamStatus } from 'hono-preact';
 
 - [Server Loaders](/docs/loaders): non-live loaders and the full loader option table.
 - [Layouts & Nested Routes](/docs/layouts): how layout scoping and lifecycle work.
-- [Streaming](/docs/streaming): finite streaming loaders consumed with the single-value `.View()` form.
+- [Streaming](/docs/streaming): finite streaming loaders, with the same accumulating `.View()` form.

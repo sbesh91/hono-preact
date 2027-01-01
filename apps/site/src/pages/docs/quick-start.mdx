@@ -39,7 +39,7 @@ Now start the dev server:
 pnpm dev
 ```
 
-Open `http://localhost:5173`. The dev server runs both the Hono server and the Vite HMR client. The generated `server.tsx` is a one-line call to the framework's `createServerEntry`, which builds the `/__loaders` RPC, the page-action POST handler, the realtime socket upgrade, and the catch-all SSR handler on a single Hono app; `routes.ts` declares every URL in the app and which view (and optional `.server.ts` module) lives at each path.
+Open `http://localhost:5173`. The dev server runs both the Hono server and the Vite HMR client. The generated server entry is a one-line call to the framework's `createServerEntry`, which builds the `/__loaders` RPC, the page-action POST handler, the realtime socket upgrade, and the catch-all SSR handler on a single Hono app; `routes.ts` declares every URL in the app and which view (and optional `.server.ts` module) lives at each path.
 
 ## 1. Create a view
 
@@ -127,14 +127,7 @@ MoviesView.displayName = 'Movies';
 export default MoviesView;
 ```
 
-Register the route in `src/routes.ts`; the colocated `movies.server.ts` is wired in with it:
-
-```ts
-{
-  path: '/movies',
-  view: () => import('./pages/movies.js'),
-}
-```
+The route entry stays as it is: the framework finds `movies.server.ts` next to `movies.tsx`.
 
 Reload `http://localhost:5173/movies`. The list renders server-side on first load, with the data preloaded into the HTML. On client-side navigation away and back, the framework calls the loader over RPC. Same function, no manual wiring.
 
@@ -215,7 +208,7 @@ MoviesView.displayName = 'Movies';
 export default MoviesView;
 ```
 
-The route entry in `routes.ts` doesn't change; actions ride along with the same `server` import. Submit a title in the form. The action runs on the server, and `invalidate: { refetchActive: true }` fetches the list again. The form also works with JavaScript disabled. See [Server Actions](/docs/actions).
+Submit a title in the form. The action runs on the server, and `invalidate: { refetchActive: true }` fetches the list again. The form also works with JavaScript disabled. See [Server Actions](/docs/actions).
 
 ## What's next
 

@@ -276,7 +276,7 @@ than only a message:
 ```tsx
 import { LoaderDenyError } from 'hono-preact';
 
-function errorFallback({ error }) {
+function errorFallback(error) {
   if (error instanceof LoaderDenyError) {
     if (error.code === 'UNAUTHORIZED') return <SignInPrompt />;
     return <Denied status={error.status} message={error.message} />;
@@ -399,7 +399,7 @@ A single-loader page conventionally uses the key `default`. Multi-loader pages g
 
 ## Multiple loaders per route
 
-Declare each data source as its own loader in `serverLoaders`. Each one gets its own independent error boundary, cache key, and streaming section, so a slow source never blocks the rest of the page:
+Declare each data source as its own loader in `serverLoaders`. Each one gets its own independent error boundary, cache key, and streaming section, and on a client navigation each one appears as soon as its data arrives. The first page load waits for all of them; to send the page without a slow source, [stream it](/docs/streaming):
 
 ```ts
 // src/pages/movie.server.ts
@@ -535,9 +535,9 @@ A loader without a route (`serverRoute().loader(fn)`) receives the same fields e
 
 ### `ctx.c` is an untyped Context
 
-`ctx.c` is Hono's `Context` with its default environment, which means `c.env` is untyped. Every binding read typechecks, including one that does not exist: `c.env.MY_KV` and `c.env.MY_KVV` are equally acceptable to the compiler, and the mistake surfaces at runtime as a read of `undefined`. The route table has `RegisteredRoutes` to make `pathParams` and `buildPath` typed against your real routes; there is no counterpart for bindings, so nothing carries your `wrangler.jsonc` or `.env` shape into `ctx.c`. Typing bindings this way is planned API surface, not something you can register today.
+`ctx.c` is Hono's `Context` with its default environment, which means `c.env` is untyped. Every binding read typechecks, including one that does not exist: `c.env.MY_KV` and `c.env.MY_KVV` are equally acceptable to the compiler, and the mistake surfaces at runtime as a read of `undefined`. The route table has `RegisteredRoutes` to make `pathParams` and `buildPath` typed against your real routes; there is no counterpart for bindings, so nothing carries your `wrangler.jsonc` or `.env` shape into `ctx.c`.
 
-Until then, declare the shape once and read bindings through it, so a typo is a compile error at every call site rather than at none:
+Declare the shape once and read bindings through it, so a typo is a compile error at every call site rather than at none:
 
 ```ts
 // src/env.ts
@@ -573,7 +573,7 @@ Pass the signal to upstream `fetch` calls and subscriptions so they clean up pro
 ```ts
 route.loader(async ({ c, signal }) => {
   const token = getCookie(c, 'session');
-  const res = await fetch('/api/data', { signal });
+  const res = await fetch('https://api.example.com/data', { signal });
   return res.json();
 });
 ```
@@ -661,9 +661,9 @@ To clear the cache:
 serverLoaders.default.invalidate();
 ```
 
-### Cache registry scope
+### Cache scope
 
-The loader-cache registry is keyed off `Symbol.for('@hono-preact/iso/loaderCaches')`, shared across every consumer of `@hono-preact/iso` in the same JavaScript realm. On Cloudflare Workers each request runs in a short-lived isolate, so this is effectively per-process. On a long-lived Node server hosting multiple tenants from one realm, the registry is shared. Cache contents are per-request via AsyncLocalStorage, so there is no cross-tenant data leak.
+In the browser the cache lasts until the page reloads. On the server each request has its own cache, so one visitor's data never reaches another.
 
 ## Timeouts
 

@@ -64,7 +64,7 @@ In Zod 4, `z.coerce.number()` accepts `unknown`, so `mutate` takes any value for
 
 ### Reading issues client-side
 
-`getValidationIssues(result)` pulls issues from a `useActionResult()` result when the result is a schema-validation failure. It returns `ValidationIssue[]` or `null` for non-validation denies.
+`getValidationIssues(result)` pulls issues from a `useActionResult()` result when the result is a schema-validation failure. It returns `ValidationIssue[]`, or `null` for anything else.
 
 ```tsx
 import { Form, useActionResult, getValidationIssues } from 'hono-preact';
@@ -257,7 +257,7 @@ Pass `searchSchema` or `paramsSchema` to `serverRoute(path).loader(fn, opts)` to
 - **`searchSchema` failure** is a 400 (bad query string).
 - **`paramsSchema` failure** is a 404 (the URL does not name a valid resource).
 
-Validation runs on both entry paths, but they fail differently because they happen at different layers. On a **direct page load (SSR)** an invalid param is a bad URL: the response is a plain `400`/`404` (the status above), and no client error boundary renders. On a **client navigation (loader RPC fetch)** the failure reaches the loader's error boundary, where you can render a custom fallback and read the field issues (below). Use `.default(...)` for optional search params you want to render rather than error on.
+Validation runs on both entry paths. On a **direct page load (SSR)** the response carries the status above: with an `errorFallback` on the loader, the page renders with that fallback in place, and its error holds only the message; without one, the body is plain text. On a **client navigation** the `errorFallback` receives the field issues too (below). Use `.default(...)` for optional search params you want to render rather than error on.
 
 ### Path params are typed, not trusted
 
@@ -292,12 +292,12 @@ The framework does not derive or cross-check the params against the pattern for 
 
 ### Reading loader validation issues
 
-On the client-navigation path the failure reaches the error boundary as a `LoaderValidationError` carrying the same normalized field issues an action's `deny(422)` does. Read them with `getValidationIssues(error)`, the same reader the action path uses, so field-level errors render identically across actions and loaders:
+On a client navigation the failure reaches the loader's `errorFallback` as a `LoaderValidationError` carrying the same normalized field issues an action's `deny(422)` does. Read them with `getValidationIssues(error)`, the same reader the action path uses, so field-level errors render identically across actions and loaders:
 
 ```tsx
 import { LoaderValidationError, getValidationIssues } from 'hono-preact';
 
-function LoaderErrorFallback({ error }: { error: unknown }) {
+function errorFallback(error: Error) {
   const issues = getValidationIssues(error);
   if (error instanceof LoaderValidationError && issues) {
     return (
@@ -316,7 +316,7 @@ function LoaderErrorFallback({ error }: { error: unknown }) {
 
 `getValidationIssues` returns `null` for any non-validation failure (an app-level `deny`, a thrown error), so the same reader works for action results and loader errors alike.
 
-This fallback renders on client navigation. A direct/refreshed load of the same invalid URL returns a bare `400`/`404` instead (a bad URL is a status, not a field-error screen), so do not rely on it for first-paint rendering.
+On a direct load of the same invalid URL the fallback renders on the server at status `400` or `404`, and `getValidationIssues(error)` returns `null`, so give the fallback a message that stands on its own.
 
 ```ts
 import { serverRoute } from 'hono-preact';
@@ -372,8 +372,6 @@ Understanding when validation runs clarifies what each layer of the stack receiv
 
 **Action schemas should be coercion-tolerant.** `<Form>` and any multipart or file POST send fields as strings because FormData is string-only. A `useAction` call that includes a `File` also sends a multipart body. A `useAction` call with no files sends typed JSON. Schemas used with actions that may receive either format should use coercing rules (e.g. `z.coerce.number()`, or valibot's `v.pipe(v.unknown(), v.transform(Number))`) so the same logical payload validates whether it arrives as a typed value or as a string.
 
-A future option to configure validation position in the middleware chain is tracked as a potential addition.
-
 ## API reference
 
 ### `serverRoute(id).action(fn, { input })`
@@ -384,10 +382,10 @@ A future option to configure validation position in the middleware chain is trac
 
 ### `serverRoute(id).loader(fn, { searchSchema, paramsSchema })`
 
-| Option         | Type               | Description                                                                                                                                                        |
-| -------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `searchSchema` | `StandardSchemaV1` | Validates and coerces `ctx.location.searchParams`. Failure is a 400: a bare status on direct load, a `LoaderValidationError` carrying issues on client navigation. |
-| `paramsSchema` | `StandardSchemaV1` | Validates and coerces `ctx.location.pathParams`. Failure is a 404: a bare status on direct load, a `LoaderValidationError` carrying issues on client navigation.   |
+| Option         | Type               | Description                                                                                                                                                                   |
+| -------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `searchSchema` | `StandardSchemaV1` | Validates and coerces `ctx.location.searchParams`. Failure is a 400: the status and a message on direct load, a `LoaderValidationError` carrying issues on client navigation. |
+| `paramsSchema` | `StandardSchemaV1` | Validates and coerces `ctx.location.pathParams`. Failure is a 404: the status and a message on direct load, a `LoaderValidationError` carrying issues on client navigation.   |
 
 ### `useAction(stub, { schema })`
 
@@ -395,13 +393,13 @@ A future option to configure validation position in the middleware chain is trac
 | -------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `schema` | `StandardSchemaV1<unknown, TParsed>` | Client-side pre-validation, for `mutate` and for a `<Form>` given the hook's value. Must live in a shared (non-`.server`) module. Must produce the type the handler receives (`TParsed`); another shape is a compile error. Fails open: a throwing schema lets the request through to the server. |
 
-### `getValidationIssues(result)`
+### `getValidationIssues(input)`
 
 ```ts
-function getValidationIssues(result: ActionResult): ValidationIssue[] | null;
+function getValidationIssues(input: unknown): ValidationIssue[] | null;
 ```
 
-Extracts validation issues from `useActionResult()`. Returns `null` when the result is not a schema-validation failure. A validation failure is a `deny` whose `data` carries the framework-reserved validation key; this distinguishes it from an app-level `deny`.
+Extracts validation issues from a `useActionResult()` result or a loader error. Returns `null` when the input is not a schema-validation failure. A validation failure is a `deny` whose `data` carries the framework-reserved validation key; this distinguishes it from an app-level `deny`.
 
 The same issues are also on the result itself: an `ActionResult` deny variant carries `issues` (a `ValidationIssue[]`) for a schema failure and `data` for an app-level `deny`, never both, so a framework validation envelope can never be read as a guard's own deny payload. `getValidationIssues` remains the reader to reach for when the value's origin is not statically known.
 

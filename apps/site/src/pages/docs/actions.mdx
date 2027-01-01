@@ -12,15 +12,14 @@ For long-running operations that emit progress or results incrementally, see [St
 import { getMovies } from '@/server/movies.js';
 import { serverRoute } from 'hono-preact';
 
-const serverLoader = async () => {
-  const movies = await getMovies();
-  return { movies };
+const route = serverRoute('/movies');
+
+export const serverLoaders = {
+  default: route.loader(async () => ({ movies: await getMovies() })),
 };
 
-export default serverLoader;
-
 export const serverActions = {
-  addMovie: serverRoute('/movies').action<{ title: string }, { ok: boolean }>(
+  addMovie: route.action<{ title: string }, { ok: boolean }>(
     async (_ctx, payload) => {
       await db.insert({ title: payload.title });
       return { ok: true };
@@ -63,9 +62,10 @@ Only the schema form validates at runtime. The two type-only forms (explicit gen
 
 Pass a second argument to `.action(fn, opts)` to configure per-action behavior:
 
-| Option | Type        | Default | Description                                             |
-| ------ | ----------- | ------- | ------------------------------------------------------- |
-| `use`  | `ActionUse` | none    | Per-action middleware, `timeout`, and stream observers. |
+| Option  | Type               | Default | Description                                                                        |
+| ------- | ------------------ | ------- | ---------------------------------------------------------------------------------- |
+| `input` | `StandardSchemaV1` | none    | Validates the payload before the handler runs. See [Validation](/docs/validation). |
+| `use`   | `ActionUse`        | none    | Per-action middleware, `timeout`, and stream observers.                            |
 
 The first argument is `ctx: ActionCtx`, which has two fields: `signal` (an `AbortSignal` tied to the HTTP request) and `c` (the request's Hono `Context`). Use `ctx.c` to read cookies (`getCookie`), set response headers, or reach Hono `Bindings` via `ctx.c.env`.
 
@@ -266,7 +266,7 @@ throw deny({ code: 'CONFLICT', data: { field: 'title' } });
 // Explicit status overrides the code's default
 throw deny({ status: 403, code: 'UNAUTHORIZED' });
 
-// Numeric status form still works exactly as before (no code attached)
+// Numeric status form, no code attached
 throw deny(404, 'Not found');
 ```
 
@@ -318,7 +318,7 @@ const ActionFeedback = () => {
 
 `result.code` is `DenyCode | undefined`. It is `undefined` when the action used the numeric form `deny(status, message)`.
 
-Deny codes are on the action path only. Loader denies surface as an `Error` without a structured code, so `result.code` is not available from loader error boundaries.
+A denied loader carries its code too. On a client navigation its `errorFallback` receives a `LoaderDenyError` with the `code`; on a server render it receives an `Error` with only the message. See [Reading a denied loader](/docs/loaders#reading-a-denied-loader).
 
 ## Error handling
 
@@ -353,8 +353,7 @@ import { serverLoaders, serverActions } from './movies.server.js';
 
 const moviesLoader = serverLoaders.default;
 
-const Movies = () => {
-  const { data } = moviesLoader.useData().value;
+const Movies = moviesLoader.View(({ data }) => {
   const { mutate, pending, error } = useAction(serverActions.addMovie, {
     invalidate: { refetchActive: true },
     onSuccess: (result) => console.log('added', result),
@@ -370,21 +369,21 @@ const Movies = () => {
       {error && <p>{error.message}</p>}
     </>
   );
-};
+});
 ```
 
 `useAction` posts to the page URL with `Accept: application/json, text/event-stream;q=0.9` and returns a discriminated result. The dual header lets json-returning actions negotiate a plain JSON response while still accepting a streaming one: when the action streams, the response arrives as `text/event-stream` and is delivered chunk by chunk to `onChunk` instead. The action body runs identically whether called from `<Form>` or `useAction`. `useAction` also accepts an opt-in `schema` option for client-side pre-validation; see [Validation](/docs/validation#client-pre-validation).
 
 ### Options
 
-| Option       | Type                                 | Description                                                                                                                                                                                                                                                                         |
-| ------------ | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `invalidate` | `InvalidateInput`                    | `{ refetchActive: true }` re-runs the current page's `serverLoader` (via the `/__loaders` RPC in the browser). `{ clear: [...] }` invalidates each [`LoaderRef`](/docs/loaders)'s cache; pass loaders imported from other pages to refresh data across the app. Omit to do nothing. |
-| `schema`     | `StandardSchemaV1<unknown, TParsed>` | Checks the payload in the browser before the request, for `mutate` and for a `<Form>` given this value. See [Validation](/docs/validation#client-pre-validation).                                                                                                                   |
-| `onMutate`   | `(payload) => void`                  | Called once per submission, after `schema` passes and before the request.                                                                                                                                                                                                           |
-| `onSuccess`  | `(data, payload) => void`            | Called with the action's return value and the payload that produced it.                                                                                                                                                                                                             |
-| `onError`    | `(failure, payload) => void`         | Called with the failing arm that [`mutate` resolves to](#handling-all-five-arms): `deny`, `error` or `aborted`.                                                                                                                                                                     |
-| `onChunk`    | `(chunk) => void`                    | Called for each chunk when the action streams. See [Streaming responses](#streaming-responses).                                                                                                                                                                                     |
+| Option       | Type                                 | Description                                                                                                                                                                                                                                                                  |
+| ------------ | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `invalidate` | `InvalidateInput`                    | `{ refetchActive: true }` re-runs the current page's loaders (via the `/__loaders` RPC in the browser). `{ clear: [...] }` invalidates each [`LoaderRef`](/docs/loaders)'s cache; pass loaders imported from other pages to refresh data across the app. Omit to do nothing. |
+| `schema`     | `StandardSchemaV1<unknown, TParsed>` | Checks the payload in the browser before the request, for `mutate` and for a `<Form>` given this value. See [Validation](/docs/validation#client-pre-validation).                                                                                                            |
+| `onMutate`   | `(payload) => void`                  | Called once per submission, after `schema` passes and before the request.                                                                                                                                                                                                    |
+| `onSuccess`  | `(data, payload) => void`            | Called with the action's return value and the payload that produced it.                                                                                                                                                                                                      |
+| `onError`    | `(failure, payload) => void`         | Called with the failing arm that [`mutate` resolves to](#handling-all-five-arms): `deny`, `error` or `aborted`.                                                                                                                                                              |
+| `onChunk`    | `(chunk) => void`                    | Called for each chunk when the action streams. See [Streaming responses](#streaming-responses).                                                                                                                                                                              |
 
 `onError` gets the reason, not just a message:
 
@@ -414,12 +413,12 @@ An error your own callback throws is a bug to surface, not a result. If `onMutat
 #### Chaining on success
 
 ```tsx
-const { mutate } = useAction(addMovie);
+const { mutate } = useAction(serverActions.addMovie);
 
 async function submit(payload) {
   const result = await mutate(payload);
-  if (result.ok && result.kind === 'success') {
-    navigate(`/movies/${result.data.id}`);
+  if (result.kind === 'success') {
+    if (result.data) navigate(`/movies/${result.data.id}`);
   } else if (result.kind === 'navigated') {
     // The action redirected to a same-origin destination. There is no
     // `data` to read; the navigation itself is the outcome.
@@ -477,14 +476,14 @@ const requireAuth = defineServerMiddleware('action', async (ctx, next) => {
   await next();
 });
 
-export const addMovie = serverRoute('/movies').action(
-  async (ctx, payload) => {
-    /* ... */
-  },
-  {
-    use: [requireAuth],
-  }
-);
+export const serverActions = {
+  addMovie: serverRoute('/movies').action(
+    async (ctx, payload) => {
+      /* ... */
+    },
+    { use: [requireAuth] }
+  ),
+};
 
 // result.deny.data is `{ loginUrl: string } | undefined`
 ```
@@ -510,7 +509,7 @@ produces; narrow or check the shape before trusting it for any other code.
 `mutate`'s result is a five-arm discriminated union, uniformly discriminated by `kind`. Switch on `kind` exhaustively rather than checking `ok` alone, so a redirect, a denied request, a cancellation, and a thrown error each get distinct handling:
 
 ```tsx
-const { mutate } = useAction(addMovie);
+const { mutate } = useAction(serverActions.addMovie);
 
 async function submit(payload) {
   const result = await mutate(payload);
@@ -533,8 +532,8 @@ async function submit(payload) {
       break;
     case 'aborted':
       // The caller cancelled the mutation (unmount or its own signal). The
-      // request may already have reached the server, so treat it as unknown
-      // rather than failed rather than showing an error toast.
+      // request may already have reached the server, so the outcome is unknown
+      // and an error toast would be wrong.
       break;
     case 'error':
       // Everything else: a thrown handler, a transport failure, a timeout.
@@ -548,7 +547,7 @@ The success arm's `data` is `Serialize<TResult> | undefined`, not just `Serializ
 
 When the action redirects to a same-origin destination, the caller's `await mutate(payload)` settles with `{ ok: true, kind: 'navigated' }`. `onSuccess` does not fire for this arm (there is no result to pass it), and declared `invalidate` loaders do not run either: the redirect is a full document load (`window.location.assign`), so the destination gets a fresh SSR payload and fresh in-memory loader caches, and client-side invalidation cannot affect it. `pending` clears. Because navigation may have already unmounted the component that called `mutate`, code after the `await` must not assume the component is still mounted.
 
-Non-awaiting callers (the common case: `onClick={() => mutate(payload)}`) still get the existing `error` state and `onError` callback for failure handling; no unhandled rejection is produced.
+Non-awaiting callers (the common case: `onClick={() => mutate(payload)}`) get the hook's `error` state and the `onError` callback; no unhandled rejection is produced.
 
 When the client `schema` rejects a payload, nothing is sent, so neither `onMutate` nor `onError` runs. The failure still shows up everywhere else: `mutate` resolves to the deny arm (`{ ok: false, kind: 'deny', deny: { status: 422, message, issues } }`), the hook's `error` is set, and `useActionResult` holds a `deny(422)`, so it renders the same as a validation failure from the server. See [Validation](/docs/validation#client-pre-validation).
 
@@ -826,31 +825,39 @@ Add `timeout(ms)` to an action's `use` to limit how long a call may take:
 ```ts
 import { serverRoute, timeout } from 'hono-preact';
 
-export const slowExport = serverRoute('/projects').action<
-  { id: string },
-  { ok: boolean }
->(
-  async ({ signal }, { id }) => {
-    await exportProject(id, { signal });
-    return { ok: true };
-  },
-  { use: [timeout(60_000)] }
-);
+export const serverActions = {
+  slowExport: serverRoute('/projects').action<{ id: string }, { ok: boolean }>(
+    async ({ signal }, { id }) => {
+      await exportProject(id, { signal });
+      return { ok: true };
+    },
+    { use: [timeout(60_000)] }
+  ),
+};
 ```
 
 A call that runs out of time fails with a `TimeoutError`, and its `ctx.signal` aborts. An action that ignores `signal` keeps running and may still save, so pass it on or make the action safe to run twice. The same entry works for a route or the whole app, and there is no limit until you set one: see [Timeouts](/docs/middleware#timeouts).
 
 ## The server/client boundary
 
-`honoPreact()` rewrites `serverActions` imports in the client bundle with a Proxy: each property access returns an `ActionRef` with the module and action name. It also enforces that `.server.*` files only export `serverLoaders`, `serverActions`, `serverRooms`, or `serverSockets`. See [Overview: The server/client boundary](/docs#the-serverclient-boundary) for the full explanation.
+`honoPreact()` rewrites `serverActions` imports in the client bundle with a Proxy: each property access returns an `ActionRef` with the module and action name. It also enforces that `.server.*` files only export `serverLoaders`, `serverActions`, `serverRooms`, or `serverSockets`. See [Project Structure](/docs/structure#hono-preactvite) for what the build checks and rewrites.
 
 ## Security: SameSite cookies on form posts
 
-Form posts go to the page URL on the same origin. The framework relies on
-`SameSite=Lax` (Hono's cookie default) for CSRF protection. Cross-origin POSTs
-without a credential do not carry the session cookie; cross-origin POSTs from a
-malicious site cannot read the response.
+The framework does not check where a form post comes from, so the session
+cookie has to. Set `sameSite: 'Lax'` on it yourself: Hono's `setCookie` adds no
+`SameSite` attribute unless you pass one. Browsers do not attach a `Lax` cookie
+to a POST from another site.
 
-If you need a stricter posture, mount Hono's CSRF middleware app-wide via
-`appConfig.use` or scope it to specific paths in your `src/api.ts`. See [CSRF Protection](/docs/csrf) for the
-full recipe.
+```ts
+setCookie(ctx.c, 'session', token, {
+  httpOnly: true,
+  secure: true,
+  sameSite: 'Lax',
+  path: '/',
+});
+```
+
+If the cookie must be `SameSite=None`, or you do not trust every subdomain of
+your site, add an `Origin` check in `src/api.ts`. See
+[CSRF Protection](/docs/csrf) for the full recipe.

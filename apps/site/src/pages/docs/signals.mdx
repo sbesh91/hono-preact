@@ -8,7 +8,7 @@ You do not install anything to use this. `signal`, `computed`, `useSignal` and t
 
 ## Reading data
 
-The shortest migration from a plain value is one property access:
+Read `.value` to get the current data:
 
 ```tsx
 import { serverLoaders } from './movies.server.js';
@@ -28,7 +28,7 @@ const Movies = () => {
 };
 ```
 
-This works, and for a small page it is the right amount of code. `.value` reads the current data and subscribes this component, so it re-renders when the loader reloads. That is exactly what happened before signals existed.
+This works, and for a small page it is the right amount of code. `.value` reads the current data and subscribes this component, so it re-renders when the loader reloads.
 
 ## Holding the binding
 

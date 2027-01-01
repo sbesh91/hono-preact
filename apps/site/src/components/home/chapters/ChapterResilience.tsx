@@ -9,9 +9,12 @@ const SNIPPET = `serverLoaders.default.View((state) => {
   switch (state.status) {
     case 'loading': return <Skeleton />;
     case 'revalidating': // keeps the last value
+    case 'error':        // so does a failed reload
     case 'success': return <List items={state.data} />;
-    case 'error': return <Retry onRetry={useReload().reload} />;
   }
+}, {
+  errorFallback: (error, reset) =>
+    <Retry onRetry={reset} />,
 });`;
 
 type Status = 'loading' | 'success' | 'revalidating' | 'error';
@@ -131,8 +134,8 @@ export function ChapterResilience(): VNode {
             <p class="hx-scene__desc">
               Loading, revalidating, and error are a discriminated union you
               match on: stale-while-revalidate and keep-last-good-value are the
-              default, and a route error boundary contains a failure to its own
-              pane.
+              default, and a loader&apos;s errorFallback keeps a failure to its
+              own pane.
             </p>
           </div>
           <div class="hx-panels">
